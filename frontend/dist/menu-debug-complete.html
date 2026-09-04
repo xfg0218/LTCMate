@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>LTC Menu Debug - Complete Analysis</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f5f5f5; }
+    .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { color: #333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+    h2 { color: #666; margin-top: 30px; }
+    button { padding: 12px 24px; margin: 10px 5px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+    .btn-primary { background: #4CAF50; color: white; }
+    .btn-primary:hover { background: #45a049; }
+    .btn-danger { background: #f44336; color: white; }
+    .btn-danger:hover { background: #da190b; }
+    .btn-info { background: #2196F3; color: white; }
+    .btn-info:hover { background: #0b7dda; }
+    pre { background: #f9f9f9; padding: 15px; border-radius: 4px; overflow-x: auto; border-left: 4px solid #4CAF50; font-size: 13px; line-height: 1.5; }
+    .status-box { padding: 15px; margin: 15px 0; border-radius: 4px; }
+    .status-success { background: #e8f5e9; border-left: 4px solid #4CAF50; }
+    .status-error { background: #ffebee; border-left: 4px solid #f44336; }
+    .status-warning { background: #fff3e0; border-left: 4px solid #ff9800; }
+    .step { margin: 20px 0; padding: 20px; background: #fafafa; border-radius: 4px; }
+    .step-number { display: inline-block; width: 30px; height: 30px; background: #4CAF50; color: white; text-align: center; line-height: 30px; border-radius: 50%; margin-right: 10px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+    th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+    th { background: #4CAF50; color: white; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .highlight { background: yellow; padding: 2px 4px; }
+    .code-block { background: #2d2d2d; color: #f8f8f2; padding: 15px; border-radius: 4px; overflow-x: auto; }
+    .arrow-down::after { content: " ▾"; color: #4CAF50; font-weight: bold; }
+    .arrow-right::after { content: " ▸"; color: #999; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1> LTC 菜单折叠功能完整诊断</h1>
+
+    <!-- Step 1 -->
+    <div class="step">
+      <span class="step-number">1</span>
+      <strong>清除缓存并登录</strong>
+      <div style="margin-top: 15px;">
+        <button class="btn-danger" onclick="clearCacheAndLogin()">清除缓存并自动登录</button>
+        <button class="btn-info" onclick="showAPIResponse()">查看 API 原始响应</button>
+      </div>
+      <div id="loginStatus"></div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="step">
+      <span class="step-number">2</span>
+      <strong>检查 localStorage 数据结构</strong>
+      <div style="margin-top: 15px;">
+        <button class="btn-primary" onclick="analyzeLocalStorage()">分析 localStorage</button>
+        <button class="btn-info" onclick="showMenuHierarchy()">显示菜单层级关系</button>
+      </div>
+      <div id="localStorageInfo"></div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="step">
+      <span class="step-number">3</span>
+      <strong>验证 buildMenuTree 是否工作</strong>
+      <div style="margin-top: 15px;">
+        <button class="btn-primary" onclick="testBuildMenuTree()">测试菜单树构建</button>
+      </div>
+      <div id="treeTestResult"></div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="step">
+      <span class="step-number">4</span>
+      <strong>诊断结论与修复建议</strong>
+      <div id="diagnosisResult"></div>
+    </div>
+
+    <!-- Console Output -->
+    <div class="step">
+      <h2>📋 详细日志 (Console)</h2>
+      <pre id="consoleOutput">等待操作...</pre>
+    </div>
+  </div>
+
+  <script>
+    let lastAPIResponse = null;
+    const logBuffer = [];
+
+    function log(message, type = 'info') {
+      const timestamp = new Date().toLocaleTimeString();
+      const msg = `[${timestamp}] ${message}`;
+      logBuffer.push(msg);
+      console.log(message);
+      document.getElementById('consoleOutput').textContent = logBuffer.join('\n');
+    }
+
+    async function clearCacheAndLogin() {
+      log('========== 步骤 1: 清除缓存并登录 ==========');
+
+      // Clear cache
+      localStorage.clear();
+      sessionStorage.clear();
+      log('✅ 已清除 localStorage 和 sessionStorage');
+
+      // Login
+      try {
+        log('正在登录...');
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'admin', password: 'Admin@123456' })
+        });
+
+        const data = await response.json();
+        lastAPIResponse = data;
+
+        if (data.code === 200) {
+          log('✅ 登录成功');
+          log(`返回菜单数量: ${data.data.menus ? data.data.menus.length : 0}`);
+
+          // Store in localStorage
+          localStorage.setItem('ltc.token', data.data.token);
+          localStorage.setItem('ltc.user', JSON.stringify(data.data.user));
+          localStorage.setItem('ltc.menus', JSON.stringify(data.data.menus || []));
+          localStorage.setItem('ltc.perms', JSON.stringify(data.data.perms || []));
+
+          document.getElementById('loginStatus').innerHTML = `
+            <div class="status-box status-success">
+              <strong>✅ 登录成功!</strong><br>
+              Token: ${data.data.token.substring(0, 20)}...<br>
+              用户: ${data.data.user.username}<br>
+              角色: ${data.data.user.roles ? data.data.user.roles.map(r => r.name).join(', ') : '无'}
+            </div>
+          `;
+        } else {
+          log('❌ 登录失败: ' + data.message);
+          document.getElementById('loginStatus').innerHTML = `
+            <div class="status-box status-error">
+              <strong>❌ 登录失败:</strong> ${data.message}
+            </div>
+          `;
+        }
+      } catch (error) {
+        log('❌ 登录异常: ' + error.message);
+        document.getElementById('loginStatus').innerHTML = `
+          <div class="status-box status-error">
+            <strong>❌ 登录异常:</strong> ${error.message}
+          </div>
+        `;
+      }
+    }
+
+    function showAPIResponse() {
+      if (!lastAPIResponse) {
+        alert('请先执行"清除缓存并登录"');
+        return;
+      }
+
+      log('========== 显示 API 原始响应 ==========');
+
+      const menus = lastAPIResponse.data.menus || [];
+      let output = `<h3>API 响应概览</h3>`;
+      output += `<table>`;
+      output += `<tr><th>字段</th><th>值</th></tr>`;
+      output += `<tr><td>code</td><td>${lastAPIResponse.code}</td></tr>`;
+      output += `<tr><td>message</td><td>${lastAPIResponse.message}</td></tr>`;
+      output += `<tr><td>菜单总数</td><td>${menus.length}</td></tr>`;
+      output += `</table>`;
+
+      output += `<h3>前 5 个菜单详情</h3>`;
+      output += `<pre>`;
+      menus.slice(0, 5).forEach((menu, idx) => {
+        output += `\n--- 菜单 ${idx + 1} ---\n`;
+        output += `ID: ${menu.id}\n`;
+        output += `名称: ${menu.name}\n`;
+        output += `路径: ${menu.path}\n`;
+        output += `parentId: ${menu.parentId || '(不存在)' }\n`;
+        output += `children: ${menu.children ? `${menu.children.length} 个` : '(不存在)' }\n`;
+        output += `类型: ${menu.type || '(未指定)' }\n`;
+      });
+      output += `</pre>`;
+
+      document.getElementById('loginStatus').innerHTML = output;
+      log(`API 返回 ${menus.length} 个菜单`);
+    }
+
+    function analyzeLocalStorage() {
+      log('========== 步骤 2: 分析 localStorage ==========');
+
+      const storedMenus = localStorage.getItem('ltc.menus');
+      if (!storedMenus) {
+        document.getElementById('localStorageInfo').innerHTML = `
+          <div class="status-box status-error">
+            <strong>❌ localStorage 中没有菜单数据</strong><br>
+            请先执行"清除缓存并登录"
+          </div>
+        `;
+        return;
+      }
+
+      const menus = JSON.parse(storedMenus);
+      log(`localStorage 中有 ${menus.length} 个菜单`);
+
+      // Check for parentId field
+      const hasParentId = menus.some(m => 'parentId' in m);
+      const parentIdCount = menus.filter(m => m.parentId && m.parentId !== '').length;
+      const hasChildren = menus.some(m => 'children' in m);
+      const childrenWithItems = menus.filter(m => m.children && m.children.length > 0).length;
+
+      log(`有 parentId 字段的菜单: ${hasParentId ? '是' : '否'}`);
+      log(`parentId 非空的菜单数: ${parentIdCount}`);
+      log(`有 children 字段的菜单: ${hasChildren ? '是' : '否'}`);
+      log(`children 非空的菜单数: ${childrenWithItems}`);
+
+      // Find stage1 menu
+      const stage1 = menus.find(m => m.id === 'menu-stage1');
+      let stage1Info = '';
+      if (stage1) {
+        stage1Info = `
+          <h4>"线索获取" (menu-stage1) 详情:</h4>
+          <table>
+            <tr><th>字段</th><th>值</th></tr>
+            <tr><td>ID</td><td>${stage1.id}</td></tr>
+            <tr><td>名称</td><td>${stage1.name}</td></tr>
+            <tr><td>parentId</td><td>${stage1.parentId || '(空)'}</td></tr>
+            <tr><td>children</td><td>${stage1.children ? `${stage1.children.length} 个` : '(不存在)'}</td></tr>
+          </table>
+        `;
+      }
+
+      let output = `
+        <div class="status-box ${parentIdCount > 0 ? 'status-success' : 'status-error'}">
+          <h3> 数据统计</h3>
+          <ul>
+            <li>总菜单数: <strong>${menus.length}</strong></li>
+            <li>有 parentId 字段: <strong>${hasParentId ? '✅ 是' : '❌ 否'}</strong></li>
+            <li>parentId 非空: <strong>${parentIdCount}</strong> 个</li>
+            <li>有 children 字段: <strong>${hasChildren ? '✅ 是' : '❌ 否'}</strong></li>
+            <li>children 非空: <strong>${childrenWithItems}</strong> 个</li>
+          </ul>
+        </div>
+
+        <h3> 关键发现</h3>
+        ${parentIdCount === 0 ? `
+          <div class="status-box status-error">
+            <strong>❌ 问题确认: 所有菜单的 parentId 都为空!</strong><br>
+            这导致前端无法构建父子关系,所有菜单都被视为根菜单。
+          </div>
+        ` : `
+          <div class="status-box status-success">
+            <strong>✅ parentId 字段存在且有值</strong>
+          </div>
+        `}
+
+        ${stage1Info}
+
+        <h3>📋 所有菜单列表</h3>
+        <table>
+          <tr><th>#</th><th>ID</th><th>名称</th><th>parentId</th><th>children</th><th>类型</th></tr>
+          ${menus.map((m, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${m.id}</td>
+              <td>${m.name}</td>
+              <td>${m.parentId || '-'}</td>
+              <td>${m.children ? m.children.length : 0}</td>
+              <td>${m.type || '-'}</td>
+            </tr>
+          `).join('')}
+        </table>
+      `;
+
+      document.getElementById('localStorageInfo').innerHTML = output;
+    }
+
+    function testBuildMenuTree() {
+      log('========== 步骤 3: 测试 buildMenuTree ==========');
+
+      const storedMenus = localStorage.getItem('ltc.menus');
+      if (!storedMenus) {
+        document.getElementById('treeTestResult').innerHTML = `
+          <div class="status-box status-error">
+            <strong>❌ 没有菜单数据</strong><br>
+            请先执行"清除缓存并登录"
+          </div>
+        `;
+        return;
+      }
+
+      const flatMenus = JSON.parse(storedMenus);
+
+      // Simulate buildMenuTree logic
+      const menuMap = new Map();
+      const roots = [];
+
+      flatMenus.forEach(menu => {
+        menuMap.set(menu.id, { ...menu, children: [] });
+      });
+
+      menuMap.forEach(menu => {
+        if (!menu.parentId || menu.parentId === '') {
+          roots.push(menu);
+        } else {
+          const parent = menuMap.get(menu.parentId);
+          if (parent) {
+            parent.children.push(menu);
+          } else {
+            roots.push(menu);
+          }
+        }
+      });
+
+      log(`buildMenuTree 结果: ${roots.length} 个根菜单`);
+
+      // Find stage1 in roots
+      const stage1InRoots = roots.find(m => m.id === 'menu-stage1');
+      let stage1Analysis = '';
+      if (stage1InRoots) {
+        stage1Analysis = `
+          <h4>"线索获取" 在树中的状态:</h4>
+          <div class="status-box ${stage1InRoots.children && stage1InRoots.children.length > 0 ? 'status-success' : 'status-error'}">
+            <ul>
+              <li>是否在根菜单中: <strong>${roots.includes(stage1InRoots) ? '✅ 是' : '❌ 否'}</strong></li>
+              <li>子菜单数量: <strong>${stage1InRoots.children ? stage1InRoots.children.length : 0}</strong></li>
+              ${stage1InRoots.children && stage1InRoots.children.length > 0 ? `
+                <li>子菜单列表:
+                  <ul>
+                    ${stage1InRoots.children.map(c => `<li>${c.name} (${c.id})</li>`).join('')}
+                  </ul>
+                </li>
+              ` : '<li><strong>⚠️ 没有子菜单!</strong></li>'}
+            </ul>
+          </div>
+        `;
+      }
+
+      let output = `
+        <div class="status-box status-info">
+          <h3>🌲 菜单树构建结果</h3>
+          <ul>
+            <li>输入: <strong>${flatMenus.length}</strong> 个平铺菜单</li>
+            <li>输出: <strong>${roots.length}</strong> 个根菜单</li>
+          </ul>
+        </div>
+
+        ${stage1Analysis}
+
+        <h3>📊 根菜单及其子菜单</h3>
+        <table>
+          <tr><th>根菜单</th><th>子菜单数量</th><th>子菜单列表</th></tr>
+          ${roots.map(root => `
+            <tr>
+              <td><strong>${root.name}</strong><br><small>${root.id}</small></td>
+              <td>${root.children ? root.children.length : 0}</td>
+              <td>
+                ${root.children && root.children.length > 0 ?
+                  root.children.map(c => `<div>• ${c.name}</div>`).join('') :
+                  '<em style="color: #999;">无子菜单</em>'
+                }
+              </td>
+            </tr>
+          `).join('')}
+        </table>
+      `;
+
+      document.getElementById('treeTestResult').innerHTML = output;
+
+      // Run diagnosis
+      runDiagnosis(flatMenus, roots);
+    }
+
+    function runDiagnosis(flatMenus, treeRoots) {
+      log('========== 步骤 4: 生成诊断报告 ==========');
+
+      const issues = [];
+      const recommendations = [];
+
+      // Issue 1: No parentId
+      const hasParentId = flatMenus.some(m => 'parentId' in m);
+      if (!hasParentId) {
+        issues.push({
+          severity: 'critical',
+          title: '❌ 严重: 后端返回的菜单缺少 parentId 字段',
+          description: '所有菜单的 parentId 都不存在或为空,导致前端无法识别父子关系。',
+          cause: '后端 Go 代码中 Menu 模型的 gorm:"column:parent_id" 标签可能未生效,或者运行的二进制文件是旧版本。',
+          fix: [
+            '1. 确认 backend/internal/model/model.go 中 Menu.ParentID 字段有 gorm:"column:parent_id" 标签',
+            '2. 重新编译后端: cd backend && go build -o ltc-server ./cmd/server',
+            '3. 重启后端服务: pkill ltc-server && ./backend/ltc-server'
+          ]
+        });
+      }
+
+      // Issue 2: All menus are roots
+      if (treeRoots.length === flatMenus.length) {
+        issues.push({
+          severity: 'critical',
+          title: '❌ 严重: 所有菜单都被识别为根菜单',
+          description: `buildMenuTree 返回了 ${treeRoots.length} 个根菜单,说明没有任何父子关系被建立。`,
+          cause: '同上,后端没有返回 parentId 字段。'
+        });
+      }
+
+      // Issue 3: Stage1 has no children
+      const stage1 = treeRoots.find(m => m.id === 'menu-stage1');
+      if (stage1 && (!stage1.children || stage1.children.length === 0)) {
+        issues.push({
+          severity: 'high',
+          title: '⚠️ 高优先级: "线索获取" 没有子菜单',
+          description: '即使 buildMenuTree 运行成功,"线索获取" 仍然没有子菜单。',
+          cause: '数据库中 menu-leads 等子菜单的 parent_id 可能未正确设置为 menu-stage1。'
+        });
+      }
+
+      // Generate report
+      let report = `<h2>🎯 诊断报告</h2>`;
+
+      if (issues.length === 0) {
+        report += `
+          <div class="status-box status-success">
+            <strong>✅ 未发现明显问题</strong><br>
+            菜单数据看起来正常,请检查前端组件渲染逻辑。
+          </div>
+        `;
+      } else {
+        issues.forEach(issue => {
+          report += `
+            <div class="status-box status-${issue.severity === 'critical' ? 'error' : 'warning'}">
+              <h3>${issue.title}</h3>
+              <p><strong>描述:</strong> ${issue.description}</p>
+              <p><strong>原因:</strong> ${issue.cause}</p>
+              ${issue.fix ? `
+                <p><strong>修复步骤:</strong></p>
+                <ol>
+                  ${issue.fix.map(step => `<li>${step}</li>`).join('')}
+                </ol>
+              ` : ''}
+            </div>
+          `;
+        });
+      }
+
+      // Add quick fix suggestion
+      report += `
+        <h3>🔧 快速修复方案</h3>
+        <div class="status-box status-info">
+          <h4>方案 A: 修复后端(推荐)</h4>
+          <ol>
+            <li>检查 backend/internal/model/model.go 第 72-83 行</li>
+            <li>确保 ParentID 字段有: <code>gorm:"column:parent_id"</code></li>
+            <li>安装 Go (如果还没有): <code>brew install go</code> (macOS) 或从 https://go.dev/dl/ 下载</li>
+            <li>重新编译: <code>cd backend && go build -o ltc-server ./cmd/server</code></li>
+            <li>重启后端服务</li>
+            <li>清除浏览器缓存并重新登录</li>
+          </ol>
+        </div>
+
+        <div class="status-box status-warning">
+          <h4>方案 B: 临时前端修复(治标不治本)</h4>
+          <p>如果暂时无法重新编译后端,可以在前端硬编码菜单层级关系:</p>
+          <pre class="code-block">// frontend/src/stores/app.js 中的 buildMenuTree
+// 添加硬编码映射表
+const PARENT_MAPPING = {
+  'menu-leads': 'menu-stage1',
+  'menu-cultivation': 'menu-stage1',
+  'menu-customers': 'menu-stage1',
+  // ... 其他映射
+};
+
+// 在 buildMenuTree 中使用映射表
+menus.forEach(menu => {
+  if (PARENT_MAPPING[menu.id]) {
+    menu.parentId = PARENT_MAPPING[menu.id];
+  }
+});
+          </pre>
+          <p><strong>注意:</strong> 这只是临时方案,最终仍需修复后端。</p>
+        </div>
+      `;
+
+      document.getElementById('diagnosisResult').innerHTML = report;
+    }
+
+    function showMenuHierarchy() {
+      const storedMenus = localStorage.getItem('ltc.menus');
+      if (!storedMenus) {
+        alert('请先执行"清除缓存并登录"');
+        return;
+      }
+
+      const menus = JSON.parse(storedMenus);
+      const menuMap = {};
+      menus.forEach(m => menuMap[m.id] = m);
+
+      // Build hierarchy
+      const roots = [];
+      menus.forEach(menu => {
+        if (!menu.parentId || menu.parentId === '') {
+          roots.push(menu);
+        } else {
+          const parent = menuMap[menu.parentId];
+          if (parent) {
+            if (!parent._children) parent._children = [];
+            parent._children.push(menu);
+          } else {
+            roots.push(menu);
+          }
+        }
+      });
+
+      // Render tree
+      function renderTree(menus, level = 0) {
+        return menus.map(menu => {
+          const indent = '  '.repeat(level);
+          const arrow = menu._children && menu._children.length > 0 ? '▾' : ' ';
+          const icon = menu.type === 'directory' ? '📁' : '📄';
+          let html = `<div style="margin-left: ${level * 20}px;">${indent}${arrow} ${icon} <strong>${menu.name}</strong> <small>(${menu.id})</small></div>`;
+          if (menu._children && menu._children.length > 0) {
+            html += renderTree(menu._children, level + 1);
+          }
+          return html;
+        }).join('');
+      }
+
+      let output = `<h3> 菜单层级结构</h3>`;
+      output += `<div style="font-family: monospace; line-height: 1.8;">`;
+      output += renderTree(roots);
+      output += `</div>`;
+
+      document.getElementById('localStorageInfo').innerHTML = output;
+    }
+
+    // Auto-run on load
+    window.addEventListener('load', () => {
+      log('页面加载完成,请开始执行诊断步骤');
+    });
+  </script>
+</body>
+</html>

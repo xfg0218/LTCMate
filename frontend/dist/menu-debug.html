@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>菜单 API 调试工具</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { color: #569cd6; }
+    .section { margin: 20px 0; padding: 15px; background: #252526; border-radius: 4px; }
+    .btn { background: #0e639c; color: white; padding: 8px 16px; border: none; border-radius: 3px; cursor: pointer; margin-right: 10px; }
+    .btn:hover { background: #1177bb; }
+    pre { background: #1e1e1e; padding: 10px; border-radius: 3px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; word-wrap: break-word; }
+    .error { color: #f48771; }
+    .success { color: #89d185; }
+    .info { color: #dcdcaa; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #3c3c3c; padding: 8px; text-align: left; font-size: 12px; }
+    th { background: #2d2d30; color: #cccccc; }
+    tr:nth-child(even) { background: #2a2d2e; }
+    .tree-item { margin-left: 20px; padding: 3px 0; }
+    .tree-parent { font-weight: bold; color: #4ec9b0; }
+    .tree-child { color: #ce9178; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔧 菜单 API 调试工具</h1>
+    
+    <div class="section">
+      <button class="btn" onclick="fetchRawMenus()">获取原始菜单数据</button>
+      <button class="btn" onclick="clearAll()">清除缓存并刷新</button>
+    </div>
+
+    <div id="status" class="section"></div>
+    <div id="rawData" class="section" style="display:none;">
+      <h3>📋 原始 JSON 数据</h3>
+      <pre id="jsonOutput"></pre>
+    </div>
+    <div id="tableData" class="section" style="display:none;">
+      <h3>📊 表格视图</h3>
+      <table id="menuTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>名称</th>
+            <th>ParentID</th>
+            <th>Type</th>
+            <th>Path</th>
+            <th>Children Count</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="treeView" class="section" style="display:none;">
+      <h3>🌳 树形结构</h3>
+      <div id="treeOutput"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api';
+    
+    function showStatus(message, type = 'info') {
+      const statusEl = document.getElementById('status');
+      statusEl.innerHTML = `<div class="${type}">${message}</div>`;
+    }
+    
+    async function fetchRawMenus() {
+      try {
+        showStatus('<span class="info">正在获取菜单数据...</span>');
+        
+        // First login to get token
+        const loginResp = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'admin', password: 'Abcd123456' })
+        });
+        
+        if (!loginResp.ok) {
+          const err = await loginResp.json();
+          throw new Error(`登录失败: ${err.message || loginResp.statusText}`);
+        }
+        
+        const loginData = await loginResp.json();
+        const token = loginData.data?.token;
+        
+        if (!token) {
+          throw new Error('未获取到 token');
+        }
+        
+        // Fetch menus
+        const menuResp = await fetch(`${API_BASE}/auth/menus`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (!menuResp.ok) {
+          throw new Error(`HTTP ${menuResp.status}: ${menuResp.statusText}`);
+        }
+        
+        const data = await menuResp.json();
+        const menus = data.data?.menus || [];
+        
+        // Display raw JSON
+        document.getElementById('rawData').style.display = 'block';
+        document.getElementById('jsonOutput').textContent = JSON.stringify(data, null, 2);
+        
+        // Display table
+        displayTable(menus);
+        document.getElementById('tableData').style.display = 'block';
+        
+        // Display tree
+        displayTree(menus);
+        document.getElementById('treeView').style.display = 'block';
+        
+        showStatus(`<span class="success">✅ 成功获取 ${menus.length} 个顶级菜单项</span>`);
+        
+      } catch (error) {
+        showStatus(`<span class="error">❌ ${error.message}</span>`);
+        console.error('Error:', error);
+      }
+    }
+    
+    function displayTable(menus) {
+      const tbody = document.querySelector('#menuTable tbody');
+      tbody.innerHTML = '';
+      
+      function addRow(menu, depth = 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${menu.id}</td>
+          <td style="padding-left:${depth * 20 + 8}px;">${'  '.repeat(depth)}${menu.name}</td>
+          <td>${menu.parentId || '(root)'}</td>
+          <td>${menu.type}</td>
+          <td>${menu.path || '-'}</td>
+          <td>${menu.children ? menu.children.length : 0}</td>
+        `;
+        tbody.appendChild(tr);
+        
+        if (menu.children && menu.children.length > 0) {
+          menu.children.forEach(child => addRow(child, depth + 1));
+        }
+      }
+      
+      menus.forEach(menu => addRow(menu));
+    }
+    
+    function displayTree(menus) {
+      const output = document.getElementById('treeOutput');
+      let html = '';
+      
+      function renderTree(menu, depth = 0) {
+        const indent = depth * 20;
+        const hasChildren = menu.children && menu.children.length > 0;
+        const cssClass = hasChildren ? 'tree-parent' : 'tree-child';
+        const icon = hasChildren ? '▼' : '•';
+        
+        html += `<div class="tree-item ${cssClass}" style="margin-left: ${indent}px;">`;
+        html += `${icon} <strong>${menu.name}</strong>`;
+        html += ` <code style="color:#888;font-size:10px;">[${menu.id}]</code>`;
+        if (menu.path) html += ` <code style="color:#666;font-size:10px;">→ ${menu.path}</code>`;
+        html += '</div>';
+        
+        if (hasChildren) {
+          menu.children.forEach(child => renderTree(child, depth + 1));
+        }
+      }
+      
+      menus.forEach(menu => renderTree(menu));
+      output.innerHTML = html;
+    }
+    
+    function clearAll() {
+      localStorage.clear();
+      location.reload();
+    }
+    
+    // Auto-fetch on load
+    window.onload = () => {
+      fetchRawMenus();
+    };
+  </script>
+</body>
+</html>
