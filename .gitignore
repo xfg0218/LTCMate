@@ -1,0 +1,32 @@
+# ── Go 构建缓存与产物 ──
+backend/bin/
+backend/.gocache/
+backend/.gotmp/
+*.exe
+*.test
+*.out
+
+# ── 前端依赖与构建产物 ──
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ── Playwright 测试产物 ──
+frontend/test-results/
+frontend/playwright-report/
+
+# ── 环境变量与凭证（deploy/ltcmate.env 勿提交；样例保留）──
+*.env
+!*.env.example
+
+# ── 运行时与发布产物 ──
+.run/
+dist-release/
+
+# ── 日志 ──
+*.log
+
+# ── 系统 / 编辑器 ──
+.DS_Store
+.idea/
+.vscode/
