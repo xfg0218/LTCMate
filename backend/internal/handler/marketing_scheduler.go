@@ -17,24 +17,13 @@ import (
 
 // StartMarketingScheduler 启动进程内定时器（延迟 30s 等待启动迁移完成）
 func (h *Handler) StartMarketingScheduler() {
-	go func() {
-		time.Sleep(30 * time.Second)
-		h.RunMarketingJobs()
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunMarketingJobs()
-		}
-	}()
+	runSchedulerWithRecovery("Marketing", 30*time.Second, 1*time.Hour, h.RunMarketingJobs)
 	// #30 响应时效监控：5 分钟高频扫描（分级提醒最小档位为 5 分钟）
-	go func() {
-		time.Sleep(45 * time.Second)
-		ticker := time.NewTicker(5 * time.Minute)
-		for range ticker.C {
-			if n := h.runLeadResponseSweep(); n > 0 {
-				log.Printf("[MA] response sweep: acted=%d", n)
-			}
+	runSchedulerWithRecovery("Marketing-Response", 45*time.Second, 5*time.Minute, func() {
+		if n := h.runLeadResponseSweep(); n > 0 {
+			log.Printf("[MA] response sweep: acted=%d", n)
 		}
-	}()
+	})
 }
 
 // RunMarketingJobs 执行全部营销自动化定时任务（管理端可手动触发）
@@ -76,19 +65,10 @@ func (h *Handler) runReclaimSweep(cfg model.MAConfig) int {
 
 // runDecaySweep 三级递进评分衰减（#48）：
 // 30/60/90 天无互动依次衰减 L1/L2/L3（20%/30%/40%，可配置），
-// 每轮只推进一档（decay_level 幂等），L3 后转冷池；新互动由 TouchLeadInteraction 重置档位
+// 直接应用实际天数对应的目标档位（decay_level 幂等），不按每次扫描累扣过期档位。
 func (h *Handler) runDecaySweep(cfg model.MAConfig) int {
-	if !cfg.DecayEnabled || cfg.DecayPercent <= 0 {
+	if !cfg.DecayEnabled || cfg.DecayDays <= 0 || cfg.DecayPercent <= 0 {
 		return 0
-	}
-	l1Days, l1Pct := cfg.DecayDays, cfg.DecayPercent
-	l2Days, l2Pct := cfg.DecayL2Days, cfg.DecayL2Percent
-	l3Days, l3Pct := cfg.DecayL3Days, cfg.DecayL3Percent
-	if l2Days <= 0 || l2Pct <= 0 {
-		l2Days, l2Pct = 60, 30
-	}
-	if l3Days <= 0 || l3Pct <= 0 {
-		l3Days, l3Pct = 90, 40
 	}
 	count := 0
 	for _, lead := range h.repo.GetAllLeadsRaw() {
@@ -104,25 +84,9 @@ func (h *Handler) runDecaySweep(cfg model.MAConfig) int {
 			continue
 		}
 		days := int(time.Since(baseAt).Hours() / 24)
-		target := 0
-		switch {
-		case days >= l3Days:
-			target = 3
-		case days >= l2Days:
-			target = 2
-		case days >= l1Days:
-			target = 1
-		}
-		if target == 0 || lead.DecayLevel >= target {
+		next, pct, d := leadDecayTarget(cfg, days)
+		if next == 0 || lead.DecayLevel >= next {
 			continue
-		}
-		next := lead.DecayLevel + 1
-		pct, d := l1Pct, l1Days
-		switch next {
-		case 2:
-			pct, d = l2Pct, l2Days
-		case 3:
-			pct, d = l3Pct, l3Days
 		}
 		l := lead
 		newScore := l.Score * (100 - pct) / 100
@@ -135,7 +99,7 @@ func (h *Handler) runDecaySweep(cfg model.MAConfig) int {
 			if l.OwnerID != "" {
 				h.notifyUser(l.OwnerID, "nurture", "P2",
 					"线索已转入冷池",
-					fmt.Sprintf("线索「%s」连续 %d 天无互动并完成三级衰减，已转入冷池；如有跟进价值请在培育管理中激活", l.CompanyName, l3Days),
+					fmt.Sprintf("线索「%s」连续 %d 天无互动并完成三级衰减，已转入冷池；如有跟进价值请在培育管理中激活", l.CompanyName, d),
 					"/leads/"+l.ID, l.ID, "lead")
 			}
 		}
@@ -144,10 +108,10 @@ func (h *Handler) runDecaySweep(cfg model.MAConfig) int {
 }
 
 func parseMATime(s string) (time.Time, error) {
-	if t, err := time.Parse("2006-01-02 15:04", s); err == nil {
+	if t, err := time.ParseInLocation("2006-01-02 15:04", s, time.Local); err == nil {
 		return t, nil
 	}
-	if t, err := time.Parse("2006-01-02", s); err == nil {
+	if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
 		return t, nil
 	}
 	return time.Parse(time.RFC3339, s)

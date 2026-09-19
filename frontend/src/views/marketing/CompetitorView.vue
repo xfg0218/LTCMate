@@ -7,126 +7,169 @@
       :stats="competitorStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="tab = 'customers'">竞品客户</button>
-        <button class="btn btn-outline" @click="tab = 'competitors'">竞品主数据</button>
-        <button class="btn btn-outline" @click="tab = 'intels'; loadIntels()">竞品情报</button>
-        <button class="btn btn-outline" @click="tab = 'winloss'; loadWinLoss()">战绩对标</button>
         <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreateCustomer">+ 新增竞品客户</button>
       </template>
     </AcquisitionOverview>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <!-- 竞品客户 -->
-    <template v-else-if="tab === 'customers'">
-      <div class="customer-filters">
-        <div class="filter-chip" :class="{ active: statusFilter === '' }" @click="statusFilter = ''">全部</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">新建</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'contacting' }" @click="statusFilter = 'contacting'">触达中</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">已转化</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">已关闭</div>
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-seg">
+          <div class="aq-seg-item" :class="{ active: tab === 'customers' }" @click="tab = 'customers'">竞品客户</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'competitors' }" @click="tab = 'competitors'">竞品主数据</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'intels' }" @click="tab = 'intels'; loadIntels()">竞品情报</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'winloss' }" @click="tab = 'winloss'; loadWinLoss()">战绩对标</div>
+        </div>
+        <template v-if="tab === 'customers'">
+          <div class="aq-toolbar-spacer" />
+          <div class="aq-chip" :class="{ active: statusFilter === '' }" @click="statusFilter = ''">全部</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">新建</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'contacting' }" @click="statusFilter = 'contacting'">触达中</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">已转化</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">已关闭</div>
+        </template>
+        <template v-else-if="tab === 'competitors'">
+          <div class="aq-toolbar-spacer" />
+          <button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateCompetitor">+ 新增竞品</button>
+        </template>
+        <template v-else-if="tab === 'intels'">
+          <div class="aq-toolbar-spacer" />
+          <select class="form-input" style="width:180px;" v-model="intelFilter" @change="loadIntels()">
+            <option value="">全部竞品</option>
+            <option v-for="cp in competitors" :key="cp.id" :value="cp.id">{{ cp.name }}</option>
+          </select>
+          <button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openIntelEdit(null)">+ 新增情报</button>
+        </template>
       </div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>公司名称</th><th>在用竞品</th><th>联系人</th><th>痛点</th><th>状态</th><th>触达</th><th></th></tr></thead>
-          <tbody>
-            <tr v-if="customers.length === 0"><td colspan="7" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无竞品客户</td></tr>
-            <tr v-for="cc in customers" :key="cc.id">
-              <td>
-                {{ cc.companyName }}
-                <div style="font-size:12px;color:var(--text-tertiary)">{{ [cc.region, cc.industry].filter(Boolean).join(' / ') }}</div>
-              </td>
-              <td>{{ competitorName(cc.competitorId) }}<div v-if="cc.usingProduct" style="font-size:12px;color:var(--text-tertiary)">{{ cc.usingProduct }}</div></td>
-              <td>{{ cc.contactName || '—' }}<div style="font-size:12px;color:var(--text-tertiary)">{{ cc.phone }}</div></td>
-              <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="cc.painPoint">{{ cc.painPoint || '—' }}</td>
-              <td><span class="badge" :class="custBadge(cc.status)">{{ custLabel(cc.status) }}</span></td>
-              <td>{{ cc.reachCount }} 次<div v-if="cc.lastReachAt" style="font-size:12px;color:var(--text-tertiary)">{{ cc.lastReachAt }}</div></td>
-              <td style="white-space:nowrap;">
+
+      <!-- 竞品客户 -->
+      <template v-if="tab === 'customers'">
+        <div class="aq-count">共 {{ customers.length }} 家</div>
+        <EmptyState v-if="customers.length === 0" icon="⚔" title="暂无竞品客户"
+          description="点击右上角「新增竞品客户」登记在用竞品的潜在客户" />
+        <div v-else class="aq-grid">
+          <div v-for="cc in customers" :key="cc.id" class="aq-card" :data-tone="custTone(cc.status)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ cc.companyName }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="custBadge(cc.status)">{{ custLabel(cc.status) }}</span>
+              </div>
+            </div>
+            <div v-if="[cc.region, cc.industry].filter(Boolean).length" class="aq-card-sub">{{ [cc.region, cc.industry].filter(Boolean).join(' / ') }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta">
+                <div class="aq-meta-label">在用竞品</div>
+                <div class="aq-meta-value">{{ competitorName(cc.competitorId) }}<div v-if="cc.usingProduct" style="font-size:12px;color:var(--text-3)">{{ cc.usingProduct }}</div></div>
+              </div>
+              <div class="aq-meta">
+                <div class="aq-meta-label">联系人</div>
+                <div class="aq-meta-value">{{ cc.contactName || '—' }}<div v-if="cc.phone" style="font-size:12px;color:var(--text-3)">{{ cc.phone }}</div></div>
+              </div>
+              <div class="aq-meta"><div class="aq-meta-label">痛点</div><div class="aq-meta-value" :title="cc.painPoint">{{ cc.painPoint || '—' }}</div></div>
+              <div class="aq-meta">
+                <div class="aq-meta-label">触达</div>
+                <div class="aq-meta-value">{{ cc.reachCount }} 次<div v-if="cc.lastReachAt" style="font-size:12px;color:var(--text-3)">{{ cc.lastReachAt }}</div></div>
+              </div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
                 <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openReach(cc)">触达</button>
                 <button v-if="!cc.convertedLeadId" class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="toLead(cc)">转线索</button>
                 <router-link v-else class="table-link" :to="`/leads/${cc.convertedLeadId}`">查看线索</router-link>
                 <button class="btn-ghost btn-sm" @click="viewReaches(cc)">记录</button>
                 <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteCustomer(cc)">✕</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 竞品主数据 -->
+      <template v-else-if="tab === 'competitors'">
+        <div class="aq-count">共 {{ competitors.length }} 个竞品</div>
+        <EmptyState v-if="competitors.length === 0" icon="◈" title="暂无竞品档案"
+          description="点击右上角「新增竞品」建立竞品主数据" />
+        <div v-else class="aq-grid">
+          <div v-for="cp in competitors" :key="cp.id" class="aq-card" :data-tone="threatTone(cp.threatLevel)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ cp.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="threatBadge(cp.threatLevel)">{{ threatLabel(cp.threatLevel) }}</span>
+              </div>
+            </div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">优势</div><div class="aq-meta-value" :title="cp.strengths">{{ cp.strengths || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">劣势</div><div class="aq-meta-value" :title="cp.weaknesses">{{ cp.weaknesses || '—' }}</div></div>
+              <div class="aq-meta">
+                <div class="aq-meta-label">网站</div>
+                <div class="aq-meta-value"><a v-if="cp.website" :href="cp.website" target="_blank">{{ cp.website }}</a><span v-else>—</span></div>
+              </div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateCompetitor(cp)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteCompetitor(cp)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 竞品情报库（#77） -->
+      <template v-else-if="tab === 'intels'">
+        <div class="aq-count">共 {{ intels.length }} 条情报</div>
+        <EmptyState v-if="intels.length === 0" icon="✎" title="暂无竞品情报"
+          description="点击工具栏「新增情报」录入赢丢单复盘与市场动态" />
+        <div v-else class="aq-grid">
+          <div v-for="it in intels" :key="it.id" class="aq-card" :data-tone="impactTone(it.impactLevel)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ it.title }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="intelCatBadge(it.category)">{{ intelCatLabel(it.category) }}</span>
+                <span class="badge" :class="impactBadge(it.impactLevel)">{{ { high: '高', medium: '中', low: '低' }[it.impactLevel] }}</span>
+              </div>
+            </div>
+            <div v-if="it.content" class="aq-card-sub" :title="it.content">{{ it.content }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">竞品</div><div class="aq-meta-value">{{ it.competitorName }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">来源</div><div class="aq-meta-value">{{ it.source || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">录入人</div><div class="aq-meta-value">{{ it.createdByName || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">时间</div><div class="aq-meta-value">{{ (it.createdAt || '').slice(0, 10) }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteIntel(it)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 战绩对标看板（#77） -->
+      <template v-else>
+        <div class="aq-count">共 {{ winLoss.length }} 个竞品</div>
+        <EmptyState v-if="winLoss.length === 0" icon="▣" title="暂无遭遇战数据"
+          description="在商机竞品登记中标记中标方后自动生成对标" />
+        <div v-else class="aq-grid">
+          <div v-for="row in winLoss" :key="row.competitorName" class="aq-card" data-tone="primary">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ row.competitorName }}</div>
+            </div>
+            <div class="aq-card-meta cols-3">
+              <div class="aq-meta"><div class="aq-meta-label">遭遇</div><div class="aq-meta-value">{{ row.encounters }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">赢</div><div class="aq-meta-value positive">{{ row.wins }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">丢</div><div class="aq-meta-value negative">{{ row.losses }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">胜率</div><div class="aq-meta-value">{{ row.winRate.toFixed(1) }}%</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">主观胜率均值</div><div class="aq-meta-value">{{ row.avgWinRate.toFixed(1) }}%</div></div>
+            </div>
+          </div>
+        </div>
+      </template>
     </template>
-
-    <!-- 竞品主数据 -->
-    <div v-else-if="tab === 'competitors'" class="table-wrap">
-      <div style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateCompetitor">+ 新增竞品</button></div>
-      <table class="table">
-        <thead><tr><th>竞品名称</th><th>威胁等级</th><th>优势</th><th>劣势</th><th>网站</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="competitors.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无竞品档案</td></tr>
-          <tr v-for="cp in competitors" :key="cp.id">
-            <td>{{ cp.name }}</td>
-            <td><span class="badge" :class="threatBadge(cp.threatLevel)">{{ threatLabel(cp.threatLevel) }}</span></td>
-            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="cp.strengths">{{ cp.strengths || '—' }}</td>
-            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="cp.weaknesses">{{ cp.weaknesses || '—' }}</td>
-            <td>{{ cp.website || '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateCompetitor(cp)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteCompetitor(cp)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- 竞品情报库（#77） -->
-    <div v-else-if="tab === 'intels'">
-      <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;">
-        <button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openIntelEdit(null)">+ 新增情报</button>
-        <select class="form-input" style="width:180px;" v-model="intelFilter" @change="loadIntels()">
-          <option value="">全部竞品</option>
-          <option v-for="cp in competitors" :key="cp.id" :value="cp.id">{{ cp.name }}</option>
-        </select>
-      </div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>标题</th><th>竞品</th><th>分类</th><th>影响</th><th>来源</th><th>录入人</th><th>时间</th><th></th></tr></thead>
-          <tbody>
-            <tr v-if="intels.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无竞品情报</td></tr>
-            <tr v-for="it in intels" :key="it.id">
-              <td style="max-width:260px;">
-                {{ it.title }}
-                <div style="font-size:12px;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="it.content">{{ it.content }}</div>
-              </td>
-              <td>{{ it.competitorName }}</td>
-              <td><span class="badge" :class="intelCatBadge(it.category)">{{ intelCatLabel(it.category) }}</span></td>
-              <td><span class="badge" :class="impactBadge(it.impactLevel)">{{ { high: '高', medium: '中', low: '低' }[it.impactLevel] }}</span></td>
-              <td>{{ it.source || '—' }}</td>
-              <td>{{ it.createdByName || '—' }}</td>
-              <td style="font-size:12px;">{{ (it.createdAt || '').slice(0, 10) }}</td>
-              <td><button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteIntel(it)">✕</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- 战绩对标看板（#77） -->
-    <div v-else-if="tab === 'winloss'">
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>竞品</th><th>遭遇次数</th><th>赢</th><th>丢</th><th>胜率</th><th>主观胜率均值</th></tr></thead>
-          <tbody>
-            <tr v-if="winLoss.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无遭遇战数据（在商机竞品登记中标记中标方）</td></tr>
-            <tr v-for="row in winLoss" :key="row.competitorName">
-              <td>{{ row.competitorName }}</td>
-              <td>{{ row.encounters }}</td>
-              <td style="color:var(--success,#10b981)">{{ row.wins }}</td>
-              <td style="color:var(--danger,#ef4444)">{{ row.losses }}</td>
-              <td>{{ row.winRate.toFixed(1) }}%</td>
-              <td>{{ row.avgWinRate.toFixed(1) }}%</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
 
     <!-- 竞品情报弹窗 -->
     <Teleport to="body">
@@ -281,6 +324,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -332,8 +376,11 @@ const impactBadge = (l) => ({ high: 'badge-danger', medium: 'badge-warning', low
 
 const custLabel = (s) => ({ new: '新建', contacting: '触达中', converted: '已转化', closed: '已关闭' }[s] || s)
 const custBadge = (s) => ({ new: 'badge-info', contacting: 'badge-warning', converted: 'badge-success', closed: 'badge-danger' }[s] || 'badge-default')
+const custTone = (s) => ({ new: 'info', contacting: 'warning', converted: 'success', closed: 'neutral' }[s] || '')
 const threatLabel = (t) => ({ high: '高威胁', medium: '中威胁', low: '低威胁' }[t] || t)
 const threatBadge = (t) => ({ high: 'badge-danger', medium: 'badge-warning', low: 'badge-default' }[t] || 'badge-default')
+const threatTone = (t) => ({ high: 'danger', medium: 'warning', low: 'neutral' }[t] || '')
+const impactTone = (l) => ({ high: 'danger', medium: 'warning', low: 'neutral' }[l] || '')
 const methodLabel = (m) => ({ phone: '电话', visit: '拜访', email: '邮件', wechat: '微信' }[m] || m)
 const competitorName = (id) => competitors.value.find(c => c.id === id)?.name || '—'
 

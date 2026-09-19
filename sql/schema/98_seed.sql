@@ -7,13 +7,14 @@
 --   psql -h <host> -U ltcmate -d ltcmate -f sql/schema/98_seed.sql
 --
 -- 注：应用启动时 Go 代码（ensureRoles / ensurePermissions / ensureDepartments
--- 等）会补齐角色/权限/部门等配置数据，SQL 种子主要用于 psql 部署路径和
--- 演示数据初始化。
+-- 等）会补齐角色/权限/部门等配置数据，SQL 种子用于 psql 部署路径和
+-- 演示数据初始化；§1 含完整菜单定义（含基础模块菜单），可独立生成
+-- 完整菜单体系。
 -- ============================================================
 
 -- ============================================================
 -- 1. 菜单（按 LTC 12 阶段重构）
--- 说明：先插入阶段父级菜单，再更新现有菜单项的 parent_id/sort
+-- 说明：1a 阶段父级 → 1b 基础模块菜单 → 1c 补充项 → 1d 层级重组 → 1e 知识库对齐
 -- ============================================================
 
 -- 1a. 阶段父级菜单 + 工作台 + 贯穿性活动 + 系统管理
@@ -37,7 +38,90 @@ ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name, icon = EXCLUDED.icon, parent_id = EXCLUDED.parent_id,
   sort = EXCLUDED.sort, type = EXCLUDED.type;
 
--- 1b. 新增缺失菜单项
+-- 1b. 基础模块菜单
+-- 此前仅由 Go 空库种子（repository.go seed() / ensureMASetup）创建；
+-- 在此列出后，纯 SQL 初始化路径（00_init.sql）也能生成完整菜单体系。
+-- 隐藏详情/编辑页（visible=FALSE）仅作角色权限引用，不出现在侧边栏。
+-- perm_key 与 frontend/src/router/index.js 路由守卫一一对应。
+INSERT INTO menus (id, name, path, icon, parent_id, sort, type, perm_key, visible) VALUES
+-- 阶段1：线索获取
+('menu-leads',             '线索管理',     '/leads',                      '', '', 1,  'menu', 'lead:view',        TRUE),
+('menu-leads-edit',        '线索编辑',     '/leads/:id/edit',             '', '', 2,  'menu', 'lead:view',        FALSE),
+('menu-leads-detail',      '线索详情',     '/leads/:id',                  '', '', 3,  'menu', 'lead:view',        FALSE),
+('menu-directory',         '企业目录',     '/directories',                '', '', 4,  'menu', 'lead:view',        TRUE),
+('menu-outbound',          '外呼任务',     '/outbound',                   '', '', 5,  'menu', 'lead:view',        TRUE),
+('menu-edm',               'EDM营销',      '/edm',                        '', '', 6,  'menu', 'lead:view',        TRUE),
+('menu-content',           '内容营销',     '/content-marketing',          '', '', 7,  'menu', 'lead:view',        TRUE),
+('menu-competitors',       '竞品客户库',   '/competitors',                '', '', 8,  'menu', 'lead:view',        TRUE),
+('menu-channel',           '渠道台账',     '/channel-ledger',             '', '', 9,  'menu', 'lead:view',        TRUE),
+('menu-bid-monitor',       '招标监控',     '/bid-monitor',                '', '', 10, 'menu', 'lead:view',        TRUE),
+-- 阶段2：线索培育
+('menu-campaigns',         '市场活动',     '/campaigns',                  '', '', 1,  'menu', 'lead:view',        TRUE),
+('menu-nurture',           '线索培育',     '/nurture',                    '', '', 2,  'menu', 'lead:view',        TRUE),
+('menu-message-center',    '消息中心',     '/message-center',             '', '', 3,  'menu', 'lead:view',        TRUE),
+('menu-lifecycle',         '客户生命周期', '/lifecycle',                  '', '', 4,  'menu', 'customer:view',    TRUE),
+-- 阶段3：客户开发
+('menu-customer',          '客户管理',     '/customers',                  '', '', 1,  'menu', 'customer:view',    TRUE),
+('menu-customer-edit',     '客户编辑',     '/customers/:id/edit',         '', '', 2,  'menu', 'customer:view',    FALSE),
+('menu-customer-detail',   '客户详情',     '/customers/:id',              '', '', 3,  'menu', 'customer:view',    FALSE),
+('menu-automation-rules',  '自动化规则',   '/automation-rules',           '', '', 4,  'menu', 'customer:view',    TRUE),
+('menu-customer-ops',      '客户运营',     '/customer-ops',               '', '', 5,  'menu', 'customer:view',    TRUE),
+-- 阶段4：商机建立
+('menu-opportunity',       '商机管理',     '/opportunities',              '', '', 1,  'menu', 'opportunity:view', TRUE),
+('menu-opportunity-edit',  '商机编辑',     '/opportunities/:id/edit',     '', '', 2,  'menu', 'opportunity:view', FALSE),
+('menu-partners',          '合作伙伴',     '/partners',                   '', '', 3,  'menu', 'opportunity:view', TRUE),
+-- 阶段5：售前支持
+('menu-presales',          '售前支持',     '/presales',                   '', '', 1,  'menu', 'opportunity:view', TRUE),
+-- 阶段6：报价方案
+('menu-quotation',         '报价管理',     '/quotations',                 '', '', 1,  'menu', 'opportunity:view', TRUE),
+-- 阶段7：招投标
+('menu-bid',               '招投标管理',   '/bids',                       '', '', 1,  'menu', 'bidding:view',     TRUE),
+('menu-bid-detail',        '投标详情',     '/bids/:id',                   '', '', 2,  'menu', 'bidding:view',     FALSE),
+('menu-qualifications',    '资质证件库',   '/qualifications',             '', '', 3,  'menu', 'bidding:view',     TRUE),
+-- 阶段8：合同签约
+('menu-contract',          '合同管理',     '/contracts',                  '', '', 1,  'menu', 'contract:view',    TRUE),
+('menu-contract-edit',     '合同编辑',     '/contracts/:id/edit',         '', '', 2,  'menu', 'contract:view',    FALSE),
+('menu-contract-detail',   '合同详情',     '/contracts/:id',              '', '', 3,  'menu', 'contract:view',    FALSE),
+-- 阶段9：订单回款
+('menu-orders',            '订单管理',     '/orders',                     '', '', 1,  'menu', 'contract:view',    TRUE),
+('menu-ar-analysis',       '账龄分析',     '/ar-analysis',                '', '', 3,  'menu', 'contract:view',    TRUE),
+-- 阶段10：项目交付
+('menu-projects',          '项目交付',     '/projects',                   '', '', 1,  'menu', 'project:view',     TRUE),
+('menu-project-detail',    '项目详情',     '/projects/:id',               '', '', 2,  'menu', 'project:view',     TRUE),
+('menu-project-reports',   '项目报告',     '/projects/reports',           '', '', 3,  'menu', 'project:view',     TRUE),
+('menu-project-meetings',  '会议与沟通',   '/projects/meetings',          '', '', 4,  'menu', 'project:view',     TRUE),
+('menu-project-comm',      '沟通记录',     '/projects/communication',     '', '', 5,  'menu', 'project:view',     TRUE),
+('menu-project-cost',      '项目成本',     '/projects/cost',              '', '', 6,  'menu', 'project:view',     TRUE),
+('menu-project-quality',   '质量管理',     '/projects/quality',           '', '', 7,  'menu', 'project:view',     TRUE),
+('menu-project-resources', '资源管理',     '/projects/resources',         '', '', 8,  'menu', 'project:view',     TRUE),
+('menu-project-ccb',       '变更请求',     '/projects/ccb',               '', '', 9,  'menu', 'project:view',     TRUE),
+-- 阶段11：售后客户成功
+('menu-tickets',           '工单管理',     '/tickets',                    '', '', 1,  'menu', 'customer:view',    TRUE),
+('menu-service-reports',   '服务报告',     '/service-reports',            '', '', 4,  'menu', 'customer:view',    TRUE),
+('menu-knowledge',         '知识库',       '/knowledge',                  '', '', 5,  'menu', 'project:view',     TRUE),
+('menu-kb-cases',          '案例库',       '/knowledge/cases',            '', '', 1,  'menu', 'project:view',     TRUE),
+('menu-kb-lessons',        '经验教训',     '/knowledge/lessons',          '', '', 2,  'menu', 'project:view',     TRUE),
+('menu-kb-perf',           '绩效评估',     '/knowledge/perf',             '', '', 3,  'menu', 'project:view',     TRUE),
+-- 阶段12：续约增购
+('menu-renewals',          '续约增购',     '/renewals',                   '', '', 1,  'menu', 'customer:view',    TRUE),
+-- 贯穿性活动
+('menu-approvals',         '审批管理',     '/approvals',                  '', '', 1,  'menu', 'workbench:view',   TRUE),
+('menu-sales-target',      '销售目标业绩', '/sales-targets',              '', '', 4,  'menu', 'project:view',     TRUE),
+('menu-insights',          '数据洞察',     '/insights',                   '', '', 5,  'menu', 'insights:view',    TRUE),
+('menu-insight-plus',      '洞察+',        '/insights/plus',              '', '', 6,  'menu', 'insights:view',    TRUE),
+('menu-opp-analytics',     '商机转化分析', '/insights/opportunity-analytics', '', '', 7, 'menu', 'insights:view', TRUE),
+('menu-template',          '文档模板',     '/templates',                  '', '', 10, 'menu', 'project:view',     TRUE),
+-- 系统管理
+('menu-admin-user',        '用户管理',     '/admin/users',                '', '', 1,  'menu', 'admin:view',       TRUE),
+('menu-admin-role',        '角色管理',     '/admin/roles',                '', '', 2,  'menu', 'admin:view',       TRUE),
+('menu-admin-audit',       '审计日志',     '/admin/audit',                '', '', 3,  'menu', 'admin:view',       TRUE),
+('menu-admin-approval-flow','审批流配置',  '/admin/approval-flows',       '', '', 4,  'menu', 'admin:view',       TRUE),
+('menu-admin-import',      '数据导入',     '/admin/import',               '', '', 5,  'menu', 'admin:view',       TRUE),
+('menu-admin-config',      '系统配置',     '/admin/config',               '', '', 6,  'menu', 'admin:view',       TRUE),
+('menu-admin-ai',          'AI 功能面板',  '/admin/ai',                   '', '', 7,  'menu', 'admin:view',       TRUE)
+ON CONFLICT (id) DO NOTHING;
+
+-- 1c. 新增缺失菜单项
 INSERT INTO menus (id, name, path, icon, parent_id, sort, type, perm_key, visible) VALUES
 ('menu-order-board',         '订单看板',       '/orders/board',            '',  NULL, 2, 'menu', 'contract:view',    TRUE),
 ('menu-order-detail',        '订单详情',       '/orders/:id',              '',  NULL, 3, 'menu', 'contract:view',    FALSE),
@@ -58,7 +142,7 @@ INSERT INTO menus (id, name, path, icon, parent_id, sort, type, perm_key, visibl
 ('menu-renewal-pipeline',    '续约管线',       '/renewals/pipeline',       '',  NULL, 2, 'menu', 'customer:view',    TRUE)
 ON CONFLICT (id) DO NOTHING;
 
--- 1c. 更新现有菜单项的 parent_id 和 sort
+-- 1d. 层级重组（把已有菜单挂到阶段父级下，设置排序）
 -- 阶段1：线索获取
 UPDATE menus SET parent_id = 'menu-stage1', sort = 1  WHERE id = 'menu-leads';
 UPDATE menus SET parent_id = 'menu-stage1', sort = 2  WHERE id = 'menu-directory';
@@ -171,6 +255,14 @@ UPDATE menus SET parent_id = 'menu-admin', sort = 6 WHERE id = 'menu-admin-confi
 UPDATE menus SET parent_id = 'menu-admin', sort = 7 WHERE id = 'menu-admin-ai';
 UPDATE menus SET parent_id = 'menu-admin', sort = 8 WHERE id = 'menu-msg-channels';
 UPDATE menus SET parent_id = 'menu-admin', sort = 9 WHERE id = 'menu-ai-capabilities';
+
+-- 1e. 知识库对齐前端现状
+-- 前端当前没有 /knowledge 路由：案例库实际位于 /case-studies，直接挂到
+-- 「售后客户成功」下；知识库/经验教训/绩效评估暂无路由，隐藏但保留行
+-- （维持角色引用完整）。将来前端恢复知识库模块后删除本段并还原 1d 挂载。
+UPDATE menus SET name = '案例库', path = '/case-studies', parent_id = 'menu-stage11', sort = 6 WHERE id = 'menu-kb-cases';
+UPDATE menus SET visible = FALSE WHERE id IN ('menu-knowledge', 'menu-kb-lessons', 'menu-kb-perf');
+
 -- ============================================================
 -- 4. 角色（基础 5 个）
 -- ============================================================
@@ -186,7 +278,7 @@ ON CONFLICT (id) DO NOTHING;
 -- 5. 角色（扩展 9 个）
 -- ============================================================
 INSERT INTO roles (id, name, code, description, status, level, data_scope, menu_ids, created_at) VALUES
-('role-ceo',       'CEO/总经理',   'ceo',       '经营驾驶舱/全局审批/战略决策',                 1, 2, 'ALL_READ', '["menu-workbench","menu-stage1","menu-stage2","menu-stage3","menu-stage4","menu-stage5","menu-stage6","menu-stage7","menu-stage8","menu-stage9","menu-stage10","menu-stage11","menu-stage12","menu-cross","menu-admin","menu-leads","menu-leads-detail","menu-customer","menu-customer-detail","menu-opportunity","menu-approvals","menu-contract","menu-contract-detail","menu-insights","menu-insight-plus","menu-opp-analytics","menu-projects","menu-project-detail","menu-admin","menu-admin-audit","menu-notifications"]', NOW()),
+('role-ceo',       'CEO/总经理',   'ceo',       '经营驾驶舱/全局审批/战略决策',                 1, 2, 'ALL_READ', '["menu-workbench","menu-stage1","menu-stage2","menu-stage3","menu-stage4","menu-stage5","menu-stage6","menu-stage7","menu-stage8","menu-stage9","menu-stage10","menu-stage11","menu-stage12","menu-cross","menu-admin","menu-leads","menu-leads-detail","menu-customer","menu-customer-detail","menu-opportunity","menu-approvals","menu-contract","menu-contract-detail","menu-insights","menu-insight-plus","menu-opp-analytics","menu-projects","menu-project-detail","menu-admin-audit","menu-notifications"]', NOW()),
 ('role-finance',   '财务人员',     'finance',   '订单/开票/回款/应收/成本核算',                 1, 3, 'DOMAIN', '["menu-workbench","menu-stage8","menu-stage9","menu-cross","menu-approvals","menu-contract","menu-contract-detail","menu-quotation","menu-insights","menu-notifications"]', NOW()),
 ('role-marketing', '市场专员',     'marketing', '渠道投放/线索导入/清洗/培育流程/ROI分析',      1, 4, 'SELF', '["menu-workbench","menu-stage1","menu-stage2","menu-cross","menu-leads","menu-leads-edit","menu-leads-detail","menu-customer","menu-customer-detail","menu-insights","menu-insight-plus","menu-opp-analytics","menu-notifications"]', NOW()),
 ('role-bidding',   '投标专员',     'bidding',   '招标监控/标书编制/资质管理/投标提交/开标',     1, 4, 'SELF', '["menu-workbench","menu-stage4","menu-stage7","menu-stage8","menu-cross","menu-opportunity","menu-opportunity-edit","menu-contract","menu-contract-detail","menu-approvals","menu-bid","menu-bid-detail","menu-qualifications","menu-notifications"]', NOW()),
@@ -226,6 +318,13 @@ INSERT INTO users (id, username, password, name, email, phone, role_id, role_nam
 ('user-sales2',    'lina',     '$2b$12$RmGTHVB51qDpM3IVS5LsXusi81YJAIPHR1myqTXDK8JZxdqtthjvm', '李娜',       'lin@ltc.com',   '138-0002-0002','role-sales',    '销售人员',   1, FALSE, NOW(), NOW()),
 ('user-pm',        'wanglei',  '$2b$12$RmGTHVB51qDpM3IVS5LsXusi81YJAIPHR1myqTXDK8JZxdqtthjvm', '王磊',       'wangl@ltc.com', '138-0003-0001','role-pm',       '项目经理',   1, FALSE, NOW(), NOW()),
 ('user-presales',  'zhaomin',  '$2b$12$RmGTHVB51qDpM3IVS5LsXusi81YJAIPHR1myqTXDK8JZxdqtthjvm', '赵敏',       'zhaom@ltc.com', '138-0004-0001','role-presales', '售前顾问',   1, FALSE, NOW(), NOW())
+ON CONFLICT (id) DO NOTHING;
+
+-- ceo / finance 演示账号（审批流高额节点审批人；与 Go 种子保持一致）
+-- 密码 123456，首次登录强制改密
+INSERT INTO users (id, username, password, name, email, phone, role_id, role_name, status, is_admin, must_change_password, created_at, updated_at) VALUES
+('user-ceo',     'ceo',     '$2b$12$RmGTHVB51qDpM3IVS5LsXusi81YJAIPHR1myqTXDK8JZxdqtthjvm', '陈CEO',     'ceoc@ltc.com',     '138-0001-0000', 'role-ceo',     'CEO',  1, FALSE, TRUE, NOW(), NOW()),
+('user-finance', 'finance', '$2b$12$RmGTHVB51qDpM3IVS5LsXusi81YJAIPHR1myqTXDK8JZxdqtthjvm', '财务赵经理', 'financez@ltc.com', '138-0005-0001', 'role-finance', '财务', 1, FALSE, TRUE, NOW(), NOW())
 ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================

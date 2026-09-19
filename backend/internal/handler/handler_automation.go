@@ -133,7 +133,7 @@ func (h *Handler) fireAutomation(rule *model.AutomationRule, targetType, targetI
 
 // 规则 1：大额商机标重点
 func (h *Handler) fireKeyAmountRule(rule *model.AutomationRule) int {
-	minAmount := int(condFloat(rule, "min_amount", 1000000))
+	minAmount := condFloat(rule, "min_amount", 1000000)
 	count := 0
 	for _, opp := range h.repo.GetOpportunities(repository.AllScope()) {
 		if opp.CloseType != "" || opp.IsKeyOpp || opp.Amount < minAmount {
@@ -145,7 +145,7 @@ func (h *Handler) fireKeyAmountRule(rule *model.AutomationRule) int {
 		h.repo.UpdateOpportunity(opp.ID, map[string]interface{}{"is_key_opp": true})
 		if opp.OwnerID != "" {
 			h.notifyUser(opp.OwnerID, "opportunity", "P2", "商机已自动标为重点",
-				fmt.Sprintf("商机「%s」金额 %d 万达到大额标准，已标为重点商机，请提升跟进优先级", opp.Name, opp.Amount/10000),
+				fmt.Sprintf("商机「%s」金额 %.0f 万达到大额标准，已标为重点商机，请提升跟进优先级", opp.Name, opp.Amount/10000),
 				"/opportunities/"+opp.ID, opp.ID, "opportunity")
 		}
 		h.fireAutomation(rule, "opportunity", opp.ID, opp.Name, "mark_key", "标为重点商机", opp.Owner)

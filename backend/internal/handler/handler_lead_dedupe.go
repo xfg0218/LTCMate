@@ -161,8 +161,8 @@ func (h *Handler) MergeLeads(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "不能合并自身")
 		return
 	}
-	target := h.repo.GetLead(targetID)
-	source := h.repo.GetLead(req.SourceID)
+	target := h.repo.GetLeadOwnedBy(targetID, h.dataScope(c))
+	source := h.repo.GetLeadOwnedBy(req.SourceID, h.dataScope(c))
 	if target == nil || source == nil {
 		response.NotFound(c, "线索不存在")
 		return

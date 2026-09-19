@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-card">
       <div class="login-brand">
-        <div class="login-logo">M</div>
+        <BrandLogo :size="48" class="login-logo" />
         <p class="login-brand-name">LTC<span style="color:var(--primary)">Mate</span></p>
         <h1>{{ $t('force.title') }}</h1>
         <p>{{ $t('force.subtitle') }}</p>
@@ -33,6 +33,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore, api } from '@/stores/app'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const router = useRouter()
 const appStore = useAppStore()

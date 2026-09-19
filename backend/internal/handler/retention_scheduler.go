@@ -25,14 +25,9 @@ import (
 
 // StartRetentionScheduler 启动进程内定时器（延迟 90s，错开营销/CRM/AR/交付调度器）
 func (h *Handler) StartRetentionScheduler() {
-	go func() {
-		time.Sleep(90 * time.Second)
+	runSchedulerWithRecovery("Retention", 90*time.Second, 1*time.Hour, func() {
 		h.RunRetentionJobs(false)
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunRetentionJobs(false)
-		}
-	}()
+	})
 }
 
 // RunRetentionJobs 执行全部留存定时任务。
@@ -85,98 +80,114 @@ var ticketActiveStatuses = map[string]bool{
 
 // runTicketSlaSweep A11-03：SLA 50%/80% 预警、超时违约自动升级、已解决 7 天未验证自动关闭
 func (h *Handler) runTicketSlaSweep() int {
+	return h.runLockedTicketSweep((*Handler).sweepTicketResolution)
+}
+
+// 调度只使用列表中的 ID；状态、时钟和通知都在同一工单行锁事务内处理。
+func (h *Handler) runLockedTicketSweep(process func(*Handler, *model.SupportTicket, time.Time) (bool, error)) int {
 	count := 0
-	now := time.Now()
-	for _, t := range h.repo.GetSupportTickets("") {
-		// #436 已解决 7 天未验证 → 自动关闭
-		if t.Status == "resolved" && t.ResolvedAt != "" {
-			if rt, err := parseRetentionTime(t.ResolvedAt); err == nil && now.Sub(rt) > 7*24*time.Hour {
-				h.repo.UpdateSupportTicket(t.ID, map[string]interface{}{
-					"status": "closed", "closed_at": now.Format(time.RFC3339),
-				})
-				count++
-			}
-			continue
-		}
-		if !ticketActiveStatuses[t.Status] || t.SlaDueAt == "" {
-			continue
-		}
-		due, err := parseRetentionTime(t.SlaDueAt)
+	for _, snapshot := range h.repo.GetSupportTickets("") {
+		changed := false
+		err := h.repo.WithSupportTicketLock(snapshot.ID, func(tx *repository.Repository, ticket *model.SupportTicket) error {
+			local := *h
+			local.repo = tx
+			var err error
+			changed, err = process(&local, ticket, time.Now())
+			return err
+		})
 		if err != nil {
-			continue
+			log.Printf("[Retention] ticket %s: %v", snapshot.ID, err)
+		} else if changed {
+			count++
 		}
-		// 预警档位：按已耗时占比（50%/80%/100%）
-		stage := ""
-		if now.After(due) {
-			stage = "100"
-		} else if created, cerr := parseRetentionTime(t.CreatedAt); cerr == nil && due.After(created) {
-			used := float64(now.Sub(created)) / float64(due.Sub(created))
-			switch {
-			case used >= 0.8:
-				stage = "80"
-			case used >= 0.5:
-				stage = "50"
-			}
-		}
-		if stage == "" || slaWarnStageRank[stage] <= slaWarnStageRank[t.SlaWarnStage] {
-			continue // 该档位已预警，幂等跳过
-		}
-		assignee := t.AssigneeID
-		if assignee == "" {
-			if cust := h.repo.GetCustomer(t.CustomerID); cust != nil {
-				assignee = cust.OwnerID
-			}
-		}
-		if stage == "100" {
-			// 违约：标记 + 升级一级（L1→L2→L3），后续每 24h 再升一级直至 L3
-			overHours := now.Sub(due).Hours()
-			targetLevel := t.EscalationLevel
-			if !t.SlaBreached {
-				targetLevel++
-			} else if t.EscalationLevel < 2 && overHours >= float64(t.EscalationLevel+1)*24 {
-				targetLevel++
-			}
-			if targetLevel > 2 {
-				targetLevel = 2
-			}
-			updates := map[string]interface{}{
-				"sla_warn_stage":   "100",
-				"sla_breached":     true,
-				"escalation_level": targetLevel,
-				"status":           "escalated",
-			}
-			h.repo.UpdateSupportTicket(t.ID, updates)
-			title := fmt.Sprintf("SLA 超时升级（L%d）：%s", targetLevel+1, t.Title)
-			content := fmt.Sprintf("工单「%s」（%s）SLA 已超时 %.0f 小时，升级至 L%d 处理，请立即介入",
-				t.Title, t.TicketNumber, overHours, targetLevel+1)
-			if assignee != "" {
-				h.notifyUser(assignee, "reminder", "P0", title, content, "/tickets", t.ID, "ticket")
-			}
-			// 重大投诉同步管理层
-			if t.TicketType == "complaint" && t.ComplaintLevel == "major" {
-				for _, u := range h.repo.GetUsers() {
-					if u.Status == 1 && (u.IsAdmin || u.RoleID == "role-csm") && u.ID != assignee {
-						h.notifyUser(u.ID, "reminder", "P0", title, content, "/tickets", t.ID, "ticket")
-					}
-				}
-			}
-		} else {
-			h.repo.UpdateSupportTicket(t.ID, map[string]interface{}{"sla_warn_stage": stage})
-			priority := "P2"
-			if stage == "80" {
-				priority = "P1"
-			}
-			left := time.Until(due)
-			title := fmt.Sprintf("SLA %s%% 预警：%s", stage, t.Title)
-			content := fmt.Sprintf("工单「%s」（%s）SLA 时限已用 %s%%，剩余约 %.1f 小时，请加快处理",
-				t.Title, t.TicketNumber, stage, left.Hours())
-			if assignee != "" {
-				h.notifyUser(assignee, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
-			}
-		}
-		count++
 	}
 	return count
+}
+
+// 截止时间已顺延，分子和分母仍需同时扣除累计暂停，否则长等待会提前触发80%告警。
+func ticketSLAStage(createdAt string, due, now time.Time, pausedSeconds int64) string {
+	if now.After(due) {
+		return "100"
+	}
+	created, err := repository.ParseTicketTime(createdAt)
+	if err != nil {
+		return ""
+	}
+	paused := time.Duration(pausedSeconds) * time.Second
+	budget := due.Sub(created) - paused
+	if budget <= 0 {
+		return ""
+	}
+	used := float64(now.Sub(created)-paused) / float64(budget)
+	if used >= 0.8 {
+		return "80"
+	}
+	if used >= 0.5 {
+		return "50"
+	}
+	return ""
+}
+
+func (h *Handler) ticketAssignee(ticket *model.SupportTicket) string {
+	if ticket.AssigneeID != "" {
+		return ticket.AssigneeID
+	}
+	if customer := h.repo.GetCustomer(ticket.CustomerID); customer != nil {
+		return customer.OwnerID
+	}
+	return ""
+}
+
+func (h *Handler) sweepTicketResolution(t *model.SupportTicket, now time.Time) (bool, error) {
+	if t.Status == "resolved" && t.ResolvedAt != "" {
+		if resolved, err := repository.ParseTicketTime(t.ResolvedAt); err == nil && now.Sub(resolved) > 7*24*time.Hour {
+			return true, h.repo.UpdateSupportTicketState(t, map[string]interface{}{"status": "closed"}, now)
+		}
+		return false, nil
+	}
+	if t.Status == "waiting" || !ticketActiveStatuses[t.Status] || t.SlaDueAt == "" {
+		return false, nil
+	}
+	due, err := repository.ParseTicketTime(t.SlaDueAt)
+	if err != nil {
+		return false, err
+	}
+	stage := ticketSLAStage(t.CreatedAt, due, now, t.SlaPausedSeconds)
+	if stage == "" || (stage != "100" && slaWarnStageRank[stage] <= slaWarnStageRank[t.SlaWarnStage]) {
+		return false, nil
+	}
+	updates := map[string]interface{}{"sla_warn_stage": stage}
+	priority := "P2"
+	title := fmt.Sprintf("SLA %s%% 预警：%s", stage, t.Title)
+	content := fmt.Sprintf("工单「%s」（%s）SLA 时限已用 %s%%，剩余约 %.1f 小时，请加快处理", t.Title, t.TicketNumber, stage, due.Sub(now).Hours())
+	if stage == "80" {
+		priority = "P1"
+	}
+	if stage == "100" {
+		level := resolutionEscalationLevel(t.EscalationLevel, now.Sub(due))
+		if t.SlaWarnStage == "100" && t.SlaBreached && level <= t.EscalationLevel {
+			return false, nil
+		}
+		updates["sla_breached"], updates["escalation_level"], updates["status"] = true, level, "escalated"
+		priority = "P0"
+		title = fmt.Sprintf("SLA 超时升级（L%d）：%s", level+1, t.Title)
+		content = fmt.Sprintf("工单「%s」（%s）SLA 已超时 %.0f 小时，升级至 L%d 处理，请立即介入", t.Title, t.TicketNumber, now.Sub(due).Hours(), level+1)
+	}
+	if err := h.repo.UpdateSupportTicketState(t, updates, now); err != nil {
+		return false, err
+	}
+	assignee := h.ticketAssignee(t)
+	if assignee != "" {
+		h.notifyUser(assignee, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
+	}
+	if stage == "100" && t.TicketType == "complaint" && t.ComplaintLevel == "major" {
+		for _, user := range h.repo.GetUsers() {
+			if user.Status == 1 && (user.IsAdmin || user.RoleID == "role-csm") && user.ID != assignee {
+				h.notifyUser(user.ID, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
+			}
+		}
+	}
+	return true, nil
 }
 
 // runHealthAlertSweep A11-05 健康度 <60 预警 + A12-05 红色流失自动建挽留任务
@@ -347,11 +358,10 @@ func (h *Handler) runRenewalAutoSweep() int {
 		if ct.EndDate == "" || (ct.Status != "signed" && ct.Status != "completed") {
 			continue
 		}
-		end, err := time.ParseInLocation("2006-01-02", ct.EndDate, time.Local)
+		daysLeft, err := renewalDaysLeft(ct.EndDate, now)
 		if err != nil {
 			continue
 		}
-		daysLeft := int(end.Sub(now).Hours() / 24)
 		if daysLeft < 0 || daysLeft > 90 {
 			continue
 		}
@@ -369,16 +379,21 @@ func (h *Handler) runRenewalAutoSweep() int {
 				OwnerID:            ct.OwnerID,
 				Remark:             "留存调度器 A12-01 自动创建（合同到期 90 天内）",
 			}
-			h.repo.CreateRenewalOpportunity(&ro)
-			h.repo.UpdateContract(ct.ID, map[string]interface{}{"renewal_opp_created": true})
-			if ct.OwnerID != "" {
+			created, err := h.repo.EnsureAutomaticRenewal(&ro)
+			if err != nil {
+				log.Printf("[Retention] create renewal for %s: %v", ct.ID, err)
+				continue
+			}
+			if created && ct.OwnerID != "" {
 				h.notifyUser(ct.OwnerID, "reminder", "P1",
 					fmt.Sprintf("续约预警：%s（剩余 %d 天）", ct.Name, daysLeft),
 					fmt.Sprintf("合同「%s」将于 %s 到期（剩余 %d 天），已自动创建续约商机，请启动续约沟通",
 						ct.Name, ct.EndDate, daysLeft),
 					"/renewals", ct.ID, "contract")
 			}
-			count++
+			if created {
+				count++
+			}
 		}
 		// A12-02 ≤60 天：自动创建续约跟进任务
 		if daysLeft <= 60 && !ct.RenewalTaskCreated {
@@ -421,124 +436,85 @@ func (h *Handler) runVisitReminderSweep() int {
 }
 
 // runResponseSlaSweep：响应 SLA 50%/80%/100% 分级预警（response_warn_stage 幂等）
-// 仅检查 status=open 且尚未首次响应（first_response_at 为空）的工单
+// 检查 open/assigned 且尚未首次响应的工单，分配本身不等于响应。
 func (h *Handler) runResponseSlaSweep() int {
-	count := 0
-	now := time.Now()
-	for _, t := range h.repo.GetSupportTickets("") {
-		if t.Status != "open" || t.SlaResponseDueAt == "" || t.FirstResponseAt != "" {
-			continue
-		}
-		due, err := parseRetentionTime(t.SlaResponseDueAt)
-		if err != nil {
-			continue
-		}
-		stage := ""
-		if now.After(due) {
-			stage = "100"
-		} else if created, cerr := parseRetentionTime(t.CreatedAt); cerr == nil && due.After(created) {
-			used := float64(now.Sub(created)) / float64(due.Sub(created))
-			switch {
-			case used >= 0.8:
-				stage = "80"
-			case used >= 0.5:
-				stage = "50"
-			}
-		}
-		if stage == "" || slaWarnStageRank[stage] <= slaWarnStageRank[t.ResponseWarnStage] {
-			continue
-		}
-		assignee := t.AssigneeID
-		if assignee == "" {
-			if cust := h.repo.GetCustomer(t.CustomerID); cust != nil {
-				assignee = cust.OwnerID
-			}
-		}
-		if stage == "100" {
-			h.repo.UpdateSupportTicket(t.ID, map[string]interface{}{
-				"response_warn_stage": "100",
-				"sla_breached":        true,
-			})
-			if assignee != "" {
-				h.notifyUser(assignee, "reminder", "P0",
-					fmt.Sprintf("响应 SLA 超时：%s", t.Title),
-					fmt.Sprintf("工单「%s」（%s）响应时限已超时，请立即响应客户",
-						t.Title, t.TicketNumber),
-					"/tickets", t.ID, "ticket")
-			}
-		} else {
-			h.repo.UpdateSupportTicket(t.ID, map[string]interface{}{"response_warn_stage": stage})
-			priority := "P2"
-			if stage == "80" {
-				priority = "P1"
-			}
-			left := time.Until(due)
-			if assignee != "" {
-				h.notifyUser(assignee, "reminder", priority,
-					fmt.Sprintf("响应 SLA %s%% 预警：%s", stage, t.Title),
-					fmt.Sprintf("工单「%s」（%s）响应时限已用 %s%%，剩余约 %.1f 小时，请尽快响应",
-						t.Title, t.TicketNumber, stage, left.Hours()),
-					"/tickets", t.ID, "ticket")
-			}
-		}
-		count++
+	return h.runLockedTicketSweep((*Handler).sweepTicketResponse)
+}
+
+func (h *Handler) sweepTicketResponse(t *model.SupportTicket, now time.Time) (bool, error) {
+	// 进入处理中不代表客户已经收到首响；只有明确 first_response_at 才停止首响计时。
+	if t.Status == "waiting" || !ticketActiveStatuses[t.Status] || t.SlaResponseDueAt == "" || t.FirstResponseAt != "" {
+		return false, nil
 	}
-	return count
+	due, err := repository.ParseTicketTime(t.SlaResponseDueAt)
+	if err != nil {
+		return false, err
+	}
+	stage := ticketSLAStage(t.CreatedAt, due, now, t.ResponsePausedSeconds)
+	if stage == "" || slaWarnStageRank[stage] <= slaWarnStageRank[t.ResponseWarnStage] {
+		return false, nil
+	}
+	updates := map[string]interface{}{"response_warn_stage": stage}
+	priority := "P2"
+	title := fmt.Sprintf("响应 SLA %s%% 预警：%s", stage, t.Title)
+	content := fmt.Sprintf("工单「%s」（%s）响应时限已用 %s%%，剩余约 %.1f 小时，请尽快响应", t.Title, t.TicketNumber, stage, due.Sub(now).Hours())
+	if stage == "80" {
+		priority = "P1"
+	}
+	if stage == "100" {
+		updates["sla_breached"] = true
+		priority = "P0"
+		title = fmt.Sprintf("响应 SLA 超时：%s", t.Title)
+		content = fmt.Sprintf("工单「%s」（%s）响应时限已超时，请立即响应客户", t.Title, t.TicketNumber)
+	}
+	if err := h.repo.UpdateSupportTicketState(t, updates, now); err != nil {
+		return false, err
+	}
+	if assignee := h.ticketAssignee(t); assignee != "" {
+		h.notifyUser(assignee, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
+	}
+	return true, nil
 }
 
 // runTicketAutoAssign：自动分配 open 状态且无处理人的工单（创建超 5 分钟）
 // P0/P1 → role-csm/role-ops 中最空闲用户；P2/P3 → role-presales/role-member
 func (h *Handler) runTicketAutoAssign() int {
-	count := 0
-	now := time.Now()
-	fiveMinAgo := now.Add(-5 * time.Minute)
-	for _, t := range h.repo.GetSupportTickets("") {
-		if t.Status != "open" || t.AssigneeID != "" {
-			continue
-		}
-		created, err := parseRetentionTime(t.CreatedAt)
-		if err != nil || created.After(fiveMinAgo) {
-			continue
-		}
-		var candidateRoles []string
-		if t.Priority == "critical" || t.Priority == "high" {
-			candidateRoles = []string{"role-csm", "role-ops"}
-		} else {
-			candidateRoles = []string{"role-presales", "role-member"}
-		}
-		candidates := h.repo.GetUsersByRoleIDs(candidateRoles)
-		if len(candidates) == 0 {
-			candidates = h.repo.GetUsersByRoleIDs([]string{"role-csm", "role-ops", "role-presales", "role-member"})
-		}
-		if len(candidates) == 0 {
-			continue
-		}
-		// 负载均衡：选当前活跃工单数最少的用户
-		bestID := ""
-		bestCount := 9999
-		for _, u := range candidates {
-			if u.Status != 1 {
-				continue
-			}
-			n := h.repo.CountOpenTicketsByAssignee(u.ID)
-			if n < bestCount {
-				bestCount = n
-				bestID = u.ID
-			}
-		}
-		if bestID == "" {
-			continue
-		}
-		h.repo.UpdateSupportTicket(t.ID, map[string]interface{}{
-			"assignee_id": bestID,
-			"status":      "assigned",
-		})
-		h.notifyUser(bestID, "reminder", "P1",
-			fmt.Sprintf("工单自动分配：%s", t.Title),
-			fmt.Sprintf("工单「%s」（%s，优先级 %s）已自动分配给您处理，请及时响应",
-				t.Title, t.TicketNumber, t.Priority),
-			"/tickets", t.ID, "ticket")
-		count++
+	return h.runLockedTicketSweep((*Handler).autoAssignTicket)
+}
+
+func (h *Handler) autoAssignTicket(t *model.SupportTicket, now time.Time) (bool, error) {
+	if t.Status != "open" || t.AssigneeID != "" {
+		return false, nil
 	}
-	return count
+	created, err := repository.ParseTicketTime(t.CreatedAt)
+	if err != nil || created.After(now.Add(-5*time.Minute)) {
+		return false, nil
+	}
+	roles := []string{"role-presales", "role-member"}
+	switch t.Priority {
+	case "critical", "urgent", "high", "P0", "P1":
+		roles = []string{"role-csm", "role-ops"}
+	}
+	candidates := h.repo.GetUsersByRoleIDs(roles)
+	if len(candidates) == 0 {
+		candidates = h.repo.GetUsersByRoleIDs([]string{"role-csm", "role-ops", "role-presales", "role-member"})
+	}
+	bestID, bestCount := "", int(^uint(0)>>1)
+	for _, user := range candidates {
+		if user.Status != 1 {
+			continue
+		}
+		if count := h.repo.CountOpenTicketsByAssignee(user.ID); count < bestCount {
+			bestID, bestCount = user.ID, count
+		}
+	}
+	if bestID == "" {
+		return false, nil
+	}
+	if err := h.repo.UpdateSupportTicketState(t, map[string]interface{}{"assignee_id": bestID, "status": "assigned"}, now); err != nil {
+		return false, err
+	}
+	h.notifyUser(bestID, "reminder", "P1", fmt.Sprintf("工单自动分配：%s", t.Title),
+		fmt.Sprintf("工单「%s」（%s，优先级 %s）已自动分配给您处理，请及时响应", t.Title, t.TicketNumber, t.Priority), "/tickets", t.ID, "ticket")
+	return true, nil
 }

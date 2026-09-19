@@ -102,7 +102,7 @@ COMMENT ON COLUMN leads.converted_opp_id IS '转化后的商机ID';
 COMMENT ON COLUMN leads.converted_at IS '转化时间';
 COMMENT ON COLUMN leads.pooled_at IS '进入公海时间';
 COMMENT ON COLUMN leads.claimed_at IS '领取时间';
-COMMENT ON COLUMN leads.claims_count IS '被领取次数（原拼写 claimes_count，已由 18_review_fixes_p2p3.sql 修正）';
+COMMENT ON COLUMN leads.claims_count IS '被领取次数（原拼写 claimes_count，已由 25_review_fixes_p2p3.sql 修正）';
 COMMENT ON COLUMN leads.validated IS '已验证';
 COMMENT ON COLUMN leads.verify_method IS '验证方式: phone/sms/email';
 COMMENT ON COLUMN leads.verified_at IS '验证时间';

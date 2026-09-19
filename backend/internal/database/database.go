@@ -32,7 +32,7 @@ type Config struct {
 
 // DefaultConfig returns config from environment or sensible defaults.
 // 凭证修复(P0):移除硬编码公网 IP 与明文密码 fallback。
-// 数据库密码必须经 DB_PASSWORD 环境变量注入(start.sh 会自动加载 deploy/ltcmate.env);
+// 数据库密码必须经 DB_PASSWORD 环境变量注入(ltcmate.sh 会自动加载 deploy/ltcmate.env);
 // 未配置时快速失败并给出指引,不再回退到源码内置凭证。
 func DefaultConfig() Config {
 	return Config{

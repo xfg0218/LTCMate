@@ -55,12 +55,24 @@ defineProps({
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 10px);
-  padding: 12px 14px;
+  padding: 14px 14px 12px;
   min-width: 0;
+  box-shadow: var(--shadow-card, none);
+  transition: transform .16s cubic-bezier(.22,1,.36,1), box-shadow .16s cubic-bezier(.22,1,.36,1);
 }
+.aq-stat::before {
+  content: '';
+  position: absolute; top: 0; left: 14px; right: 14px; height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--border);
+}
+.aq-stat:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(28,31,39,.07), 0 1px 2px rgba(28,31,39,.05); }
 .aq-stat.primary { border-color: rgba(14,124,102,.35); background: linear-gradient(150deg, #f2faf7, var(--surface)); }
+.aq-stat.primary::before { background: linear-gradient(90deg, #0e7c66, #35a08a); }
 .aq-stat.accent { border-color: rgba(232,176,75,.45); background: linear-gradient(150deg, #fdf8ec, var(--surface)); }
+.aq-stat.accent::before { background: linear-gradient(90deg, #e8b04b, #f0c97e); }
 .aq-stat.danger { border-color: rgba(204,63,65,.4); background: linear-gradient(150deg, #fdf4f4, var(--surface)); }
+.aq-stat.danger::before { background: linear-gradient(90deg, #cc3f41, #e08a82); }
 .aq-stat-label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aq-stat-value {
   font-family: var(--font-display);

@@ -26,14 +26,7 @@ var stageStallThresholds = map[string]int{
 
 // StartCRMScheduler 启动进程内定时器（延迟 45s，错开营销调度器与启动迁移）
 func (h *Handler) StartCRMScheduler() {
-	go func() {
-		time.Sleep(45 * time.Second)
-		h.RunCRMJobs()
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunCRMJobs()
-		}
-	}()
+	runSchedulerWithRecovery("CRM", 45*time.Second, 1*time.Hour, h.RunCRMJobs)
 }
 
 // RunCRMJobs 执行全部 CRM 定时任务（管理端可手动触发）
@@ -65,113 +58,30 @@ var timeoutStageRank = map[string]int{"": 0, "50": 1, "80": 2, "100": 3}
 
 func (h *Handler) runApprovalTimeoutSweep() int {
 	count := 0
-	now := time.Now()
-
-	// 预加载所有启用审批流，按 Code 建索引
-	flowByCode := map[string]*model.ApprovalFlow{}
-	for _, f := range h.repo.GetApprovalFlows("", true) {
-		flowByCode[f.Code] = &f
-	}
-	// 补充按 ResourceType 索引（用于 Type 与 Code 不直接匹配的场景）
-	flowByResType := map[string]*model.ApprovalFlow{}
-	for _, f := range h.repo.GetApprovalFlows("", true) {
-		if _, ok := flowByResType[f.ResourceType]; !ok {
-			flowByResType[f.ResourceType] = &f
-		}
-	}
-
 	for _, ap := range h.repo.GetApprovalsByStatus("pending") {
-		// 查找匹配的审批流：先按 Type==Code，再按 ResourceType
-		flow := flowByCode[ap.Type]
-		if flow == nil {
-			flow = flowByResType[ap.ResourceType]
-		}
-
-		// 确定当前节点超时阈值
-		timeoutHours := 48
-		var currentNode *model.ApprovalFlowNode
-		if flow != nil {
-			steps := h.repo.GetApprovalSteps(ap.ID)
-			currentNode = h.findCurrentFlowNode(flow, steps)
-			if currentNode != nil && currentNode.TimeoutHours > 0 {
-				timeoutHours = currentNode.TimeoutHours
-			}
-		}
-
-		hours := now.Sub(ap.CreatedAt).Hours()
-		totalTimeout := float64(timeoutHours)
-
-		// 计算当前所处阶段
-		pct := hours / totalTimeout
-		newStage := ""
-		switch {
-		case pct >= 1.0:
-			newStage = "100"
-		case pct >= 0.8:
-			newStage = "80"
-		case pct >= 0.5:
-			newStage = "50"
-		}
-		if newStage == "" || timeoutStageRank[newStage] <= timeoutStageRank[ap.TimeoutStage] {
-			continue
-		}
-
-		// 更新 TimeoutStage（兼容旧字段 TimeoutNotified）
-		h.repo.UpdateApproval(ap.ID, map[string]interface{}{
-			"timeout_stage":    newStage,
-			"timeout_notified": true,
+		changed := false
+		err := h.withApprovalLock(ap.ID, func(tx *Handler, fresh *model.Approval) error {
+			var err error
+			changed, err = tx.sweepApprovalTimeout(fresh, time.Now())
+			return err
 		})
-		count++
-
-		// 确定优先级和标题
-		priority := "P2"
-		title := "审批超时预警"
-		switch newStage {
-		case "80":
-			priority = "P1"
-			title = "审批超时催办"
-		case "100":
-			priority = "P0"
-			title = "审批超时升级"
-		}
-
-		content := fmt.Sprintf("审批单「%s」已提交 %.0f 小时（超时阈值 %dh，已达 %.0f%%），请尽快处理",
-			ap.Title, hours, timeoutHours, pct*100)
-
-		// 通知当前待审批人
-		notified := h.notifyTimeoutApprovers(ap, priority, title, content)
-
-		// 100% 超时执行自动动作
-		if newStage == "100" && currentNode != nil {
-			switch currentNode.AutoAction {
-			case "escalate":
-				h.escalateApproval(ap, flow, currentNode, notified)
-			case "reject":
-				h.autoRejectApproval(ap, notified)
-			case "approve":
-				h.autoApproveApproval(ap, notified)
-			}
-		}
-
-		log.Printf("[CRM] approval timeout: id=%s title=%s hours=%.0f/%dh stage=%s approvers=%d",
-			ap.ID, ap.Title, hours, timeoutHours, newStage, notified)
+		if err != nil { log.Printf("[CRM] approval timeout rolled back id=%s: %v", ap.ID, err); continue }
+		if changed { count++ }
 	}
 	return count
 }
 
 // findCurrentFlowNode 查找审批流中当前待审批节点
 func (h *Handler) findCurrentFlowNode(flow *model.ApprovalFlow, steps []model.ApprovalStep) *model.ApprovalFlowNode {
+	if flow == nil { return nil }
+	var current *model.ApprovalFlowNode
 	for _, st := range steps {
-		if st.Status != "pending" {
-			continue
-		}
-		for i := range flow.Nodes {
-			if flow.Nodes[i].Key == st.NodeKey {
-				return &flow.Nodes[i]
-			}
-		}
+		if st.Status != "pending" { continue }
+		node := approvalFlowNode(flow, st.NodeKey)
+		if node == nil || (current != nil && current.Key != node.Key) { return nil }
+		current = node
 	}
-	return nil
+	return current
 }
 
 // notifyTimeoutApprovers 通知所有 pending 步骤审批人（超时场景），返回通知人数
@@ -200,63 +110,29 @@ func (h *Handler) notifyTimeoutApprovers(ap model.Approval, priority, title, con
 	return len(notified)
 }
 
-// escalateApproval 自动升级到下一节点审批人
-func (h *Handler) escalateApproval(ap model.Approval, flow *model.ApprovalFlow, currentNode *model.ApprovalFlowNode, prevCount int) {
-	if flow == nil {
-		return
+// escalateApproval 与正常流转共用激活入口，按已实例化步骤的 Sort 推进。
+// 会签/顺序签不能被超时升级代替，保留必要签署并提醒管理员。
+func (h *Handler) escalateApproval(ap model.Approval, flow *model.ApprovalFlow, currentNode *model.ApprovalFlowNode, prevCount int) error {
+	if flow == nil || currentNode == nil { return nil }
+	steps := h.repo.GetApprovalSteps(ap.ID)
+	if currentNode.Mode != "any" {
+		h.notifyApprovalAdmins(&ap, "会签或顺序签超时，必要签署尚未完成，请协助处理")
+		return nil
 	}
-	// 找到当前节点在流中的位置，取下一个节点
-	found := false
-	var nextNode *model.ApprovalFlowNode
-	for i := range flow.Nodes {
-		if found {
-			nextNode = &flow.Nodes[i]
-			break
-		}
-		if flow.Nodes[i].Key == currentNode.Key {
-			found = true
-		}
+	nextKey := ""
+	for _, s := range steps {
+		if s.NodeKey != currentNode.Key && s.Status == "waiting" { nextKey = s.NodeKey; break }
 	}
-	if nextNode == nil {
-		return
+	if nextKey == "" {
+		h.notifyApprovalAdmins(&ap, "末端审批节点超时，请处理当前待办")
+		return nil
 	}
-	// 通知下一级审批人
-	for _, approverID := range nextNode.ApproverIDs {
-		h.notifyUser(approverID, "reminder", "P0", "审批升级通知",
-			fmt.Sprintf("审批单「%s」因超时已升级到您审批，请优先处理", ap.Title),
-			"/approvals", ap.ID, "approval")
-	}
-	log.Printf("[CRM] approval escalated: id=%s from=%s to=%s", ap.ID, currentNode.Key, nextNode.Key)
-}
-
-// autoRejectApproval 自动驳回超时审批单
-func (h *Handler) autoRejectApproval(ap model.Approval, prevCount int) {
-	if !h.repo.UpdateApprovalStatusCAS(ap.ID, "pending", "rejected", "审批超时自动驳回（系统）", "system", "系统") {
-		return
-	}
-	h.notifyUser(ap.ApplicantID, "reminder", "P0", "审批单已自动驳回",
-		fmt.Sprintf("您提交的审批单「%s」因超时未处理已被系统自动驳回，请重新提交或联系审批人", ap.Title),
-		"/approvals", ap.ID, "approval")
-	log.Printf("[CRM] approval auto-rejected: id=%s title=%s", ap.ID, ap.Title)
-}
-
-// autoApproveApproval 自动批准超时审批单（AutoAction=approve）。
-// P2 补齐：原实现仅有 escalate/reject 分支；CAS 防并发，剩余步骤置跳过并回写业务动作。
-func (h *Handler) autoApproveApproval(ap model.Approval, prevCount int) {
-	if !h.repo.UpdateApprovalStatusCAS(ap.ID, "pending", "approved", "审批超时自动批准（系统）", "system", "系统") {
-		return
-	}
-	for _, st := range h.repo.GetApprovalSteps(ap.ID) {
-		if st.Status == "pending" || st.Status == "waiting" {
-			h.repo.UpdateApprovalStep(st.ID, map[string]interface{}{"status": "skipped"})
+	for _, s := range steps {
+		if s.NodeKey == currentNode.Key && (s.Status == "pending" || s.Status == "waiting") {
+			if !h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "skipped", "action": "escalate", "comment": "节点超时升级", "acted_at": time.Now().Format(time.RFC3339)}) { return repository.ErrApprovalConflict }
 		}
 	}
-	ap.Status = "approved"
-	h.executeApprovalBusinessAction(&ap, &model.User{ID: "system", Name: "系统", IsAdmin: true})
-	h.notifyUser(ap.ApplicantID, "reminder", "P0", "审批单已自动批准",
-		fmt.Sprintf("您提交的审批单「%s」因超时未处理已被系统自动批准（流程定义 AutoAction=approve）", ap.Title),
-		"/approvals", ap.ID, "approval")
-	log.Printf("[CRM] approval auto-approved: id=%s title=%s", ap.ID, ap.Title)
+	return h.activateNextApprovalNode(&ap, steps, nextKey)
 }
 
 // runBidSweep 投标时间驱动扫描（阶段七，规则 A7-03）：

@@ -80,7 +80,7 @@ func (h *Handler) CloseRenewalWon(c *gin.Context) {
 		Name:                  fmt.Sprintf("续约合同：%s", o.Title),
 		CustomerID:            o.CustomerID,
 		CustomerName:          custName,
-		Amount:                int(amount),
+		Amount:                amount,
 		Status:                "draft",
 		Owner:                 owner,
 		OwnerID:               ownerID,

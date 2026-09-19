@@ -7,7 +7,7 @@
 | 项目 | 值 |
 |------|-----|
 | 类型 | PostgreSQL 17/18.x |
-| 主机 | 8.130.37.154（默认；可用 `DB_HOST` 等环境变量覆盖） |
+| 主机 | 127.0.0.1（默认；可用 `DB_HOST` 等环境变量覆盖） |
 | 端口 | 5432 |
 | 用户名 | ltcmate |
 | 数据库 | ltcmate |
@@ -22,15 +22,19 @@
 
 ```
 sql/
-├── schema/                  # 按业务域拆分的完整 DDL + 种子数据
-│   ├── 00_init.sql          # 主入口（DDL + 种子一体）
-│   ├── 01_platform.sql      # 平台基础（users/menus/roles/...）
-│   ├── 02_notification.sql  # 通知与消息
-│   ├── ...                  # 共 22 个业务域分片
-│   ├── 22_acquisition.sql   # 获客闭环
-│   ├── 98_seed.sql          # 合并种子数据（菜单/角色/权限/演示数据）
-│   └── 99_drop.sql          # 清理（DROP ALL TABLES）
-└── archive/                 # 历史增量迁移脚本（已合并入 schema/，仅供参考）
+└── schema/                       # 按业务域拆分的完整 DDL + 审查修复补丁 + 种子数据
+    ├── 00_init.sql               # 主入口（DDL + 补丁 + 种子一体）
+    ├── 01_platform.sql           # 平台基础（users/menus/roles/...）
+    ├── 02_notification.sql       # 通知与消息
+    ├── ...                       # 共 23 个业务域分片（01~23）
+    ├── 23_archive_merge.sql      # 历史归档并入（37 张表）
+    ├── 24_review_fixes.sql       # 审查修复：DDL 漂移补列 + 健康分配置表
+    ├── 25_review_fixes_p2p3.sql  # 审查修复 P2/P3：拼写修正/里程碑关联/联系人跟进关系表
+    ├── 26_owner_id_indexes.sql   # owner_id 索引补齐（18 张表）
+    ├── 27_perf_indexes.sql       # 列表性能索引补齐（created_at / 复合排序）
+    ├── 28_menu_repair.sql        # 扩展角色菜单授权全量刷新（存量库对齐种子）
+    ├── 98_seed.sql               # 合并种子数据（菜单/角色/权限/演示数据）
+    └── 99_drop.sql               # 清理（DROP ALL TABLES）
 ```
 
 ## schema/ 业务域分片
@@ -59,26 +63,15 @@ sql/
 | `20_ai.sql` | AI 能力基础层 | ai_providers / ai_tasks（2） |
 | `21_marketing.sql` | 营销自动化 | campaigns / campaign_registrations / lead_score_rules / lead_assign_rules / ma_config / lead_behaviors / lead_score_history / nurture_flows / nurture_executions / lead_handoffs（10） |
 | `22_acquisition.sql` | 获客闭环 | message_channels / delivery_logs / ab_tests / win_back_plans（4） |
+| `23_archive_merge.sql` | 历史归档并入 | attachments / automation_rules / competitors / edm / outbound / qualifications 等（37） |
+| `24_review_fixes.sql` | 审查修复（P1） | health_score_configs（1）+ DDL 漂移补列 |
+| `25_review_fixes_p2p3.sql` | 审查修复（P2/P3） | customer_contacts / customer_follow_ups（2）+ leads 拼写修正 / 里程碑关联 / 存量 JSONB 迁移 |
+| `26_owner_id_indexes.sql` | owner_id 索引补齐 | 无建表，18 个索引 |
+| `27_perf_indexes.sql` | 列表性能索引补齐 | 无建表，76 个索引（created_at / 复合排序） |
+| `28_menu_repair.sql` | 扩展角色授权刷新 | 无建表，9 个扩展角色 menu_ids 对齐种子（98_seed §5 冲突更新不含 menu_ids） |
 
 > 所有语句均为 `IF NOT EXISTS`，可重复执行；应用启动时的 GORM AutoMigrate
 > 会在此基础上补齐新增列，两者兼容。修改表结构请同步更新对应分片与后端模型。
-
-## 快速初始化
-
-```bash
-# 完整初始化（DDL + 种子数据一体，推荐）
-PGPASSWORD=Abcd123456 psql -h 8.130.37.154 -p 5432 -U ltcmate -d ltcmate -f sql/schema/00_init.sql
-
-# 仅建表（不含种子数据）
-PGPASSWORD=Abcd123456 psql -h 8.130.37.154 -p 5432 -U ltcmate -d ltcmate -f sql/schema/01_platform.sql
-# ... 依次执行至 22_acquisition.sql
-
-# 仅种子数据（需表已存在）
-PGPASSWORD=Abcd123456 psql -h 8.130.37.154 -p 5432 -U ltcmate -d ltcmate -f sql/schema/98_seed.sql
-
-# 清空所有表（危险操作）
-PGPASSWORD=Abcd123456 psql -h 8.130.37.154 -p 5432 -U ltcmate -d ltcmate -f sql/schema/99_drop.sql
-```
 
 ## 默认账号
 
@@ -90,9 +83,11 @@ PGPASSWORD=Abcd123456 psql -h 8.130.37.154 -p 5432 -U ltcmate -d ltcmate -f sql/
 | lina | 123456 | 销售人员 |
 | wanglei | 123456 | 项目经理 |
 | zhaomin | 123456 | 售前顾问 |
+| ceo | 123456 | CEO/总经理 |
+| finance | 123456 | 财务人员 |
 
 ## 数据表结构
 
-全量 124 张表的域划分见上方 [schema/ 业务域分片](#schema-业务域分片)；
+全量 199 张表的域划分见上方 [schema/ 业务域分片](#schema-业务域分片)；
 各表字段定义见 `schema/*.sql`（与后端 `backend/internal/model/` 保持一致，
 运行时以 GORM AutoMigrate 为准）。

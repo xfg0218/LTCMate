@@ -16,108 +16,85 @@
       </template>
     </AcquisitionOverview>
 
-    <!-- Status Filter Tabs -->
-    <div class="customer-filters" v-if="!poolTab">
+    <!-- 筛选工具栏 -->
+    <div class="aq-toolbar" v-if="!poolTab">
       <div class="search-box">
         <span class="search-icon">⌕</span>
         <input class="form-input" v-model="search" placeholder="搜索公司名称、联系人、电话..." />
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">
-        新建 <span class="chip-count">{{ leadsByStatus('new').length }}</span>
+      <div class="aq-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</div>
+      <div class="aq-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">
+        新建 <span class="aq-chip-count">{{ leadsByStatus('new').length }}</span>
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'assigned' }" @click="statusFilter = 'assigned'">
-        已分配 <span class="chip-count">{{ leadsByStatus('assigned').length }}</span>
+      <div class="aq-chip" :class="{ active: statusFilter === 'assigned' }" @click="statusFilter = 'assigned'">
+        已分配 <span class="aq-chip-count">{{ leadsByStatus('assigned').length }}</span>
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'following' }" @click="statusFilter = 'following'">
-        跟进中 <span class="chip-count">{{ leadsByStatus('following').length }}</span>
+      <div class="aq-chip" :class="{ active: statusFilter === 'following' }" @click="statusFilter = 'following'">
+        跟进中 <span class="aq-chip-count">{{ leadsByStatus('following').length }}</span>
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">
-        已转化 <span class="chip-count">{{ leadsByStatus('converted').length }}</span>
+      <div class="aq-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">
+        已转化 <span class="aq-chip-count">{{ leadsByStatus('converted').length }}</span>
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">
-        已关闭 <span class="chip-count">{{ leadsByStatus('closed').length }}</span>
+      <div class="aq-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">
+        已关闭 <span class="aq-chip-count">{{ leadsByStatus('closed').length }}</span>
       </div>
     </div>
 
-    <div v-if="poolTab" style="margin-bottom: 16px;">
-      <div class="pool-banner">
-        <span>📦 公海池 — 未分配或无主的线索，销售可在此领取</span>
-        <span style="opacity:.6;font-size:13px;">每人每日可领取 5 条 · 领取后 7 天未跟进将自动回收</span>
-      </div>
+    <div v-if="poolTab" class="aq-callout">
+      <span>📦 公海池 — 未分配或无主的线索，销售可在此领取</span>
+      <span class="aq-callout-sub">每人每日可领取 5 条 · 领取后 7 天未跟进将自动回收</span>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
     <template v-else>
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>公司名称</th>
-            <th>联系人</th>
-            <th>来源</th>
-            <th>状态</th>
-            <th>清洗/SLA</th>
-            <th>评分</th>
-            <th>负责人</th>
-            <th>创建时间</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="filteredLeads.length === 0">
-            <td colspan="9" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无线索</td>
-          </tr>
-          <tr v-for="l in filteredLeads" :key="l.id">
-            <td>
-              <router-link :to="`/leads/${l.id}`" class="table-link">{{ l.companyName }}</router-link>
-              <div v-if="l.tags && l.tags.length" style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
-                <span v-for="t in l.tags.slice(0,3)" :key="t" class="mini-tag">{{ t }}</span>
-              </div>
-            </td>
-            <td>
-              <div>{{ l.contactName }}</div>
-              <div style="font-size:12px;color:var(--text-tertiary)">{{ l.phone }}</div>
-            </td>
-            <td>
-              <span class="source-badge">{{ sourceLabel(l.sourcePrimary, l.sourceSecondary) }}</span>
-            </td>
-            <td>
+      <div class="aq-count">显示 {{ filteredLeads.length }} 条</div>
+      <EmptyState v-if="filteredLeads.length === 0" icon="◎"
+        :title="poolTab ? '公海池暂无可领取线索' : '暂无线索'"
+        description="点击右上角「+ 新建线索」录入；公海模式下可领取未分配线索" />
+      <div v-else class="aq-grid">
+        <div v-for="l in filteredLeads" :key="l.id" class="aq-card" :data-tone="cardTone(l.status)">
+          <div class="aq-card-head">
+            <div class="aq-card-title"><router-link :to="`/leads/${l.id}`">{{ l.companyName }}</router-link></div>
+            <div class="aq-card-badges">
               <span class="badge" :class="statusBadge(l.status)">{{ statusLabel(l.status) }}</span>
-              <div v-if="l.grade" style="margin-top:4px;">
-                <span class="grade-badge" :class="'grade-' + l.grade">{{ gradeLabel(l.grade) }}</span>
-              </div>
-              <div v-if="l.mqlStatus === 'mql' || l.sqlStatus === 'sql'" style="margin-top:4px;display:flex;gap:4px;">
-                <span v-if="l.mqlStatus === 'mql'" class="badge badge-info" style="font-size:11px;" title="营销合格线索">MQL</span>
-                <span v-if="l.sqlStatus === 'sql'" class="badge badge-success" style="font-size:11px;" title="销售合格线索（BANT）">SQL</span>
-              </div>
-            </td>
-            <td>
-              <div v-if="l.cleaningStatus && l.cleaningStatus !== 'clean'" class="cleaning-badge" :class="'cleaning-' + l.cleaningStatus">
-                {{ cleaningLabel(l.cleaningStatus) }}
-              </div>
-              <div v-if="l.validated" class="verify-badge" title="已验证">
-                ✓ {{ verifyMethodLabel(l.verifyMethod) }}
-              </div>
-              <div v-if="!l.validated && l.status !== 'new' && l.ownerId" class="verify-badge unverified" title="未验证">
-                ⚠ 未验证
-              </div>
-              <div v-if="l.responseMinutes > 0" class="sla-text" :class="{ 'sla-over': l.responseMinutes > 5 }">
-                {{ l.responseMinutes }}分钟响应
-              </div>
-            </td>
-            <td>
-              <div class="score-display">
-                <div class="score-bar">
-                  <div class="score-fill" :style="{ width: l.score + '%', background: scoreColor(l.score) }"></div>
-                </div>
-                <span class="score-num">{{ l.score }}</span>
-              </div>
-            </td>
-            <td>{{ l.owner || '—' }}</td>
-            <td>{{ l.createdAt }}</td>
-            <td style="white-space:nowrap;">
+              <span v-if="l.grade" class="grade-badge" :class="'grade-' + l.grade">{{ gradeLabel(l.grade) }}</span>
+              <span v-if="l.mqlStatus === 'mql'" class="badge badge-info" style="font-size:11px;" title="营销合格线索">MQL</span>
+              <span v-if="l.sqlStatus === 'sql'" class="badge badge-success" style="font-size:11px;" title="销售合格线索（BANT）">SQL</span>
+            </div>
+          </div>
+          <div v-if="(l.tags && l.tags.length) || (l.cleaningStatus && l.cleaningStatus !== 'clean') || l.validated || (!l.validated && l.status !== 'new' && l.ownerId) || l.responseMinutes > 0" class="aq-card-tags">
+            <span v-for="t in (l.tags || []).slice(0, 3)" :key="t" class="aq-tag">{{ t }}</span>
+            <span v-if="l.cleaningStatus && l.cleaningStatus !== 'clean'" class="cleaning-badge" :class="'cleaning-' + l.cleaningStatus">
+              {{ cleaningLabel(l.cleaningStatus) }}
+            </span>
+            <span v-if="l.validated" class="verify-badge" title="已验证">✓ {{ verifyMethodLabel(l.verifyMethod) }}</span>
+            <span v-if="!l.validated && l.status !== 'new' && l.ownerId" class="verify-badge unverified" title="未验证">⚠ 未验证</span>
+            <span v-if="l.responseMinutes > 0" class="sla-text" :class="{ 'sla-over': l.responseMinutes > 5 }">
+              {{ l.responseMinutes }}分钟响应
+            </span>
+          </div>
+          <div class="aq-card-meta">
+            <div class="aq-meta">
+              <div class="aq-meta-label">联系人</div>
+              <div class="aq-meta-value">{{ l.contactName }}<div style="font-size:12px;color:var(--text-3);">{{ l.phone }}</div></div>
+            </div>
+            <div class="aq-meta">
+              <div class="aq-meta-label">来源</div>
+              <div class="aq-meta-value"><span class="source-badge">{{ sourceLabel(l.sourcePrimary, l.sourceSecondary) }}</span></div>
+            </div>
+            <div class="aq-meta"><div class="aq-meta-label">负责人</div><div class="aq-meta-value">{{ l.owner || '—' }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">创建时间</div><div class="aq-meta-value">{{ l.createdAt }}</div></div>
+          </div>
+          <div class="aq-card-bar">
+            <div class="aq-bar">
+              <div class="aq-bar-fill" :style="{ width: l.score + '%', background: scoreColor(l.score) }"></div>
+            </div>
+            <span class="aq-bar-num">{{ l.score }}</span>
+          </div>
+          <div class="aq-card-foot">
+            <div class="aq-card-info">{{ l.owner || '—' }} · {{ l.createdAt }}</div>
+            <div class="aq-card-actions">
               <button v-if="poolTab" class="btn-ghost btn-sm btn-action" @click="handleClaim(l)">领取</button>
               <button v-else-if="l.status === 'new'" class="btn-ghost btn-sm btn-action" @click="openAssign(l)">分配</button>
               <button v-if="l.status !== 'converted' && l.status !== 'closed' && l.ownerId && !poolTab" class="btn-ghost btn-sm" @click="handleReclaim(l)">回收</button>
@@ -125,15 +102,10 @@
               <button v-if="!l.validated && !poolTab" class="btn-ghost btn-sm" @click="handleVerify(l)" title="验证">☑</button>
               <button v-if="!l.autoCompleted && !poolTab" class="btn-ghost btn-sm" @click="handleAutoComplete(l)" title="智能补全">⚡</button>
               <button v-if="!poolTab" class="btn-ghost btn-sm" @click="handleDelete(l)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="pagination">
-      <span>显示 {{ filteredLeads.length }} 条</span>
-    </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
 
     <!-- Create/Edit Modal -->
@@ -396,6 +368,7 @@ import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 const dataStore = useDataStore()
 const toast = useToast()
@@ -517,6 +490,11 @@ function statusLabel(status) {
 
 function statusBadge(status) {
   const map = { new: 'badge-info', assigned: 'badge-neutral', following: 'badge-warning', converted: 'badge-success', closed: 'badge-danger' }
+  return map[status] || ''
+}
+
+function cardTone(status) {
+  const map = { new: 'info', assigned: 'neutral', following: 'warning', converted: 'success', closed: 'neutral' }
   return map[status] || ''
 }
 
@@ -709,12 +687,6 @@ async function handleConvert() {
 </script>
 
 <style scoped>
-.pool-banner {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 12px 16px; border-radius: 8px;
-  background: linear-gradient(135deg, #eff6ff, #f0fdf4);
-  border: 1px solid #dbeafe; font-size: 14px;
-}
 .mini-tag {
   font-size: 11px; padding: 1px 6px; border-radius: 4px;
   background: var(--bg-secondary); color: var(--text-secondary);
@@ -756,22 +728,6 @@ async function handleConvert() {
   margin-top: 2px;
 }
 .sla-text.sla-over { color: #dc2626; font-weight: 500; }
-.score-display {
-  display: flex; align-items: center; gap: 8px; min-width: 80px;
-}
-.score-bar {
-  width: 60px; height: 4px; border-radius: 2px;
-  background: var(--bg-secondary); overflow: hidden;
-}
-.score-fill {
-  height: 100%; border-radius: 2px; transition: width .3s;
-}
-.score-num {
-  font-size: 13px; font-weight: 600; color: var(--text-primary);
-}
-.chip-count {
-  font-size: 11px; opacity: .6;
-}
 .btn-action {
   color: #3b82f6 !important;
 }

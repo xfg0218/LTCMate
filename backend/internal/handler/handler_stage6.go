@@ -133,14 +133,16 @@ th { background:#eff6ff; color:#1e40af; font-weight:600; }
 	fmt.Fprintf(&b, `<div class="footer">本报价单在有效期内（至 %s）签署方为有效 · 文件编号 %s · 由 LTC CRM 平台生成</div></body></html>`,
 		esc(firstNonEmpty(quot.ValidUntil, "未注明")), esc(firstNonEmpty(quot.QuotNumber, quot.ID)))
 
-	h.repo.CreateQuotationReadEvent(&model.QuotationReadEvent{
+	if err := h.repo.CreateQuotationReadEvent(&model.QuotationReadEvent{
 		ID:          fmt.Sprintf("qre-%d", time.Now().UnixNano()),
 		QuotationID: quot.ID,
 		EventType:   "viewed",
 		Channel:     "print",
 		Detail:      "生成/打开打印版报价单",
 		IP:          c.ClientIP(),
-	})
+	}); err != nil {
+		log.Printf("[QUOT] 记录打印事件失败: quotation=%s err=%v", quot.ID, err)
+	}
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
@@ -183,7 +185,10 @@ func (h *Handler) TrackQuotationRead(c *gin.Context) {
 		IP:           c.ClientIP(),
 		Device:       req.Device,
 	}
-	h.repo.CreateQuotationReadEvent(&e)
+	if err := h.repo.CreateQuotationReadEvent(&e); err != nil {
+		response.Fail(c, http.StatusInternalServerError, "阅读事件记录失败")
+		return
+	}
 	log.Printf("[QUOT] read-track: quotation=%s event=%s channel=%s ip=%s", qid, e.EventType, e.Channel, e.IP)
 	response.OK(c, e)
 }

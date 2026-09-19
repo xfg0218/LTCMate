@@ -2,14 +2,12 @@ package ai
 
 import (
 	"fmt"
-	"net/http"
 )
 
 // QwenProvider 阿里通义千问 API 适配器（百炼平台）
 // API 文档: https://help.aliyun.com/zh/model-studio
 type QwenProvider struct {
 	config ProviderConfig
-	client *http.Client
 }
 
 func (p *QwenProvider) Name() string       { return "qwen" }

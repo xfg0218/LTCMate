@@ -21,14 +21,7 @@ import (
 
 // StartARScheduler 启动进程内定时器（延迟 60s，错开营销/CRM 调度器与启动迁移）
 func (h *Handler) StartARScheduler() {
-	go func() {
-		time.Sleep(60 * time.Second)
-		h.RunARJobs()
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunARJobs()
-		}
-	}()
+	runSchedulerWithRecovery("AR", 60*time.Second, 1*time.Hour, h.RunARJobs)
 }
 
 // RunARJobs 执行全部回款定时任务（管理端 /admin/ar/run-jobs 可手动触发）
@@ -67,7 +60,10 @@ func (h *Handler) runPaymentReminderSweep() int {
 		if err != nil {
 			continue
 		}
-		daysLeft := int(d.Sub(now).Hours() / 24)
+		// 修复 F7：统一使用当天 00:00:00 计算天数差，避免整除截断导致催收提前一天
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		dueDay := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, d.Location())
+		daysLeft := int(dueDay.Sub(today).Hours() / 24)
 		cont := h.repo.GetContract(p.ContractID)
 		if cont == nil {
 			continue
@@ -150,12 +146,18 @@ func (h *Handler) runPaymentReminderSweep() int {
 	return count
 }
 
+// paymentPlanCanBecomeOverdue 仅未开票且未结清的计划可由催收任务写为 overdue。
+// invoiced 是防重复开票屏障，paid 是结清终态，二者必须保持不变。
+func paymentPlanCanBecomeOverdue(status string) bool {
+	return status == "pending" || status == "overdue"
+}
+
 // runOverdueDunningSweep A9-04~06：逾期催收分级自动化（dunning_stage 幂等递进）
 func (h *Handler) runOverdueDunningSweep() int {
 	count := 0
 	now := time.Now()
 	for _, p := range h.repo.GetAllContractPaymentPlans() {
-		if p.Status == "paid" {
+		if !paymentPlanCanBecomeOverdue(p.Status) && p.Status != "invoiced" {
 			continue
 		}
 		due := planDueDate(p)
@@ -170,12 +172,11 @@ func (h *Handler) runOverdueDunningSweep() int {
 		if daysOver < 1 {
 			continue
 		}
-		// 逾期状态与天数回写
-		if p.Status != "overdue" || p.OverdueDays != daysOver {
-			h.repo.UpdateContractPaymentPlan(p.ID, map[string]interface{}{
-				"status":      "overdue",
-				"overdue_days": daysOver,
-			})
+		// 已开票计划仍催收并更新逾期天数，但不得覆盖开票标记。
+		if p.OverdueDays != daysOver || (paymentPlanCanBecomeOverdue(p.Status) && p.Status != "overdue") {
+			updates := map[string]interface{}{"overdue_days": daysOver}
+			if paymentPlanCanBecomeOverdue(p.Status) { updates["status"] = "overdue" }
+			h.repo.UpdateContractPaymentPlan(p.ID, updates)
 		}
 		cont := h.repo.GetContract(p.ContractID)
 		if cont == nil {

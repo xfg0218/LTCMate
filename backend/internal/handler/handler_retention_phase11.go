@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -8,8 +9,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"ltcmate/internal/model"
+	"ltcmate/internal/repository"
 	"ltcmate/internal/service"
 	"ltcmate/pkg/response"
 )
@@ -35,70 +38,87 @@ func (h *Handler) GetComplaintTickets(c *gin.Context) {
 
 // RespondSupportTicket 工单首次响应（#432 SLA 计时：记录 first_response_at 并受理）
 func (h *Handler) RespondSupportTicket(c *gin.Context) {
-	id := c.Param("id")
-	t, ok := h.repo.GetSupportTicket(id)
-	if !ok {
-		response.NotFound(c, "工单不存在")
-		return
-	}
 	user := c.MustGet("user").(*model.User)
-	now := time.Now().Format(time.RFC3339)
-	updates := map[string]interface{}{}
-	if t.FirstResponseAt == "" {
-		updates["first_response_at"] = now
-	}
-	if t.Status == "open" {
-		updates["status"] = "in_progress"
-		if t.AssigneeID == "" {
+	h.mutateSupportTicket(c, func(tx *Handler, ticket *model.SupportTicket) error {
+		if !ticketActiveStatuses[ticket.Status] {
+			return repository.ErrTicketState
+		}
+		updates := map[string]interface{}{}
+		if ticket.FirstResponseAt == "" {
+			updates["first_response_at"] = time.Now().Format(time.RFC3339)
+		}
+		if ticket.Status == "open" || ticket.Status == "assigned" || ticket.Status == "waiting" || ticket.Status == "reopened" {
+			updates["status"] = "in_progress"
+		}
+		if ticket.AssigneeID == "" {
 			updates["assignee_id"] = user.ID
 		}
+		return tx.repo.UpdateSupportTicketState(ticket, updates, time.Now())
+	})
+}
+
+var errTicketAccess = errors.New("support ticket access denied")
+
+// 人工动作与调度共用工单行锁；权限也在锁内按最新经办人/上报人检查。
+func (h *Handler) mutateSupportTicket(c *gin.Context, fn func(*Handler, *model.SupportTicket) error) {
+	scope := h.dataScope(c)
+	err := h.repo.WithSupportTicketLock(c.Param("id"), func(tx *repository.Repository, ticket *model.SupportTicket) error {
+		if !tx.CheckWriteAccess("support_tickets", ticket.ID, scope) {
+			return errTicketAccess
+		}
+		local := *h
+		local.repo = tx
+		return fn(&local, ticket)
+	})
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		response.NotFound(c, "工单不存在")
+	case errors.Is(err, errTicketAccess):
+		response.Fail(c, http.StatusForbidden, "无权操作他人工单")
+	case errors.Is(err, repository.ErrTicketState):
+		response.Fail(c, http.StatusConflict, "当前工单状态不允许此操作")
+	case err != nil:
+		response.Fail(c, http.StatusInternalServerError, "工单更新失败")
+	default:
+		response.OK(c, nil)
 	}
-	if len(updates) > 0 && !h.repo.UpdateSupportTicket(id, updates) {
-		response.Fail(c, http.StatusInternalServerError, "更新失败")
-		return
-	}
-	response.OK(c, nil)
 }
 
 // VerifySupportTicket 客户验证关单（#436：resolved → verified/closed + 满意度）
 func (h *Handler) VerifySupportTicket(c *gin.Context) {
-	id := c.Param("id")
-	t, ok := h.repo.GetSupportTicket(id)
-	if !ok {
-		response.NotFound(c, "工单不存在")
-		return
-	}
 	var body struct {
-		Result            string `json:"result"` // pass/fail
+		Result            string `json:"result"`
 		SatisfactionScore int    `json:"satisfactionScore"`
 		Comment           string `json:"satisfactionComment"`
 	}
-	_ = c.ShouldBindJSON(&body)
-	now := time.Now().Format(time.RFC3339)
-	updates := map[string]interface{}{"verified_at": now}
-	if body.Result == "fail" {
-		updates["status"] = "reopened"
-	} else {
-		updates["status"] = "closed"
-		updates["closed_at"] = now
-		if body.SatisfactionScore > 0 {
-			updates["satisfaction_score"] = body.SatisfactionScore
-		}
-		if body.Comment != "" {
-			updates["satisfaction_comment"] = body.Comment
-		}
-	}
-	if !h.repo.UpdateSupportTicket(id, updates) {
-		response.Fail(c, http.StatusInternalServerError, "更新失败")
+	if err := c.ShouldBindJSON(&body); err != nil || (body.Result != "pass" && body.Result != "fail") || body.SatisfactionScore < 0 || body.SatisfactionScore > 5 {
+		response.Fail(c, http.StatusBadRequest, "请提供 pass/fail 验证结果及有效评分（1-5，可不填）")
 		return
 	}
-	// 投诉关单通知负责人复核（#459 投诉专流闭环）
-	if t.TicketType == "complaint" && t.AssigneeID != "" {
-		h.notifyUser(t.AssigneeID, "reminder", "P2", "投诉工单已验证关单",
-			"投诉工单「"+t.Title+"」客户验证完成，状态已更新，请确认归档与改进项",
-			"/tickets", t.ID, "ticket")
-	}
-	response.OK(c, nil)
+	h.mutateSupportTicket(c, func(tx *Handler, ticket *model.SupportTicket) error {
+		if ticket.Status != "resolved" {
+			return repository.ErrTicketState
+		}
+		updates := map[string]interface{}{"status": "reopened"}
+		if body.Result == "pass" {
+			updates["status"] = "closed"
+			updates["verified_at"] = time.Now().Format(time.RFC3339)
+			updates["satisfaction_score"] = body.SatisfactionScore
+			updates["satisfaction_comment"] = body.Comment
+		}
+		if err := tx.repo.UpdateSupportTicketState(ticket, updates, time.Now()); err != nil {
+			return err
+		}
+		if ticket.TicketType == "complaint" && ticket.AssigneeID != "" {
+			title := "投诉工单验证未通过，已重新打开"
+			if body.Result == "pass" {
+				title = "投诉工单已验证关单"
+			}
+			tx.notifyUser(ticket.AssigneeID, "reminder", "P2", title,
+				"投诉工单「"+ticket.Title+"」客户验证完成，请确认后续处理与改进项", "/tickets", ticket.ID, "ticket")
+		}
+		return nil
+	})
 }
 
 // ── 服务报告（CS-03 #461-464）──

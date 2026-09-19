@@ -514,7 +514,7 @@ type Opportunity struct {
 	Name                   string   `json:"name" gorm:"size:256;not null"`
 	CustomerID             string   `json:"customerId" gorm:"size:64;index"`
 	CustomerName           string   `json:"customerName,omitempty" gorm:"size:256"`
-	Amount                 int      `json:"amount" gorm:"default:0"`
+	Amount                 float64  `json:"amount" gorm:"type:decimal(14,2);default:0"`
 	Stage                  string   `json:"stage" gorm:"size:32;index"`
 	Probability            int      `json:"probability" gorm:"default:0"`
 	Owner                  string   `json:"owner" gorm:"size:128"`
@@ -1228,7 +1228,7 @@ type Contract struct {
 	Name                  string      `json:"name" gorm:"size:256;not null"`
 	CustomerID            string      `json:"customerId" gorm:"size:64;index"`
 	CustomerName          string      `json:"customerName,omitempty" gorm:"size:256"`
-	Amount                int         `json:"amount" gorm:"default:0"`
+	Amount                float64     `json:"amount" gorm:"type:decimal(14,2);default:0"`
 	Status                string      `json:"status" gorm:"size:32;index"`
 	Owner                 string      `json:"owner" gorm:"size:128"`
 	OwnerID               string      `json:"ownerId,omitempty" gorm:"size:64;index"`
@@ -1357,7 +1357,11 @@ type Approval struct {
 	Comment         string    `json:"comment" gorm:"size:1024"`             // approval/rejection comment
 	Payload         string    `json:"payload" gorm:"type:text"`             // JSON payload for business action (e.g. target stage)
 	TimeoutNotified bool      `json:"timeoutNotified" gorm:"default:false"` // A6-03 超时 48h 提醒已发（兼容旧字段）
-	TimeoutStage    string    `json:"timeoutStage" gorm:"size:8;default:''"` // 分级超时阶段："" → "50" → "80" → "100"
+	TimeoutStage    string    `json:"timeoutStage" gorm:"size:8;default:''"` // 当前节点的分级超时阶段
+	FlowID          string    `json:"flowId,omitempty" gorm:"size:64"`
+	FlowSnapshot    string    `json:"-" gorm:"type:text"` // 启动时选中的定义，避免运行中重新猜流程
+	ActiveNodeKey   string    `json:"activeNodeKey,omitempty" gorm:"size:64"`
+	ActiveSince     *time.Time `json:"activeSince,omitempty"`
 	CreatedAt       time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt       time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
 }
@@ -1414,6 +1418,7 @@ type ApprovalStep struct {
 	DelegatedToName string `json:"delegatedToName,omitempty" gorm:"size:128"`
 	Sort            int    `json:"sort" gorm:"default:0"`
 	ActedAt         string `json:"actedAt,omitempty" gorm:"size:32"`
+	ActivatedAt     *time.Time `json:"activatedAt,omitempty"`
 	CreatedAt       string `json:"createdAt" gorm:"size:32"`
 }
 
@@ -2405,6 +2410,9 @@ type SupportTicket struct {
 	SlaWarnStage        string   `json:"slaWarnStage,omitempty" gorm:"size:8"`      // SLA预警阶段 空/50/80/100
 	ResponseWarnStage   string   `json:"responseWarnStage,omitempty" gorm:"size:8"` // 响应SLA预警阶段 空/50/80/100
 	SlaBreached         bool     `json:"slaBreached" gorm:"default:false"`          // SLA是否违约
+	SlaPausedAt         *time.Time `json:"slaPausedAt,omitempty" gorm:"type:timestamptz"`
+	SlaPausedSeconds    int64    `json:"slaPausedSeconds" gorm:"not null;default:0"`
+	ResponsePausedSeconds int64 `json:"responsePausedSeconds" gorm:"not null;default:0"`
 	ComplaintLevel      string   `json:"complaintLevel,omitempty" gorm:"size:16"`   // 投诉级别 normal/serious/major
 	VerifiedAt          string   `json:"verifiedAt,omitempty" gorm:"size:32"`       // 客户验证时间
 	Tags                []string `json:"tags" gorm:"-"`
@@ -2820,6 +2828,40 @@ type WeeklyReport struct {
 }
 
 func (WeeklyReport) TableName() string { return "weekly_reports" }
+
+// WorkReport 工作日报/周报（销售/售前/交付/售后四角色统一报告，关联相关业务实体）
+// reportType: daily/weekly；roleType: sales/presales/delivery/support
+// 关联实体四选多（至少其一）：客户/商机/项目/工单
+type WorkReport struct {
+	ID         string `json:"id" gorm:"primaryKey;size:64"`
+	ReportType string `json:"reportType" gorm:"size:8;not null;index"`   // daily 日报 / weekly 周报
+	RoleType   string `json:"roleType" gorm:"size:16;not null;index"`    // sales/presales/delivery/support
+	AuthorID   string `json:"authorId,omitempty" gorm:"size:64;index"`
+	AuthorName string `json:"authorName,omitempty" gorm:"size:128"`
+	ReportDate string `json:"reportDate" gorm:"size:16;not null;index"` // 日报=2026-09-04；周报=2026-W36
+
+	// ── 关联实体（按角色关联主实体，至少一项）──
+	CustomerID      string `json:"customerId,omitempty" gorm:"size:64;index"`
+	CustomerName    string `json:"customerName,omitempty" gorm:"size:256"`
+	OpportunityID   string `json:"opportunityId,omitempty" gorm:"size:64;index"`
+	OpportunityName string `json:"opportunityName,omitempty" gorm:"size:256"`
+	ProjectID       string `json:"projectId,omitempty" gorm:"size:64;index"`
+	ProjectName     string `json:"projectName,omitempty" gorm:"size:256"`
+	TicketID        string `json:"ticketId,omitempty" gorm:"size:64;index"`
+	TicketNumber    string `json:"ticketNumber,omitempty" gorm:"size:64"`
+
+	// ── 内容 ──
+	Done   string  `json:"done" gorm:"type:text;not null"`              // 已完成工作（必填）
+	Plan   string  `json:"plan,omitempty" gorm:"type:text"`             // 明日/下周计划
+	Issues string  `json:"issues,omitempty" gorm:"type:text"`           // 问题与所需支持
+	Hours  float64 `json:"hours,omitempty" gorm:"type:decimal(5,1)"`    // 投入工时
+
+	Status    string `json:"status" gorm:"size:16;default:draft;index"` // draft/submitted
+	CreatedAt string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt string `json:"updatedAt" gorm:"size:32"`
+}
+
+func (WorkReport) TableName() string { return "work_reports" }
 
 // MonthlyReport represents a project monthly report (PRAC-02)
 type MonthlyReport struct {

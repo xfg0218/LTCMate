@@ -181,6 +181,17 @@ func (h *Handler) PermMiddleware(permKey string) gin.HandlerFunc {
 	}
 }
 
+// ── H1 子资源父资源权限校验 ─────────────────
+// checkParentAccess 检查当前用户是否有权写父资源（合同/客户）
+// 返回 true 表示允许，false 表示越权
+func (h *Handler) checkParentAccess(c *gin.Context, parentTable, parentID string) bool {
+	if !h.repo.CheckWriteAccess(parentTable, parentID, h.dataScope(c)) {
+		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+		return false
+	}
+	return true
+}
+
 // ── Route Registration ─────────────────────
 
 func (h *Handler) RegisterRoutes(r *gin.Engine) {
@@ -485,7 +496,7 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 		// ── 阶段3 补强：附件/合并/关键人/完善度/情报/行业树/标签/互访/邀请/自动化 ──
 		auth.POST("/attachments/upload", h.PermMiddleware("customer:edit"), h.UploadAttachment)
 		auth.GET("/attachments", h.PermMiddleware("customer:view"), h.ListAttachments)
-		auth.GET("/attachments/:id/download", h.DownloadAttachment)
+		auth.GET("/attachments/:id/download", h.PermMiddleware("customer:view"), h.DownloadAttachment)
 		auth.DELETE("/attachments/:id", h.PermMiddleware("customer:edit"), h.DeleteAttachment)
 
 		auth.POST("/customers/:id/merge", h.PermMiddleware("customer:edit"), h.MergeCustomerInto)
@@ -1117,6 +1128,14 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 		auth.PUT("/weekly-reports/:reportId", h.PermMiddleware("project:edit"), h.UpdateWeeklyReport)
 		auth.DELETE("/weekly-reports/:reportId", h.PermMiddleware("project:edit"), h.DeleteWeeklyReport)
 		auth.POST("/weekly-reports/:reportId/submit", h.PermMiddleware("project:edit"), h.SubmitWeeklyReport)
+		// 工作日报/周报（销售/售前/交付/售后四角色，关联客户/商机/项目/工单）
+		auth.GET("/work-reports", h.PermMiddleware("workbench:view"), h.ListWorkReports)
+		auth.GET("/work-reports/summary", h.PermMiddleware("workbench:view"), h.WorkReportSummary)
+		auth.GET("/work-reports/:id", h.PermMiddleware("workbench:view"), h.GetWorkReport)
+		auth.POST("/work-reports", h.PermMiddleware("workbench:view"), h.CreateWorkReport)
+		auth.PUT("/work-reports/:id", h.PermMiddleware("workbench:view"), h.UpdateWorkReport)
+		auth.DELETE("/work-reports/:id", h.PermMiddleware("workbench:view"), h.DeleteWorkReport)
+		auth.POST("/work-reports/:id/submit", h.PermMiddleware("workbench:view"), h.SubmitWorkReport)
 		// 月报
 		auth.GET("/projects/:id/monthly-reports", h.PermMiddleware("project:view"), h.GetMonthlyReports)
 		auth.GET("/projects/:id/monthly-reports/auto", h.PermMiddleware("project:view"), h.AutoGenerateMonthlyReport)
@@ -2327,7 +2346,7 @@ func (h *Handler) AdvanceContract(c *gin.Context) {
 			}
 		}
 		if before.Amount > 0 && paid < float64(before.Amount)-0.005 {
-			response.Fail(c, http.StatusBadRequest, fmt.Sprintf("回款未结清(已回款 %.0f / 合同 %d),不可推进为 completed", paid, before.Amount))
+			response.Fail(c, http.StatusBadRequest, fmt.Sprintf("回款未结清(已回款 %.0f / 合同 %.0f),不可推进为 completed", paid, before.Amount))
 			return
 		}
 	}
@@ -2371,12 +2390,40 @@ func (h *Handler) GetTodos(c *gin.Context) {
 }
 
 func (h *Handler) ToggleTodo(c *gin.Context) {
-	h.repo.ToggleTodo(c.Param("id"))
+	id := c.Param("id")
+	// H1 子资源权限：检查 Todo 所有权
+	user := c.MustGet("user").(*model.User)
+	scope := h.dataScope(c)
+	if scope.Mode != model.DataScopeAll {
+		var todo model.Todo
+		if err := h.repo.DB().Where("id = ?", id).First(&todo).Error; err != nil {
+			response.NotFound(c, "待办不存在")
+			return
+		}
+		if scope.Mode == model.DataScopeDept {
+			found := false
+			for _, uid := range scope.UserIDs {
+				if uid == todo.UserID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+				return
+			}
+		} else if todo.UserID != user.ID {
+			response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+			return
+		}
+	}
+	h.repo.ToggleTodo(id)
 	response.OK(c, nil)
 }
 
 func (h *Handler) GetActivities(c *gin.Context) {
-	response.OK(c, h.repo.GetActivities())
+	// H1 数据范围：根据用户权限过滤活动记录
+	response.OK(c, h.repo.GetActivitiesByScope(h.dataScope(c)))
 }
 
 func (h *Handler) GetApprovals(c *gin.Context) {
@@ -2419,9 +2466,10 @@ func (h *Handler) CreateApproval(c *gin.Context) {
 		return
 	}
 	user := c.MustGet("user").(*model.User)
-	// L1：审批资源必须真实存在且属白名单类型，防止伪造审批单回写任意业务数据
-	if !h.validateApprovalResource(req.ResourceType, req.ResourceID) {
-		response.Fail(c, http.StatusBadRequest, "审批资源无效：资源不存在或类型不受支持")
+	// 业务审批必须通过对应资源的提审入口，那里负责权限、状态和服务端 payload。
+	// 仅检查资源存在不足以防止借通用审批绕过业务阶段门或回写他人数据。
+	if req.ResourceType != "" || req.ResourceID != "" {
+		response.Fail(c, http.StatusBadRequest, "业务审批请从对应合同、报价或项目等业务页面发起")
 		return
 	}
 	approval := model.Approval{
@@ -2526,18 +2574,11 @@ func (h *Handler) ApproveApproval(c *gin.Context) {
 	}
 
 	// L2：单级（无流程节点）审批仅管理层可处理，防止任意登录用户越权审批
-	if !h.canActSingleLevelApproval(user) {
-		response.Fail(c, http.StatusForbidden, "无审批权限：单级审批仅管理员/总监/CEO/财务可处理")
+	if !user.IsAdmin && ((approval.ApproverID != "" && approval.ApproverID != user.ID) || (approval.ApproverID == "" && !h.canActSingleLevelApproval(user))) {
+		response.Fail(c, http.StatusForbidden, "无审批权限：仅指定审批人或管理层可处理")
 		return
 	}
-	// L2：CAS 推进（pending→approved），并发双击/双人同时处理仅一方生效
-	if !h.repo.UpdateApprovalStatusCAS(id, "pending", "approved", body.Comment, user.ID, user.Name) {
-		response.Fail(c, http.StatusBadRequest, "该审批已被处理")
-		return
-	}
-	h.executeApprovalBusinessAction(approval, user)
-	h.notifyApprovalResult(approval, true, user.ID)
-	response.OK(c, nil)
+	h.finishSingleApproval(c, approval, "approved", body.Comment, user)
 }
 
 func (h *Handler) RejectApproval(c *gin.Context) {
@@ -2571,23 +2612,11 @@ func (h *Handler) RejectApproval(c *gin.Context) {
 	}
 
 	// L2：单级（无流程节点）审批仅管理层可处理，防止任意登录用户越权审批
-	if !h.canActSingleLevelApproval(user) {
-		response.Fail(c, http.StatusForbidden, "无审批权限：单级审批仅管理员/总监/CEO/财务可处理")
+	if !user.IsAdmin && ((approval.ApproverID != "" && approval.ApproverID != user.ID) || (approval.ApproverID == "" && !h.canActSingleLevelApproval(user))) {
+		response.Fail(c, http.StatusForbidden, "无审批权限：仅指定审批人或管理层可处理")
 		return
 	}
-	// L2：CAS 推进（pending→rejected），并发双击/双人同时处理仅一方生效
-	if !h.repo.UpdateApprovalStatusCAS(id, "pending", "rejected", body.Comment, user.ID, user.Name) {
-		response.Fail(c, http.StatusBadRequest, "该审批已被处理")
-		return
-	}
-	h.revertBusinessOnReject(approval)
-	h.notifyApprovalResult(approval, false, user.ID)
-
-	h.repo.CreateActivity(model.Activity{
-		ID: newSeqID("act"), UserID: user.ID,
-		Type: "reject", Icon: "✕", Text: fmt.Sprintf("审批驳回「%s」", approval.Title), Time: "刚刚",
-	})
-	response.OK(c, nil)
+	h.finishSingleApproval(c, approval, "rejected", body.Comment, user)
 }
 
 // revertBusinessOnReject 审批否决后的业务状态回退：
@@ -2829,7 +2858,7 @@ func (h *Handler) GetInsights(c *gin.Context) {
 	// 收入口径修复(P0):赢单商机金额与 signed/completed 合同金额来自同一条数据
 	// (赢单级联用商机金额生成合同草稿),两者相加导致收入翻倍。
 	// 现采用「合同口径唯一」:收入只认已签署/已完成合同,商机侧仅统计赢单/丢单数量。
-	totalRevenue := 0
+	totalRevenue := 0.0
 	wonCount := 0
 	lostCount := 0
 	for _, o := range opps {
@@ -2859,15 +2888,15 @@ func (h *Handler) GetInsights(c *gin.Context) {
 		winRate = wonCount * 100 / totalDeals
 	}
 
-	avgDealSize := 0
+	avgDealSize := 0.0
 	if activeOpps+wonCount > 0 {
-		total := 0
+		total := 0.0
 		for _, o := range opps {
 			if o.Stage != "closed_lost" {
 				total += o.Amount
 			}
 		}
-		avgDealSize = total / (activeOpps + wonCount)
+		avgDealSize = total / float64(activeOpps+wonCount)
 	}
 
 	// ── avgCycle: average days from createdAt to closed for won deals ──
@@ -2893,9 +2922,9 @@ func (h *Handler) GetInsights(c *gin.Context) {
 
 	// ── Funnel data ──
 	type funnelItem struct {
-		Key    string `json:"key"`
-		Count  int    `json:"count"`
-		Amount int    `json:"amount"`
+		Key    string  `json:"key"`
+		Count  int     `json:"count"`
+		Amount float64 `json:"amount"`
 	}
 	funnelStages := []string{"discovery", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"}
 	funnel := make([]funnelItem, 0, len(funnelStages))
@@ -2911,12 +2940,16 @@ func (h *Handler) GetInsights(c *gin.Context) {
 	}
 
 	// ── Revenue trend (last 6 months from contracts) ──
+	// 修复 F13：统一统计口径，仅统计 signed/completed 合同，与 totalRevenue 一致
 	type trendItem struct {
-		Month  string `json:"month"`
-		Amount int    `json:"amount"`
+		Month  string  `json:"month"`
+		Amount float64 `json:"amount"`
 	}
-	monthMap := map[string]int{}
+	monthMap := map[string]float64{}
 	for _, ct := range contracts {
+		if ct.Status != "signed" && ct.Status != "completed" {
+			continue // 跳过 draft/canceled 等非生效状态
+		}
 		date := ct.SignDate
 		if date == "" {
 			date = ct.StartDate
@@ -2960,10 +2993,10 @@ func (h *Handler) GetInsights(c *gin.Context) {
 
 	// ── Top deals ──
 	type dealItem struct {
-		ID     string `json:"id"`
-		Name   string `json:"name"`
-		Amount int    `json:"amount"`
-		Stage  string `json:"stage"`
+		ID     string  `json:"id"`
+		Name   string  `json:"name"`
+		Amount float64 `json:"amount"`
+		Stage  string  `json:"stage"`
 	}
 	sortedOpps := make([]model.Opportunity, len(opps))
 	copy(sortedOpps, opps)
@@ -3004,11 +3037,11 @@ func (h *Handler) GetInsights(c *gin.Context) {
 
 	// ── Rep leaderboard ──
 	type repItem struct {
-		Name        string `json:"name"`
-		TotalOpps   int    `json:"totalOpps"`
-		WonOpps     int    `json:"wonOpps"`
-		TotalAmount int    `json:"totalAmount"`
-		WinRate     int    `json:"winRate"`
+		Name        string  `json:"name"`
+		TotalOpps   int     `json:"totalOpps"`
+		WonOpps     int     `json:"wonOpps"`
+		TotalAmount float64 `json:"totalAmount"`
+		WinRate     int     `json:"winRate"`
 	}
 	repMap := map[string]*repItem{}
 	for _, o := range opps {
@@ -3039,9 +3072,9 @@ func (h *Handler) GetInsights(c *gin.Context) {
 
 	// ── Contract status overview ──
 	type contractStatusItem struct {
-		Key    string `json:"key"`
-		Count  int    `json:"count"`
-		Amount int    `json:"amount"`
+		Key    string  `json:"key"`
+		Count  int     `json:"count"`
+		Amount float64 `json:"amount"`
 	}
 	csMap := map[string]*contractStatusItem{}
 	for _, ct := range contracts {
@@ -3097,8 +3130,8 @@ func (h *Handler) GetInsights(c *gin.Context) {
 	})
 }
 
-func (h *Handler) calcTotalPipeline() int {
-	total := 0
+func (h *Handler) calcTotalPipeline() float64 {
+	total := 0.0
 	for _, o := range h.repo.GetOpportunities(repository.AllScope()) {
 		if o.Stage != "closed_won" && o.Stage != "closed_lost" {
 			total += o.Amount
@@ -4185,7 +4218,7 @@ func (h *Handler) runContractRules(cont *model.Contract) []model.ContractRuleIte
 	if cont.Amount <= 0 {
 		add("amount_check", "risk", false, "合同金额未填写或为零")
 	} else {
-		add("amount_check", "info", true, fmt.Sprintf("合同金额：%d 元", cont.Amount))
+		add("amount_check", "info", true, fmt.Sprintf("合同金额：%.0f 元", cont.Amount))
 	}
 	if cont.CustomerID == "" {
 		add("party_check", "risk", false, "未关联客户，甲方主体缺失")
@@ -4202,12 +4235,12 @@ func (h *Handler) runContractRules(cont *model.Contract) []model.ContractRuleIte
 	if len(cont.Milestones) == 0 {
 		add("milestone_check", "info", false, "未配置付款计划（里程碑）")
 	} else {
-		sum := 0
+		sum := 0.0
 		for _, m := range cont.Milestones {
-			sum += m.Amount
+			sum += float64(m.Amount)
 		}
 		if cont.Amount > 0 && sum != cont.Amount {
-			add("milestone_check", "warning", false, fmt.Sprintf("付款计划合计 %d 与合同金额 %d 不一致", sum, cont.Amount))
+			add("milestone_check", "warning", false, fmt.Sprintf("付款计划合计 %.2f 与合同金额 %.2f 不一致", sum, cont.Amount))
 		} else {
 			add("milestone_check", "info", true, "付款计划与合同金额一致")
 		}
@@ -4280,7 +4313,7 @@ func (h *Handler) RuleReviewContract(c *gin.Context) {
 		if u, ok := c.Get("user"); ok {
 			userID = u.(*model.User).ID
 		}
-		contractPrompt := fmt.Sprintf("合同名称：%s\n合同金额：%d万元\n合同期限：%s 至 %s\n合同条款：%s",
+		contractPrompt := fmt.Sprintf("合同名称：%s\n合同金额：%.0f万元\n合同期限：%s 至 %s\n合同条款：%s",
 			cont.Name, cont.Amount, cont.StartDate, cont.EndDate, cont.Terms)
 		aiSystemPrompt := "你是资深法务合同审查专家，识别合同条款中的法律风险和商业风险。输出格式：每行一个风险点 [高/中/低] 描述 | 建议修改。最后一行输出总体评价。"
 		if aiOut, aiErr := aiSvc.Chat("contract_review", "合同AI审查", aiSystemPrompt, contractPrompt, cont.ID, "contract", userID); aiErr == nil && aiOut != "" {
@@ -4513,6 +4546,10 @@ func (h *Handler) CreateTodo(c *gin.Context) {
 
 func (h *Handler) CreateContact(c *gin.Context) {
 	customerID := c.Param("id")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	var contact model.Contact
 	if err := c.ShouldBindJSON(&contact); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -4540,6 +4577,10 @@ func (h *Handler) CreateContact(c *gin.Context) {
 func (h *Handler) UpdateContact(c *gin.Context) {
 	customerID := c.Param("id")
 	contactID := c.Param("contactId")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	var updates map[string]interface{}
 	if err := c.ShouldBindJSON(&updates); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -4582,6 +4623,10 @@ func (h *Handler) UpdateContact(c *gin.Context) {
 func (h *Handler) DeleteContact(c *gin.Context) {
 	customerID := c.Param("id")
 	contactID := c.Param("contactId")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	// 先取联系人名用于日志（删除后不可查）
 	var deleted *model.Contact
 	if cust := h.repo.GetCustomer(customerID); cust != nil {
@@ -4646,6 +4691,10 @@ func (h *Handler) MergeCustomers(c *gin.Context) {
 
 func (h *Handler) CreateFollowUp(c *gin.Context) {
 	customerID := c.Param("id")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	var fu model.FollowUp
 	if err := c.ShouldBindJSON(&fu); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -4676,6 +4725,10 @@ func (h *Handler) CreateFollowUp(c *gin.Context) {
 func (h *Handler) UpdateFollowUp(c *gin.Context) {
 	customerID := c.Param("id")
 	fuID := c.Param("fuId")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	var updates map[string]interface{}
 	if err := c.ShouldBindJSON(&updates); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -4691,6 +4744,10 @@ func (h *Handler) UpdateFollowUp(c *gin.Context) {
 func (h *Handler) DeleteFollowUp(c *gin.Context) {
 	customerID := c.Param("id")
 	fuID := c.Param("fuId")
+	// H1 子资源权限：检查客户写权限
+	if !h.checkParentAccess(c, "customers", customerID) {
+		return
+	}
 	if !h.repo.DeleteFollowUp(customerID, fuID) {
 		response.NotFound(c, "跟进记录不存在")
 		return
@@ -5198,7 +5255,7 @@ func (h *Handler) CreateOppFollowUp(c *gin.Context) {
 	fu.OpportunityID = oppID
 	user := c.MustGet("user").(*model.User)
 	fu.CreatedBy = user.Name
-	if err := h.repo.CreateOppFollowUp(fu); err != nil {
+	if err := h.repo.CreateOppFollowUp(&fu); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "创建跟进记录失败")
 		return
 	}
@@ -5343,7 +5400,7 @@ func (h *Handler) CreatePresalesTask(c *gin.Context) {
 		return
 	}
 	task.OpportunityID = oppID
-	if err := h.repo.CreatePresalesTask(task); err != nil {
+	if err := h.repo.CreatePresalesTask(&task); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "创建售前任务失败")
 		return
 	}
@@ -5397,7 +5454,7 @@ func (h *Handler) CreateWorkHour(c *gin.Context) {
 	if wh.UserName == "" {
 		wh.UserName = user.Name
 	}
-	if err := h.repo.CreatePresalesWorkHour(wh); err != nil {
+	if err := h.repo.CreatePresalesWorkHour(&wh); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "记录工时失败")
 		return
 	}
@@ -5582,12 +5639,14 @@ func (h *Handler) UpdateQuotationStatus(c *gin.Context) {
 	}
 	// #192 发送报价单时记录发送事件（阅读跟踪起点）
 	if req.Status == "sent" {
-		h.repo.CreateQuotationReadEvent(&model.QuotationReadEvent{
+		if err := h.repo.CreateQuotationReadEvent(&model.QuotationReadEvent{
 			ID:          fmt.Sprintf("qre-%d", time.Now().UnixNano()),
 			QuotationID: id,
 			EventType:   "sent",
 			Detail:      "报价单发送给客户",
-		})
+		}); err != nil {
+			log.Printf("[QUOT] 记录发送事件失败: quotation=%s err=%v", id, err)
+		}
 	}
 	response.OK(c, h.repo.GetQuotation(id))
 }
@@ -5655,7 +5714,7 @@ func (h *Handler) CreateQuotationItem(c *gin.Context) {
 		return
 	}
 	item.QuotationID = quotID
-	if err := h.repo.CreateQuotationItem(item); err != nil {
+	if err := h.repo.CreateQuotationItem(&item); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "创建报价项失败")
 		return
 	}
@@ -5868,7 +5927,7 @@ func (h *Handler) CreateOpportunityReview(c *gin.Context) {
 	if rev.Status == "" {
 		rev.Status = "draft"
 	}
-	if err := h.repo.CreateOpportunityReview(rev); err != nil {
+	if err := h.repo.CreateOpportunityReview(&rev); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "创建评审会失败")
 		return
 	}
@@ -6432,11 +6491,43 @@ func (h *Handler) DeleteContractPaymentPlan(c *gin.Context) {
 
 func (h *Handler) GetOrders(c *gin.Context) {
 	contractID := c.Param("id")
-	response.OK(c, h.repo.GetOrders(contractID))
+	// H1 数据范围：根据用户权限过滤订单记录
+	response.OK(c, h.repo.GetOrdersByScope(contractID, h.dataScope(c)))
 }
 
 func (h *Handler) GetOrder(c *gin.Context) {
 	id := c.Param("id")
+	// H1 数据范围：检查订单读权限
+	if !h.repo.CheckWriteAccess("orders", id, h.dataScope(c)) {
+		// 对于只读权限，需要单独检查
+		scope := h.dataScope(c)
+		if scope.Mode == model.DataScopeAllRead || scope.Mode == model.DataScopeAll {
+			// 允许读取
+		} else {
+			var order model.Order
+			if err := h.repo.DB().Where("id = ?", id).First(&order).Error; err != nil {
+				response.NotFound(c, "订单不存在")
+				return
+			}
+			if scope.Mode == model.DataScopeSelf && order.OwnerID != scope.UserID {
+				response.Fail(c, http.StatusForbidden, "无权访问他人数据")
+				return
+			}
+			if scope.Mode == model.DataScopeDept {
+				found := false
+				for _, uid := range scope.UserIDs {
+					if uid == order.OwnerID {
+						found = true
+						break
+					}
+				}
+				if !found {
+					response.Fail(c, http.StatusForbidden, "无权访问他人数据")
+					return
+				}
+			}
+		}
+	}
 	o, ok := h.repo.GetOrder(id)
 	if !ok {
 		response.NotFound(c, "订单不存在")
@@ -6447,6 +6538,10 @@ func (h *Handler) GetOrder(c *gin.Context) {
 
 func (h *Handler) CreateOrder(c *gin.Context) {
 	contractID := c.Param("id")
+	// H1 子资源权限：检查合同写权限
+	if !h.checkParentAccess(c, "contracts", contractID) {
+		return
+	}
 	var o model.Order
 	if err := c.ShouldBindJSON(&o); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -6513,11 +6608,42 @@ func (h *Handler) DeleteOrder(c *gin.Context) {
 
 func (h *Handler) GetOrderItems(c *gin.Context) {
 	orderID := c.Param("id")
+	// H1 数据范围：检查订单读权限
+	scope := h.dataScope(c)
+	if scope.Mode != model.DataScopeAll && scope.Mode != model.DataScopeAllRead {
+		var order model.Order
+		if err := h.repo.DB().Where("id = ?", orderID).First(&order).Error; err != nil {
+			response.NotFound(c, "订单不存在")
+			return
+		}
+		if scope.Mode == model.DataScopeSelf && order.OwnerID != scope.UserID {
+			response.Fail(c, http.StatusForbidden, "无权访问他人数据")
+			return
+		}
+		if scope.Mode == model.DataScopeDept {
+			found := false
+			for _, uid := range scope.UserIDs {
+				if uid == order.OwnerID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				response.Fail(c, http.StatusForbidden, "无权访问他人数据")
+				return
+			}
+		}
+	}
 	response.OK(c, h.repo.GetOrderItems(orderID))
 }
 
 func (h *Handler) CreateOrderItem(c *gin.Context) {
 	orderID := c.Param("id")
+	// H1 子资源权限：检查订单写权限
+	if !h.repo.CheckWriteAccess("orders", orderID, h.dataScope(c)) {
+		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+		return
+	}
 	var item model.OrderItem
 	if err := c.ShouldBindJSON(&item); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -6530,6 +6656,16 @@ func (h *Handler) CreateOrderItem(c *gin.Context) {
 
 func (h *Handler) UpdateOrderItem(c *gin.Context) {
 	iid := c.Param("iid")
+	// H1 子资源权限：通过订单项关联到订单进行权限校验
+	item := h.repo.GetOrderItemByID(iid)
+	if item == nil {
+		response.NotFound(c, "订单明细不存在")
+		return
+	}
+	if !h.repo.CheckWriteAccess("orders", item.OrderID, h.dataScope(c)) {
+		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+		return
+	}
 	var updates map[string]interface{}
 	if err := c.ShouldBindJSON(&updates); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
@@ -6544,6 +6680,16 @@ func (h *Handler) UpdateOrderItem(c *gin.Context) {
 
 func (h *Handler) DeleteOrderItem(c *gin.Context) {
 	iid := c.Param("iid")
+	// H1 子资源权限：通过订单项关联到订单进行权限校验
+	item := h.repo.GetOrderItemByID(iid)
+	if item == nil {
+		response.NotFound(c, "订单明细不存在")
+		return
+	}
+	if !h.repo.CheckWriteAccess("orders", item.OrderID, h.dataScope(c)) {
+		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
+		return
+	}
 	if !h.repo.DeleteOrderItem(iid) {
 		response.NotFound(c, "订单明细不存在")
 		return
@@ -6645,68 +6791,38 @@ func (h *Handler) DeleteInvoice(c *gin.Context) {
 }
 
 func (h *Handler) GetPaymentRecords(c *gin.Context) {
-	contractID := c.Param("id")
-	records := h.repo.GetPaymentRecords(contractID)
-	h.maskPaymentRecords(c, records)
-	response.OK(c, records)
+ records, err := h.repo.GetPaymentRecordsScoped(c.Param("id"), h.dataScope(c))
+ if err != nil { paymentError(c, err); return }
+ h.maskPaymentRecords(c, records)
+ response.OK(c, records)
 }
 
 func (h *Handler) CreatePaymentRecord(c *gin.Context) {
 	contractID := c.Param("id")
+	// H1 子资源权限：检查合同写权限
+	if !h.checkParentAccess(c, "contracts", contractID) {
+		return
+	}
 	var p model.PaymentRecord
-	if err := c.ShouldBindJSON(&p); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
+	if err := c.ShouldBindJSON(&p); err != nil { response.Fail(c, http.StatusBadRequest, "参数错误"); return }
 	p.ContractID = contractID
-	if err := h.repo.CreatePaymentRecord(&p); err != nil {
-		response.Fail(c, http.StatusInternalServerError, "创建回款记录失败")
-		return
-	}
-	// 数据流步骤6：确认状态的回款立即核销
-	if p.Status == "confirmed" {
-		h.onPaymentConfirmed(contractID)
-	}
+	if err := h.repo.CreatePendingPayment(&p, h.dataScope(c)); err != nil { paymentError(c, err); return }
 	h.maskPaymentRecord(c, &p)
 	response.Created(c, p)
 }
 
 func (h *Handler) UpdatePaymentRecord(c *gin.Context) {
-	id := c.Param("id")
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	// L2：写侧数据范围校验（补齐回款记录属主校验缺口）
-	if !h.repo.CheckWriteAccess("payment_records", id, h.dataScope(c)) {
-		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
-		return
-	}
-	// P0-3：合同归属/金额等关键字段禁止经 PUT 变更，防止挪用到其他合同核销
-	stripProtectedFields(updates, "id", "contractId", "createdAt", "updatedAt")
-	before, exists := h.repo.GetPaymentRecord(id)
-	if !h.repo.UpdatePaymentRecord(id, updates) {
-		response.NotFound(c, "回款记录不存在")
-		return
-	}
-	// 数据流步骤6：回款确认 → 核销应收、更新合同回款进度；撤销确认同样触发重算
-	if s, ok := updates["status"].(string); ok && (!exists || s != before.Status) && (s == "confirmed" || before.Status == "confirmed") {
-		h.onPaymentConfirmed(before.ContractID)
-	}
-	response.OK(c, nil)
+ var updates map[string]interface{}
+ if err := c.ShouldBindJSON(&updates); err != nil { response.Fail(c, http.StatusBadRequest, "参数错误"); return }
+ user := c.MustGet("user").(*model.User)
+ // Validation, confirmation and all ledger effects commit or roll back together.
+ if err := h.repo.ChangePayment(c.Param("id"), updates, h.dataScope(c), user.ID); err != nil { paymentError(c, err); return }
+ response.OK(c, nil)
 }
 
 func (h *Handler) DeletePaymentRecord(c *gin.Context) {
-	before, exists := h.repo.GetPaymentRecord(c.Param("id"))
-	if !h.repo.DeletePaymentRecord(c.Param("id")) {
-		response.NotFound(c, "回款记录不存在")
-		return
-	}
-	if exists && before.Status == "confirmed" {
-		h.onPaymentConfirmed(before.ContractID)
-	}
-	response.OK(c, nil)
+ if err := h.repo.RemovePayment(c.Param("id"), h.dataScope(c)); err != nil { paymentError(c, err); return }
+ response.OK(c, nil)
 }
 
 func (h *Handler) GetAccountsReceivable(c *gin.Context) {
@@ -6751,16 +6867,21 @@ func (h *Handler) GetArAgingAnalysis(c *gin.Context) {
 		"90+":     {"label": "90天以上", "count": 0, "amount": 0.0},
 	}
 
-	var totalAmount, totalReceived, totalBalance, overdueAmount float64
+		var totalAmount, totalReceived, totalBalance, overdueAmount float64
 	for _, ar := range items {
 		totalAmount += ar.OriginalAmount
 		totalReceived += ar.ReceivedAmount
 		totalBalance += ar.Balance
 
+		// 修复 F6：统一"到期次日才算逾期"口径，与 arAgingBucket/RecalculateArAging 一致
+		// 原 now.After(due) 在到期当天（due 00:00:00 vs now 当前时间）会误判为逾期
 		if ar.DueDate != "" {
-			due, err := time.Parse("2006-01-02", ar.DueDate)
-			if err == nil && now.After(due) {
-				overdueAmount += ar.Balance
+			if due, err := time.Parse("2006-01-02", ar.DueDate); err == nil {
+				today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+				agingDays := int(today.Sub(due).Hours() / 24)
+				if agingDays > 0 {
+					overdueAmount += ar.Balance
+				}
 			}
 		}
 
@@ -7707,27 +7828,61 @@ func (h *Handler) CreateSupportTicket(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
+	if strings.TrimSpace(t.Title) == "" || (t.Status != "" && t.Status != "open" && t.Status != "waiting") {
+		response.Fail(c, http.StatusBadRequest, "标题必填，新工单只能为待处理或等待中")
+		return
+	}
+	if !h.repo.CheckWriteAccess("customers", customerID, h.dataScope(c)) {
+		response.Fail(c, http.StatusForbidden, "无权为此客户创建工单")
+		return
+	}
 	t.CustomerID = customerID
-	h.repo.CreateSupportTicketWithSLA(&t)
+	t.ID, t.TicketNumber, t.CreatedAt, t.UpdatedAt = "", "", "", ""
+	t.ReporterID = c.MustGet("user").(*model.User).ID
+	t.FirstResponseAt, t.ResolvedAt, t.ClosedAt, t.VerifiedAt = "", "", "", ""
+	t.SlaWarnStage, t.ResponseWarnStage, t.SlaBreached, t.EscalationLevel = "", "", false, 0
+	t.SatisfactionScore, t.SatisfactionComment = 0, ""
+	if err := h.repo.CreateSupportTicketWithSLA(&t); err != nil {
+		response.Fail(c, http.StatusInternalServerError, "创建工单失败")
+		return
+	}
 	response.Created(c, t)
 }
 
 func (h *Handler) UpdateSupportTicket(c *gin.Context) {
-	id := c.Param("id")
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
+	var input map[string]interface{}
+	if err := c.ShouldBindJSON(&input); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
-	if !h.repo.CheckWriteAccess("support_tickets", id, h.dataScope(c)) {
-		response.Fail(c, http.StatusForbidden, "无权操作他人数据")
-		return
+	fields := map[string]string{
+		"status": "status", "title": "title", "description": "description", "priority": "priority",
+		"assigneeId": "assignee_id", "resolution": "resolution", "complaintLevel": "complaint_level",
+		"relatedKbId": "related_kb_id", "tags": "tags", "ticketType": "ticket_type",
 	}
-	if !h.repo.UpdateSupportTicket(id, updates) {
-		response.NotFound(c, "工单不存在")
-		return
+	updates := map[string]interface{}{}
+	for key, value := range input {
+		column, ok := fields[key]
+		if !ok {
+			response.Fail(c, http.StatusBadRequest, "不允许修改工单字段："+key)
+			return
+		}
+		if key == "tags" {
+			items, valid := value.([]interface{})
+			if !valid { response.Fail(c, http.StatusBadRequest, "tags 必须为字符串数组"); return }
+			for _, item := range items { if _, valid := item.(string); !valid { response.Fail(c, http.StatusBadRequest, "tags 必须为字符串数组"); return } }
+		} else if _, valid := value.(string); !valid {
+			response.Fail(c, http.StatusBadRequest, key+" 必须为字符串")
+			return
+		}
+		updates[column] = value
 	}
-	response.OK(c, nil)
+	h.mutateSupportTicket(c, func(tx *Handler, ticket *model.SupportTicket) error {
+		if status, ok := updates["status"].(string); ok && status != ticket.Status && (status == "closed" || status == "verified") {
+			return repository.ErrTicketState // 关单必须经过客户验证或超时自动关单。
+		}
+		return tx.repo.UpdateSupportTicketState(ticket, updates, time.Now())
+	})
 }
 
 func (h *Handler) DeleteSupportTicket(c *gin.Context) {
@@ -8253,6 +8408,125 @@ func (h *Handler) SubmitWeeklyReport(c *gin.Context) {
 	}
 	h.repo.UpdateWeeklyReport(c.Param("reportId"), updates)
 	response.OK(c, nil)
+}
+
+// ── WorkReport Handlers（销售/售前/交付/售后 日报/周报）────────────────────
+
+func (h *Handler) ListWorkReports(c *gin.Context) {
+	var f repository.WorkReportFilter
+	_ = c.ShouldBindQuery(&f)
+	response.OK(c, h.repo.ListWorkReports(f))
+}
+
+func (h *Handler) GetWorkReport(c *gin.Context) {
+	w, ok := h.repo.GetWorkReport(c.Param("id"))
+	if !ok {
+		response.NotFound(c, "报告不存在")
+		return
+	}
+	response.OK(c, w)
+}
+
+func (h *Handler) CreateWorkReport(c *gin.Context) {
+	var w model.WorkReport
+	if err := c.ShouldBindJSON(&w); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	user := c.MustGet("user").(*model.User)
+	if w.AuthorID == "" {
+		w.AuthorID = user.ID
+	}
+	if w.AuthorName == "" {
+		w.AuthorName = user.Name
+	}
+	if err := h.repo.CreateWorkReport(&w); err != nil {
+		response.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Created(c, w)
+}
+
+func (h *Handler) UpdateWorkReport(c *gin.Context) {
+	id := c.Param("id")
+	cur, ok := h.repo.GetWorkReport(id)
+	if !ok {
+		response.NotFound(c, "报告不存在")
+		return
+	}
+	var updates map[string]interface{}
+	if err := c.ShouldBindJSON(&updates); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	// 更新关联实体时同步回填名称
+	patched := *cur
+	if v, has := updates["customerId"]; has {
+		patched.CustomerID, patched.CustomerName = workReportStr(v), ""
+	}
+	if v, has := updates["opportunityId"]; has {
+		patched.OpportunityID, patched.OpportunityName = workReportStr(v), ""
+	}
+	if v, has := updates["projectId"]; has {
+		patched.ProjectID, patched.ProjectName = workReportStr(v), ""
+	}
+	if v, has := updates["ticketId"]; has {
+		patched.TicketID, patched.TicketNumber = workReportStr(v), ""
+	}
+	h.repo.FillWorkReportNames(&patched)
+	if patched.CustomerID != "" {
+		updates["customer_name"] = patched.CustomerName
+	}
+	if patched.OpportunityID != "" {
+		updates["opportunity_name"] = patched.OpportunityName
+	}
+	if patched.ProjectID != "" {
+		updates["project_name"] = patched.ProjectName
+	}
+	if patched.TicketID != "" {
+		updates["ticket_number"] = patched.TicketNumber
+	}
+	if !h.repo.UpdateWorkReport(id, updates) {
+		response.Fail(c, http.StatusInternalServerError, "更新失败")
+		return
+	}
+	w, _ := h.repo.GetWorkReport(id)
+	response.OK(c, w)
+}
+
+func workReportStr(v interface{}) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+func (h *Handler) DeleteWorkReport(c *gin.Context) {
+	if !h.repo.DeleteWorkReport(c.Param("id")) {
+		response.NotFound(c, "报告不存在")
+		return
+	}
+	response.OK(c, nil)
+}
+
+func (h *Handler) SubmitWorkReport(c *gin.Context) {
+	id := c.Param("id")
+	if _, ok := h.repo.GetWorkReport(id); !ok {
+		response.NotFound(c, "报告不存在")
+		return
+	}
+	h.repo.UpdateWorkReport(id, map[string]interface{}{"status": "submitted"})
+	w, _ := h.repo.GetWorkReport(id)
+	response.OK(c, w)
+}
+
+func (h *Handler) WorkReportSummary(c *gin.Context) {
+	reportType := c.DefaultQuery("reportType", "daily")
+	reportDate := c.Query("reportDate")
+	if reportDate == "" {
+		reportDate = time.Now().Format("2006-01-02")
+	}
+	response.OK(c, h.repo.WorkReportSummary(reportType, reportDate))
 }
 
 // ── MonthlyReport Handlers ────────────────────
@@ -9768,18 +10042,9 @@ func (h *Handler) notifyUser(userID, category, priority, title, content, actionU
 				return
 			}
 		}
-		if pref.DndEnabled {
-			hour := time.Now().Hour()
-			inDnd := false
-			if pref.DndStartHour <= pref.DndEndHour {
-				inDnd = hour >= pref.DndStartHour && hour < pref.DndEndHour
-			} else {
-				inDnd = hour >= pref.DndStartHour || hour < pref.DndEndHour
-			}
-			if inDnd && !(priority == "P0" && pref.DndAllowP0) {
-				return
-			}
-		}
+		// 这里只写站内收件箱，不发送外部推送。免打扰不能丢弃持久化消息，
+		// 否则审批超时阶段已标记后，用户再也收不到对应提醒。
+		// 免打扰时段应由推送通道按用户时区处理，而非按服务器时区过滤入库。
 	}
 	now := time.Now().Format(time.RFC3339)
 	_ = h.repo.CreateNotification(&model.Notification{
@@ -10057,10 +10322,18 @@ func (h *Handler) onPaymentConfirmed(contractID string) {
 		writeOffAR(tx, cont, confirmed, paid)
 		settlePaymentPlans(tx, cont, paid, lastPaidDate)
 		tx.UpdateContract(contractID, map[string]interface{}{"payment_progress": progress})
+		order := tx.GetOrderByContractID(contractID)
+		if order == nil {
+			return nil
+		}
+		// 修复 F12：全额回款时推进订单状态，非全额时回退 completed 状态
 		if fullPaid {
-			if order := tx.GetOrderByContractID(contractID); order != nil && order.Status != "completed" {
+			if order.Status != "completed" {
 				tx.UpdateOrder(order.ID, map[string]interface{}{"status": "completed"})
 			}
+		} else if order.Status == "completed" {
+			// 回款不足时，从 completed 回退到 delivered（允许重新确认回款后再次推进）
+			tx.UpdateOrder(order.ID, map[string]interface{}{"status": "delivered"})
 		}
 		return nil
 	}); err != nil {
@@ -10955,11 +11228,11 @@ func (h *Handler) GetOpportunityAnalytics(c *gin.Context) {
 
 	totalCount := len(opps)
 	var wonCount, lostCount, activeCount int
-	var totalAmount, wonAmount, lostAmount int
+	var totalAmount, wonAmount, lostAmount float64
 	var totalCycleDays, closedCount int
 
 	stageMap := map[string]int{}
-	stageAmount := map[string]int{}
+	stageAmount := map[string]float64{}
 	stageConversion := map[string]int{} // stage -> count of opps that reached this stage or beyond
 	loseReasons := map[string]int{}
 	industryStats := map[string]struct{ won, lost, total int }{}
@@ -11106,9 +11379,9 @@ func (h *Handler) GetOpportunityAnalytics(c *gin.Context) {
 	if wonCount+lostCount > 0 {
 		overallWinRate = float64(wonCount) / float64(wonCount+lostCount) * 100
 	}
-	avgDealSize := 0
+	avgDealSize := 0.0
 	if wonCount > 0 {
-		avgDealSize = wonAmount / wonCount
+		avgDealSize = wonAmount / float64(wonCount)
 	}
 
 	// 输单原因 TOP
@@ -11323,7 +11596,10 @@ func (h *Handler) CreateCustomerCare(c *gin.Context) {
 			item.CustomerName = cust.Name
 		}
 	}
-	h.repo.CreateCustomerCare(item)
+	if err := h.repo.CreateCustomerCare(&item); err != nil {
+		response.Fail(c, http.StatusInternalServerError, "创建客户关怀失败")
+		return
+	}
 	response.Created(c, item)
 }
 
@@ -11486,22 +11762,15 @@ func (h *Handler) findApprovalFlow(approval *model.Approval, vars map[string]flo
 // 回滚已创建的审批与步骤并返回错误——调用方必须同时回滚业务状态，
 // 防止"业务已置 pending 却无审批单"的卡死孤岛，也禁止静默降级单级。
 func (h *Handler) createApprovalWithFlow(approval *model.Approval) error {
-	if err := h.repo.CreateApproval(*approval); err != nil {
-		return err
-	}
-	started, err := h.startApprovalFlow(approval)
-	if err != nil {
-		h.repo.DeleteApprovalSteps(approval.ID)
-		h.repo.RemoveApproval(approval.ID)
-		return err
-	}
-	if started {
-		if updated := h.repo.GetApprovalByID(approval.ID); updated != nil {
-			*approval = *updated
-		}
-	}
-	h.notifyPendingApprovers(approval)
-	return nil
+	return h.repo.Transaction(func(r *repository.Repository) error {
+		tx := *h
+		tx.repo = r
+		if err := r.CreateApproval(*approval); err != nil { return err }
+		if _, err := tx.startApprovalFlow(approval); err != nil { return err }
+		if updated := r.GetApprovalByID(approval.ID); updated != nil { *approval = *updated }
+		tx.notifyPendingApprovers(approval)
+		return nil
+	})
 }
 
 // validateApprovalResource L1：审批创建必须指向白名单内的真实资源，
@@ -11540,11 +11809,24 @@ func (h *Handler) validateApprovalResource(resourceType, resourceID string) bool
 // err 非空表示流程定义已匹配但解析失败（条件命中的节点无可用审批人，或全部节点被条件排除），
 // 调用方必须失败并回滚——禁止静默降级导致必经审批节点被跳过。
 func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
-	vars := payloadNumericVars(approval.Payload)
-	flow := h.findApprovalFlow(approval, vars)
-	if flow == nil || len(flow.Nodes) == 0 {
-		return false, nil
+	vars, err := h.approvalConditionVars(approval)
+	if err != nil { return false, err }
+	// 缺少可信变量不能被当作“条件不满足”降级至低门槛流程。
+	for _, candidate := range h.repo.GetApprovalFlows("", true) {
+		if candidate.Code == approval.Type || (approval.ResourceType != "" && candidate.ResourceType == approval.ResourceType) {
+			if err := validateApprovalConditionVars(candidate.Condition, vars); err != nil { return false, err }
+		}
 	}
+	flow := h.findApprovalFlow(approval, vars)
+	if flow == nil { return false, nil }
+	if len(flow.Nodes) == 0 { return false, fmt.Errorf("审批流无节点") }
+	for _, node := range flow.Nodes {
+		if err := validateApprovalConditionVars(node.Condition, vars); err != nil { return false, err }
+	}
+	now := time.Now()
+	snapshot, err := json.Marshal(flow)
+	if err != nil { return false, err }
+	approval.FlowID, approval.FlowSnapshot = flow.ID, string(snapshot)
 
 	users := h.repo.GetUsers()
 	userByID := map[string]model.User{}
@@ -11552,8 +11834,7 @@ func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
 		userByID[u.ID] = u
 	}
 
-	nodes := append([]model.ApprovalFlowNode{}, flow.Nodes...)
-	sort.Slice(nodes, func(i, j int) bool { return nodes[i].Sort < nodes[j].Sort })
+	nodes := sortedApprovalNodes(flow.Nodes)
 
 	firstPendingSet := false
 	firstNode := true // 仅首个生效节点的步骤立即激活，后续节点等待前序完成
@@ -11601,20 +11882,22 @@ func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
 		if mode == "" {
 			mode = "all"
 		}
+		assignedApprovers := map[string]bool{}
 		for i, uid := range approverIDs {
 			approverID, approverName := uid, userByID[uid].Name
 			nodeName := node.Name
 			// 委托规则自动转派
 			if node.AllowDelegate {
-				if d := h.repo.FindActiveDelegateForUser(uid, flow.Code); d != nil {
+				if d := h.repo.FindActiveDelegateForUser(uid, flow.Code); d != nil && d.DelegateToID != uid && d.DelegateToID != approval.ApplicantID && userByID[d.DelegateToID].Status == 1 {
 					approverID = d.DelegateToID
-					approverName = d.DelegateToName
-					if approverName == "" {
-						approverName = userByID[d.DelegateToID].Name
-					}
+					approverName = userByID[d.DelegateToID].Name
 					nodeName = nodeName + fmt.Sprintf("（%s 委托）", userByID[uid].Name)
 				}
 			}
+			if assignedApprovers[approverID] {
+				return false, fmt.Errorf("审批节点 %s 存在重复审批人或冲突委托，请调整流程/委托规则", node.Key)
+			}
+			assignedApprovers[approverID] = true
 			status := "waiting"
 			if firstNode {
 				status = "pending"
@@ -11622,7 +11905,9 @@ func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
 					status = "waiting" // 顺序会签：前一个处理完才激活下一个
 				}
 			}
-			h.repo.CreateApprovalStep(model.ApprovalStep{
+			var activatedAt *time.Time
+			if status == "pending" { activatedAt = &now; approval.ActiveNodeKey, approval.ActiveSince = node.Key, &now }
+			if err := h.repo.CreateApprovalStep(model.ApprovalStep{
 				ApprovalID:   approval.ID,
 				NodeKey:      node.Key,
 				NodeName:     nodeName,
@@ -11630,7 +11915,8 @@ func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
 				ApproverName: approverName,
 				Status:       status,
 				Sort:         sortIdx,
-			})
+				ActivatedAt:  activatedAt,
+			}); err != nil { return false, err }
 			sortIdx++
 			if !firstPendingSet && status == "pending" {
 				approval.ApproverID = approverID
@@ -11648,23 +11934,17 @@ func (h *Handler) startApprovalFlow(approval *model.Approval) (bool, error) {
 		// 流程匹配但所有节点均被条件排除：同样显式失败，防止审批悬空
 		return false, fmt.Errorf("审批流「%s」无生效节点（全部被条件排除），请检查流程条件配置", flow.Name)
 	}
-	h.repo.UpdateApproval(approval.ID, map[string]interface{}{
-		"approver_id":   approval.ApproverID,
-		"approver_name": approval.ApproverName,
-	})
-	return true, nil
+	if !h.repo.UpdateApproval(approval.ID, map[string]interface{}{
+		"flow_id": approval.FlowID, "flow_snapshot": approval.FlowSnapshot,
+		"active_node_key": approval.ActiveNodeKey, "active_since": approval.ActiveSince,
+		"timeout_stage": "", "timeout_notified": false,
+	}) { return false, fmt.Errorf("保存审批运行态失败") }
+	return true, h.repo.RefreshApprovalAssignees(approval.ID)
 }
 
 // approvalNodeMode 查询审批对应流程中某节点的签署模式，找不到时默认会签(all)
 func (h *Handler) approvalNodeMode(approval *model.Approval, nodeKey string) string {
-	var flow *model.ApprovalFlow
-	if approval.Type != "" {
-		flow = h.repo.GetApprovalFlowByCode(approval.Type)
-	}
-	if flow == nil && approval.ResourceType != "" {
-		vars := payloadNumericVars(approval.Payload)
-		flow = h.findApprovalFlow(approval, vars)
-	}
+	flow := h.runtimeApprovalFlow(approval, h.repo.GetApprovalSteps(approval.ID))
 	if flow != nil {
 		for _, n := range flow.Nodes {
 			if n.Key == nodeKey {
@@ -11796,159 +12076,32 @@ func (h *Handler) executeApprovalBusinessAction(approval *model.Approval, user *
 // advanceApprovalSteps 在某步骤被处理后推进整个审批：
 // 任签节点一人通过即完成该节点；顺序节点激活下一个等待步骤；
 // 任一拒绝则整体拒绝；全部通过则整体通过并执行业务动作。
-func (h *Handler) advanceApprovalSteps(approval *model.Approval, acted *model.ApprovalStep, user *model.User) {
-	steps := h.repo.GetApprovalSteps(approval.ID)
-
+func (h *Handler) advanceApprovalSteps(approval *model.Approval, acted *model.ApprovalStep, user *model.User) error {
 	if acted.Status == "rejected" {
-		// 一票否决：其余未处理步骤标记跳过，整体拒绝
-		for _, s := range steps {
-			if s.ID != acted.ID && (s.Status == "pending" || s.Status == "waiting") {
-				h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "skipped"})
-			}
-		}
-		// L2：CAS 收尾——并发下仅一方执行驳回回退与通知
-		if !h.repo.UpdateApprovalStatusCAS(approval.ID, "pending", "rejected", "", user.ID, user.Name) {
-			return
-		}
-		h.revertBusinessOnReject(approval)
-		h.repo.CreateActivity(model.Activity{
-			ID: newSeqID("act"), UserID: user.ID,
-			Type: "reject", Icon: "✕", Text: fmt.Sprintf("审批驳回「%s」", approval.Title), Time: "刚刚",
-		})
-		h.notifyApprovalResult(approval, false, user.ID)
-		return
+		return h.finishApproval(approval, "rejected", acted.Comment, user)
 	}
-
-	// 按节点分组（保持顺序）
-	nodeOrder := []string{}
-	byNode := map[string][]model.ApprovalStep{}
-	for _, s := range steps {
-		if _, ok := byNode[s.NodeKey]; !ok {
-			nodeOrder = append(nodeOrder, s.NodeKey)
-		}
-		byNode[s.NodeKey] = append(byNode[s.NodeKey], s)
-	}
-	// 重新读取刚被更新的步骤状态
-	for i, s := range byNode[acted.NodeKey] {
-		if s.ID == acted.ID {
-			byNode[acted.NodeKey][i].Status = acted.Status
-		}
-	}
-
+	steps := h.repo.GetApprovalSteps(approval.ID)
 	mode := h.approvalNodeMode(approval, acted.NodeKey)
-	currentNodeDone := false
-	group := byNode[acted.NodeKey]
-	switch mode {
-	case "any":
-		currentNodeDone = true
-		// 任签：其余同节点未处理步骤标记跳过
-		for _, s := range group {
-			if s.ID != acted.ID && (s.Status == "pending" || s.Status == "waiting") {
-				h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "skipped"})
-			}
-		}
-	case "sequential":
-		currentNodeDone = true
-		for _, s := range group {
-			if s.Status == "waiting" {
-				currentNodeDone = false
-				break
-			}
-		}
-		// 顺序会签修复(原死锁缺陷):当前步骤 approved 后,若同节点仍有 waiting 后继,
-		// 必须立即激活下一个 waiting 步骤——原实现只在 currentNodeDone 时激活下一"节点",
-		// 且激活循环跳过当前节点,导致顺序会签第二步永远不会 pending、审批永久卡死。
-		if !currentNodeDone {
-			for _, s := range group {
-				if s.Status == "waiting" {
-					h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "pending"})
-					if s.ApproverID != approval.ApplicantID {
-						h.notifyUser(s.ApproverID, "approval", "P1",
-							"您有新的待审批事项",
-							fmt.Sprintf("「%s」顺序会签流转至您,等待审批", approval.Title),
-							"/approvals", approval.ID, "approval")
-					}
-					h.repo.UpdateApproval(approval.ID, map[string]interface{}{
-						"approver_id":   s.ApproverID,
-						"approver_name": s.ApproverName,
-					})
-					break
-				}
-			}
-		}
-	default: // all
-		currentNodeDone = true
-		for _, s := range group {
-			// delegated 由受托人步骤接替，不阻塞节点完成判定
-			if s.Status != "approved" && s.Status != "skipped" && s.Status != "delegated" {
-				currentNodeDone = false
-				break
-			}
-		}
-	}
-
-	if currentNodeDone {
-		// 激活下一个含 waiting 步骤的节点
-		for _, nk := range nodeOrder {
-			if nk == acted.NodeKey {
-				continue
-			}
-			hasWaiting := false
-			for _, s := range byNode[nk] {
-				if s.Status == "waiting" {
-					hasWaiting = true
-					break
-				}
-			}
-			if !hasWaiting {
-				continue
-			}
-			nm := h.approvalNodeMode(approval, nk)
-			for i, s := range byNode[nk] {
-				if s.Status != "waiting" {
-					continue
-				}
-				if nm == "sequential" && i > 0 {
-					continue // 顺序节点只激活第一个
-				}
-				h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "pending"})
-				// 事件通知：下一节点审批人
-				if s.ApproverID != approval.ApplicantID {
-					h.notifyUser(s.ApproverID, "approval", "P1",
-						"您有新的待审批事项",
-						fmt.Sprintf("「%s」流转至您所在节点，等待审批", approval.Title),
-						"/approvals", approval.ID, "approval")
-				}
-			}
-			h.repo.UpdateApproval(approval.ID, map[string]interface{}{
-				"approver_id":   byNode[nk][0].ApproverID,
-				"approver_name": byNode[nk][0].ApproverName,
-			})
-			break
-		}
-	}
-
-	// 判断整体状态（delegated 步骤已由受托人的新步骤接替，视为中性）
-	steps = h.repo.GetApprovalSteps(approval.ID)
-	allApproved := true
-	anyPending := false
 	for _, s := range steps {
-		if s.Status == "pending" || s.Status == "waiting" {
-			anyPending = true
-		}
-		if s.Status != "approved" && s.Status != "skipped" && s.Status != "delegated" {
-			allApproved = false
+		if s.NodeKey != acted.NodeKey || s.ID == acted.ID { continue }
+		if mode == "any" && (s.Status == "pending" || s.Status == "waiting") {
+			if !h.repo.UpdateApprovalStep(s.ID, map[string]interface{}{"status": "skipped"}) { return repository.ErrApprovalConflict }
+		} else if s.Status == "pending" {
+			return h.repo.RefreshApprovalAssignees(approval.ID)
+		} else if s.Status == "waiting" {
+			if mode == "sequential" { return h.activateNextApprovalNode(approval, steps, acted.NodeKey) }
+			return h.repo.RefreshApprovalAssignees(approval.ID)
 		}
 	}
-	if !anyPending && allApproved {
-		// L2：CAS 收尾——会签/任签并发完成时仅一方执行业务动作，防重复回写
-		if !h.repo.UpdateApprovalStatusCAS(approval.ID, "pending", "approved", "", user.ID, user.Name) {
-			return
-		}
-		approval.Status = "approved"
-		h.executeApprovalBusinessAction(approval, user)
-		h.notifyApprovalResult(approval, true, user.ID)
+	steps = h.repo.GetApprovalSteps(approval.ID)
+	for _, s := range steps {
+		if s.Status == "pending" { return h.repo.RefreshApprovalAssignees(approval.ID) }
 	}
+	for _, s := range steps {
+		if s.Status == "waiting" { return h.activateNextApprovalNode(approval, steps, s.NodeKey) }
+		if s.Status != "approved" && s.Status != "skipped" && s.Status != "delegated" { return fmt.Errorf("审批步骤状态异常") }
+	}
+	return h.finishApproval(approval, "approved", acted.Comment, user)
 }
 
 // GetApprovalFlows 获取审批流程列表
@@ -12106,81 +12259,7 @@ func (h *Handler) DelegateApproval(c *gin.Context) {
 	}
 
 	user := c.MustGet("user").(*model.User)
-	approval := h.repo.GetApprovalByID(id)
-	if approval == nil {
-		response.NotFound(c, "审批项不存在")
-		return
-	}
-	if approval.Status != "pending" {
-		response.Fail(c, http.StatusBadRequest, "该审批已处理")
-		return
-	}
-	if req.DelegateToName == "" {
-		for _, u := range h.repo.GetUsers() {
-			if u.ID == req.DelegateToID {
-				req.DelegateToName = u.Name
-				break
-			}
-		}
-	}
-
-	steps := h.repo.GetApprovalSteps(id)
-	if len(steps) == 0 {
-		// 单级审批：直接转派审批人
-		if approval.ApproverID != user.ID && approval.ApproverID != "" && !user.IsAdmin {
-			response.Fail(c, http.StatusForbidden, "该审批不由您处理")
-			return
-		}
-		h.repo.UpdateApproval(id, map[string]interface{}{
-			"approver_id":   req.DelegateToID,
-			"approver_name": req.DelegateToName,
-		})
-		response.OK(c, nil)
-		return
-	}
-
-	// 多级审批：找到自己的 pending 步骤（管理员可处理任意首个 pending）
-	var target *model.ApprovalStep
-	for i := range steps {
-		if steps[i].Status != "pending" {
-			continue
-		}
-		if steps[i].ApproverID == user.ID {
-			target = &steps[i]
-			break
-		}
-		if target == nil && user.IsAdmin {
-			target = &steps[i]
-		}
-	}
-	if target == nil {
-		response.Fail(c, http.StatusForbidden, "当前审批节点不是您的待办")
-		return
-	}
-
-	h.repo.UpdateApprovalStep(target.ID, map[string]interface{}{
-		"status":            "delegated",
-		"action":            "delegate",
-		"comment":           req.Comment,
-		"delegated_to":      req.DelegateToID,
-		"delegated_to_name": req.DelegateToName,
-		"acted_at":          time.Now().Format(time.RFC3339),
-	})
-	// 为被委托人创建新的 pending step（保持同节点）
-	h.repo.CreateApprovalStep(model.ApprovalStep{
-		ApprovalID:   id,
-		NodeKey:      target.NodeKey,
-		NodeName:     target.NodeName + fmt.Sprintf("（%s 委托）", user.Name),
-		ApproverID:   req.DelegateToID,
-		ApproverName: req.DelegateToName,
-		Status:       "pending",
-		Sort:         target.Sort + 1,
-	})
-	h.repo.UpdateApproval(id, map[string]interface{}{
-		"approver_id":   req.DelegateToID,
-		"approver_name": req.DelegateToName,
-	})
-	response.OK(c, nil)
+	h.delegateApprovalRuntime(c, id, req.DelegateToID, req.Comment, user)
 }
 
 // ActApprovalStep 多级审批操作（对某个步骤进行批准/拒绝）
@@ -12245,19 +12324,24 @@ func (h *Handler) actStepInternal(c *gin.Context, approval *model.Approval, step
 	if action == "reject" {
 		status = "rejected"
 	}
-	// L2：CAS 抢占（WHERE status='pending'），并发会签仅一人成功，杜绝重复处理
-	if !h.repo.ClaimApprovalStep(step.ID, map[string]interface{}{
-		"status":   status,
-		"action":   action,
-		"comment":  comment,
-		"acted_at": time.Now().Format(time.RFC3339),
-	}) {
-		response.Fail(c, http.StatusConflict, "该审批节点已被处理，请刷新后重试")
+	err := h.withApprovalLock(approval.ID, func(tx *Handler, fresh *model.Approval) error {
+		var current *model.ApprovalStep
+		for _, s := range tx.repo.GetApprovalSteps(approval.ID) {
+			if s.ID == step.ID { copy := s; current = &copy; break }
+		}
+		if current == nil || current.Status != "pending" || (current.ApproverID != user.ID && !user.IsAdmin) { return repository.ErrApprovalConflict }
+		if action == "approve" && tx.isSelfApproval(fresh, user) { return repository.ErrApprovalConflict }
+		if !tx.repo.ClaimApprovalStep(current.ID, map[string]interface{}{
+			"status": status, "action": action, "comment": comment, "acted_at": time.Now().Format(time.RFC3339),
+		}) { return repository.ErrApprovalConflict }
+		current.Status, current.Comment = status, comment
+		return tx.advanceApprovalSteps(fresh, current, user)
+	})
+	if err != nil {
+		log.Printf("[Approval] action %s/%s: %v", approval.ID, step.ID, err)
+		response.Fail(c, http.StatusConflict, "审批处理失败，未提交，请刷新后重试")
 		return
 	}
-	step.Status = status
-	step.Comment = comment
-	h.advanceApprovalSteps(approval, step, user)
 	response.OK(c, nil)
 }
 
@@ -12274,8 +12358,8 @@ func (h *Handler) GetChannelROI(c *gin.Context) {
 		leadCount   int
 		oppCount    int
 		wonCount    int
-		wonAmount   int
-		totalAmount int
+		wonAmount   float64
+		totalAmount float64
 	}
 	channels := map[string]*channelStat{}
 
@@ -12315,8 +12399,8 @@ func (h *Handler) GetChannelROI(c *gin.Context) {
 		WonCount       int     `json:"wonCount"`
 		ConversionRate float64 `json:"conversionRate"` // lead->opp
 		WinRate        float64 `json:"winRate"`        // opp->won
-		TotalAmount    int     `json:"totalAmount"`
-		WonAmount      int     `json:"wonAmount"`
+		TotalAmount    float64 `json:"totalAmount"`
+		WonAmount      float64 `json:"wonAmount"`
 		ROI            float64 `json:"roi"` // wonAmount / leadCount (平均每条线索产出)
 	}
 
@@ -12449,7 +12533,7 @@ func (h *Handler) AIImpactAnalysis(c *gin.Context) {
 		if ids, ok := impacts["orders"].([]string); ok {
 			orderCount = len(ids)
 		}
-		userPrompt := fmt.Sprintf("合同编号：%s\n合同金额：%d\n关联订单：%d个\n未付款计划：%v个\n请分析变更影响范围和风险。",
+		userPrompt := fmt.Sprintf("合同编号：%s\n合同金额：%.0f\n关联订单：%d个\n未付款计划：%v个\n请分析变更影响范围和风险。",
 			cont.Code, cont.Amount, orderCount, impacts["unpaidPlanCount"])
 		systemPrompt := "你是资深合同管理专家，分析合同变更的级联影响和风险。"
 		if out, aiErr := aiSvc.Chat("impact_analysis", "AI影响分析", systemPrompt, userPrompt, contractID, "contract", user.ID); aiErr == nil && out != "" {

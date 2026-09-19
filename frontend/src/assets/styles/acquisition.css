@@ -1,0 +1,217 @@
+/* ============================================================
+   acquisition.css — 获客域（线索获取阶段）卡片式展示层
+   供 8 个页面共享：线索管理 / 名录 / 外呼 / EDM / 内容营销 /
+   竞品客户库 / 渠道台账 / 招标监控
+   只依赖 variables.css 设计令牌；全部使用 aq- 前缀，
+   不覆盖任何既有全局类，不影响其他模块页面。
+   ============================================================ */
+
+/* ── 工具栏：搜索 + 筛选 + 分段控制的软卡容器 ── */
+.aq-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+.aq-toolbar .search-box { flex: 1 1 220px; max-width: 320px; }
+.aq-toolbar-spacer { flex: 1; }
+
+/* 筛选胶囊 */
+.aq-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px; color: var(--text-2);
+  cursor: pointer; user-select: none;
+  transition: all var(--dur-fast) var(--ease);
+}
+.aq-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.aq-chip.active {
+  background: var(--primary-soft);
+  border-color: rgba(14, 124, 102, .35);
+  color: var(--primary-ink);
+  font-weight: 600;
+}
+.aq-chip-count {
+  font-size: 11px; line-height: 1;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--neutral-soft); color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.aq-chip.active .aq-chip-count {
+  background: rgba(14, 124, 102, .14);
+  color: var(--primary-ink);
+}
+
+/* 分段控制（多实体页签切换） */
+.aq-seg {
+  display: inline-flex; gap: 2px;
+  padding: 3px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.aq-seg-item {
+  padding: 6px 14px;
+  border-radius: 7px;
+  font-size: 13px; color: var(--text-2);
+  cursor: pointer; white-space: nowrap; user-select: none;
+  transition: all var(--dur-fast) var(--ease);
+}
+.aq-seg-item:hover { color: var(--ink); }
+.aq-seg-item.active {
+  background: var(--surface);
+  color: var(--ink); font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── 卡片网格 ── */
+.aq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: var(--sp-4);
+}
+.aq-count { font-size: 12px; color: var(--text-3); margin: 2px 2px calc(var(--sp-2) * -1); }
+
+/* 记录卡片 */
+.aq-card {
+  position: relative;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease),
+              box-shadow var(--dur-fast) var(--ease),
+              border-color var(--dur-fast) var(--ease);
+}
+.aq-card::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--border-strong); opacity: .55;
+}
+.aq-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+/* 状态色左侧描边 */
+.aq-card[data-tone="primary"]::before { background: var(--primary); opacity: 1; }
+.aq-card[data-tone="info"]::before    { background: var(--info);    opacity: 1; }
+.aq-card[data-tone="success"]::before { background: var(--success); opacity: 1; }
+.aq-card[data-tone="warning"]::before { background: var(--warning); opacity: 1; }
+.aq-card[data-tone="danger"]::before  { background: var(--danger);  opacity: 1; }
+.aq-card[data-tone="neutral"]::before { background: var(--neutral); opacity: .45; }
+
+.aq-card-head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.aq-card-title {
+  flex: 1; min-width: 0;
+  font-family: var(--font-display);
+  font-size: 15px; font-weight: 600; line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.aq-card-title a { color: inherit; text-decoration: none; cursor: pointer; }
+.aq-card-title a:hover { color: var(--primary); }
+.aq-card-badges {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  justify-content: flex-end; flex: none;
+}
+.aq-card-sub {
+  font-size: 12px; line-height: 1.5; color: var(--text-3);
+  margin-top: -4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 元信息网格 */
+.aq-card-meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+}
+.aq-card-meta.cols-1 { grid-template-columns: 1fr; }
+.aq-card-meta.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.aq-meta { min-width: 0; }
+.aq-meta-label { font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
+.aq-meta-value {
+  font-size: 13px; color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.aq-meta-value.positive { color: #0a7d55; font-weight: 600; }
+.aq-meta-value.negative { color: var(--danger); font-weight: 600; }
+.aq-meta-value a { color: var(--primary-ink); text-decoration: none; }
+.aq-meta-value a:hover { text-decoration: underline; }
+
+/* 标签组 */
+.aq-card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.aq-tag {
+  font-size: 11px; padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--neutral-soft); color: var(--text-2);
+}
+
+/* 进度 / 评分条 */
+.aq-card-bar { display: flex; align-items: center; gap: 10px; }
+.aq-bar {
+  flex: 1; height: 6px;
+  border-radius: var(--r-full);
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+.aq-bar-fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--primary);
+  transition: width var(--dur) var(--ease);
+}
+.aq-bar-num {
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* 卡片底部：信息 + 操作 */
+.aq-card-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: auto; padding-top: 10px;
+  border-top: 1px solid var(--divider);
+}
+.aq-card-info {
+  display: flex; align-items: center; gap: 8px;
+  min-width: 0;
+  font-size: 12px; color: var(--text-3);
+}
+.aq-card-actions {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  justify-content: flex-end; flex: none;
+}
+
+/* 提示横条（公海池等） */
+.aq-callout {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(74, 125, 189, .25);
+  background: linear-gradient(135deg, var(--info-soft), #f4f8fc);
+  font-size: 13px; color: var(--ink);
+}
+.aq-callout-sub { font-size: 12px; color: var(--text-3); }
+
+@media (max-width: 720px) {
+  .aq-grid { grid-template-columns: 1fr; }
+}

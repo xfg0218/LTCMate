@@ -17,14 +17,9 @@ var taskStageRank = map[string]int{"": 0, "3d": 1, "1d": 2, "0d": 3, "over1d": 4
 
 // StartTaskScheduler 启动任务到期提醒调度器（延迟 120s，错开其他调度器）
 func (h *Handler) StartTaskScheduler() {
-	time.Sleep(120 * time.Second)
-	log.Println("[TaskScheduler] started")
-	h.runTaskDueSweep()
-	ticker := time.NewTicker(1 * time.Hour)
-	defer ticker.Stop()
-	for range ticker.C {
+	runSchedulerWithRecovery("Task", 120*time.Second, 1*time.Hour, func() {
 		h.runTaskDueSweep()
-	}
+	})
 }
 
 // runTaskDueSweep 扫描所有未完成任务，按到期时间分级提醒

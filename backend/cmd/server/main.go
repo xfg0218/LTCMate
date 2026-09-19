@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"ltcmate/internal/auth"
@@ -39,6 +42,20 @@ func resolveDistDir() string {
 	return ""
 }
 
+// corsOrigins 返回 CORS 白名单：读取 CORS_ORIGINS（逗号或空格分隔）。
+// 默认白名单不内置于源码：systemd 部署由 deploy/ltcmate.service 的
+// Environment= 提供（可被 EnvironmentFile 同名变量覆盖），
+// ltcmate.sh 开发路径由 deploy/ltcmate.env 提供。
+func corsOrigins() []string {
+	if env := strings.TrimSpace(os.Getenv("CORS_ORIGINS")); env != "" {
+		if parts := strings.FieldsFunc(env, func(r rune) bool { return r == ',' || r == ' ' }); len(parts) > 0 {
+			return parts
+		}
+	}
+	log.Println("[安全] 未设置 CORS_ORIGINS：跨域请求将被拒绝（同源静态托管不受影响）")
+	return nil
+}
+
 func main() {
 	// 初始化 AES 加密模块（字段级加密）
 	crypto.Init()
@@ -53,15 +70,9 @@ func main() {
 	_ = r.SetTrustedProxies(nil)
 
 	// CORS for the Vite dev server (:5173) and built static host
+	// 白名单经 CORS_ORIGINS 配置（systemd: ltcmate.service Environment=；开发: deploy/ltcmate.env）
 	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-			"http://localhost:3000",
-			"http://127.0.0.1:3000",
-			"http://localhost:8080",
-			"http://127.0.0.1:8080",
-		},
+		AllowOrigins:     corsOrigins(),
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Accept"},
 		ExposeHeaders:    []string{"Content-Length"},
@@ -74,7 +85,7 @@ func main() {
 	ready := &atomic.Bool{}
 	apiEngine := &atomic.Pointer[gin.Engine]{}
 
-	// Health check（未就绪时返回 starting，便于 start.sh/运维判断初始化进度）
+	// Health check（未就绪时返回 starting，便于 ltcmate.sh/运维判断初始化进度）
 	r.GET("/health", func(c *gin.Context) {
 		if ready.Load() {
 			c.JSON(200, gin.H{"status": "ok", "service": "ltcmate"})
@@ -167,14 +178,42 @@ func main() {
 
 		// 获客调度器：活动自动导入/生命周期判定/赢回检测（增量6，阶段12）
 		h.StartAcquisitionScheduler()
+
+		log.Println("[Boot] All schedulers started")
 	}()
 
-	port := os.Getenv("PORT")
+	// 监听端口必须经 PORT 配置（开发: deploy/ltcmate.env；systemd: ltcmate.service
+	// Environment= / EnvironmentFile），源码不内置默认值
+	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
-		port = "8080"
+		log.Fatal("[配置] 未设置 PORT：请在 deploy/ltcmate.env 配置监听端口后启动")
 	}
+
+	// 创建 HTTP server
+	srv := &http.Server{
+		Addr:    ":" + port,
+		Handler: r,
+	}
+
+	// 优雅退出：监听信号，停止调度器和 HTTP server
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		<-quit
+		log.Println("[Shutdown] Received shutdown signal")
+		// 停止所有调度器
+		handler.StopAllSchedulers()
+		// 优雅关闭 HTTP server（10 秒超时）
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Printf("[Shutdown] Server forced to shutdown: %v", err)
+		}
+		log.Println("[Shutdown] Server exited")
+	}()
+
 	log.Printf("LTCMate server starting on :%s", port)
-	if err := r.Run(":" + port); err != nil {
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

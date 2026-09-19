@@ -292,7 +292,7 @@ func (h *Handler) createContractFromBid(p model.BidProject) *model.Contract {
 		Name:          p.Title,
 		CustomerID:    p.CustomerID,
 		CustomerName:  custName,
-		Amount:        int(amount),
+		Amount:        amount,
 		Status:        "draft",
 		Owner:         ownerName,
 		OwnerID:       p.OwnerID,
@@ -518,7 +518,7 @@ func (h *Handler) SubmitContractSign(c *gin.Context) {
 	approval := model.Approval{
 		ID:            fmt.Sprintf("appr-%d", time.Now().UnixNano()),
 		Title:         fmt.Sprintf("合同签署审批「%s」", cont.Name),
-		Desc:          fmt.Sprintf("合同金额：%d", cont.Amount),
+		Desc:          fmt.Sprintf("合同金额：%.0f", cont.Amount),
 		Status:        "pending",
 		Type:          "contract_sign",
 		ResourceID:    cont.ID,

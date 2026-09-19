@@ -2,9 +2,13 @@
 backend/bin/
 backend/.gocache/
 backend/.gotmp/
+backend/ltcmate-server
 *.exe
 *.test
 *.out
+
+# ── 用户上传文件 ──
+backend/uploads/
 
 # ── 前端依赖与构建产物 ──
 node_modules/

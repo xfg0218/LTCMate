@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"gorm.io/gorm"
@@ -157,8 +158,8 @@ func (r *Repository) DeliveryStats() map[string]interface{} {
 		V int64  `json:"v"`
 	}
 	var byChannel, byStatus []kv
-	base().Select("COALESCE(channel,'') AS k, COUNT(*) AS v").Group("1").Find(&byChannel)
-	base().Select("COALESCE(status,'') AS k, COUNT(*) AS v").Group("1").Find(&byStatus)
+	base().Select("COALESCE(channel,'') AS k, COUNT(*) AS v").Group("COALESCE(channel,'')").Find(&byChannel)
+	base().Select("COALESCE(status,'') AS k, COUNT(*) AS v").Group("COALESCE(status,'')").Find(&byStatus)
 	stats["byChannel"] = byChannel
 	stats["byStatus"] = byStatus
 	return stats
@@ -227,7 +228,7 @@ func (r *Repository) ABTestStats(id string) map[string]interface{} {
 	var byVariant []kv
 	r.db.Model(&model.MessageDelivery{}).
 		Select("COALESCE(ab_variant,'') AS k, COUNT(*) AS v").
-		Where("ab_test_id = ?", id).Group("1").Find(&byVariant)
+		Where("ab_test_id = ?", id).Group("COALESCE(ab_variant,'')").Find(&byVariant)
 	stats["byVariant"] = byVariant
 	var deliveredA, deliveredB int64
 	r.db.Model(&model.MessageDelivery{}).Where("ab_test_id = ? AND ab_variant = 'a' AND status = 'delivered'", id).Count(&deliveredA)
@@ -325,9 +326,14 @@ func (r *Repository) CampaignROI(campaignID string) map[string]interface{} {
 	stats["convertedLeads"] = converted
 	wonAmount := 0.0
 	if len(custIDs) > 0 {
-		r.db.Model(&model.Opportunity{}).
-			Where("customer_id IN ? AND status = ?", custIDs, "won").
-			Select("COALESCE(SUM(amount),0)").Scan(&wonAmount)
+		if err := r.db.Model(&model.Opportunity{}).
+			Where("customer_id IN ? AND stage = ?", custIDs, "closed_won").
+			Select("COALESCE(SUM(amount),0)").Scan(&wonAmount).Error; err != nil {
+			log.Printf("[MA] campaign ROI %s: %v", campaignID, err)
+			stats["error"] = "活动赢单金额统计失败"
+			stats["wonAmount"], stats["roiPct"] = nil, nil
+			return stats
+		}
 	}
 	stats["wonAmount"] = wonAmount
 	cac := 0.0
@@ -365,8 +371,8 @@ func (r *Repository) LifecycleStats() map[string]interface{} {
 		V int64  `json:"v"`
 	}
 	var byStage, byRisk []kv
-	r.db.Model(&model.Customer{}).Select("COALESCE(NULLIF(lifecycle_stage,''),'none') AS k, COUNT(*) AS v").Group("1").Find(&byStage)
-	r.db.Model(&model.Customer{}).Select("COALESCE(churn_risk,'none') AS k, COUNT(*) AS v").Group("1").Find(&byRisk)
+	r.db.Model(&model.Customer{}).Select("COALESCE(NULLIF(lifecycle_stage,''),'none') AS k, COUNT(*) AS v").Group("COALESCE(NULLIF(lifecycle_stage,''),'none')").Find(&byStage)
+	r.db.Model(&model.Customer{}).Select("COALESCE(churn_risk,'none') AS k, COUNT(*) AS v").Group("COALESCE(churn_risk,'none')").Find(&byRisk)
 	stats["byStage"] = byStage
 	stats["byChurnRisk"] = byRisk
 	var winbackOpen, winbackWon int64
@@ -388,7 +394,7 @@ func (r *Repository) NPSTrend() []map[string]interface{} {
 	r.db.Model(&model.CustomerSatisfactionSurvey{}).
 		Select("COALESCE(survey_period,'') AS period, AVG(nps_score) AS avg_nps, COUNT(*) AS cnt").
 		Where("nps_score IS NOT NULL AND COALESCE(survey_period,'') <> ''").
-		Group("1").Order("1").Find(&rows)
+		Group("COALESCE(survey_period,'')").Order("COALESCE(survey_period,'')").Find(&rows)
 	out := []map[string]interface{}{}
 	for _, x := range rows {
 		out = append(out, map[string]interface{}{"period": x.Period, "avgNps": x.AvgNPS, "cnt": x.Cnt})

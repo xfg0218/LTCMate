@@ -7,84 +7,118 @@
       :stats="edmStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="tab = 'campaigns'">群发活动</button>
-        <button class="btn btn-outline" @click="tab = 'templates'">邮件模板</button>
-        <button class="btn btn-outline" @click="tab = 'unsubscribes'">退订台账</button>
         <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreateCampaign">+ 新建群发</button>
       </template>
     </AcquisitionOverview>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <!-- 群发活动 -->
-    <div v-else-if="tab === 'campaigns'" class="table-wrap">
-      <table class="table">
-        <thead><tr><th>活动名称</th><th>主题</th><th>目标</th><th>状态</th><th>送达</th><th>打开</th><th>退订</th><th>发送时间</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="campaigns.length === 0"><td colspan="9" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无群发活动</td></tr>
-          <tr v-for="cp in campaigns" :key="cp.id">
-            <td>{{ cp.name }}</td>
-            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ cp.subject }}</td>
-            <td>{{ cp.targetScope === 'customers' ? '客户联系人' : '全部线索' }}</td>
-            <td><span class="badge" :class="cp.status === 'sent' ? 'badge-success' : 'badge-default'">{{ cp.status === 'sent' ? '已发送' : '草稿' }}</span></td>
-            <td>{{ cp.deliveredCount }}/{{ cp.totalCount }}</td>
-            <td>
-              {{ cp.openCount }}
-              <span v-if="cp.totalCount > 0 && cp.deliveredCount > 0" style="font-size:12px;color:var(--text-tertiary)">({{ Math.round(cp.openCount / cp.deliveredCount * 100) }}%)</span>
-            </td>
-            <td>{{ cp.unsubscribeCount }}</td>
-            <td>{{ cp.sentAt || '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button v-if="cp.status === 'draft'" class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="sendCampaign(cp)">发送</button>
-              <button v-else class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="simulateOpens(cp)">模拟打开</button>
-              <button class="btn-ghost btn-sm" @click="viewDeliveries(cp)">明细</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteCampaign(cp)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-seg">
+          <div class="aq-seg-item" :class="{ active: tab === 'campaigns' }" @click="tab = 'campaigns'">群发活动</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'templates' }" @click="tab = 'templates'">邮件模板</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'unsubscribes' }" @click="tab = 'unsubscribes'">退订台账</div>
+        </div>
+        <div class="aq-toolbar-spacer" />
+        <button v-if="tab === 'templates'" class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateTemplate">+ 新建模板</button>
+        <button v-if="tab === 'unsubscribes'" class="btn btn-outline btn-sm" v-perm="'lead:edit'" @click="showUnsubModal = true">+ 登记退订</button>
+      </div>
 
-    <!-- 模板 -->
-    <div v-else-if="tab === 'templates'" class="table-wrap">
-      <div style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateTemplate">+ 新建模板</button></div>
-      <table class="table">
-        <thead><tr><th>模板名称</th><th>分类</th><th>主题</th><th>内容预览</th><th>创建人</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="templates.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无模板</td></tr>
-          <tr v-for="t in templates" :key="t.id">
-            <td>{{ t.name }}</td>
-            <td>{{ t.category || '—' }}</td>
-            <td style="max-width:220px;">{{ t.subject }}</td>
-            <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="t.content">{{ t.content }}</td>
-            <td>{{ t.createdBy || '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateTemplate(t)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteTemplate(t)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 群发活动 -->
+      <template v-if="tab === 'campaigns'">
+        <div class="aq-count">共 {{ campaigns.length }} 个活动</div>
+        <EmptyState v-if="campaigns.length === 0" icon="✉" title="暂无群发活动"
+          description="点击右上角「+ 新建群发」创建活动，可引用模板一键回填主题与内容" />
+        <div v-else class="aq-grid">
+          <div v-for="cp in campaigns" :key="cp.id" class="aq-card" :data-tone="cardTone(cp.status)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ cp.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="cp.status === 'sent' ? 'badge-success' : 'badge-default'">{{ cp.status === 'sent' ? '已发送' : '草稿' }}</span>
+              </div>
+            </div>
+            <div v-if="cp.subject" class="aq-card-sub">{{ cp.subject }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">目标</div><div class="aq-meta-value">{{ cp.targetScope === 'customers' ? '客户联系人' : '全部线索' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">送达</div><div class="aq-meta-value">{{ cp.deliveredCount }}/{{ cp.totalCount }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">退订</div><div class="aq-meta-value" :class="cp.unsubscribeCount > 0 ? 'negative' : ''">{{ cp.unsubscribeCount }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">发送时间</div><div class="aq-meta-value">{{ cp.sentAt || '—' }}</div></div>
+            </div>
+            <div class="aq-card-bar">
+              <div class="aq-bar"><div class="aq-bar-fill" :style="{ width: openRate(cp) + '%' }"></div></div>
+              <span class="aq-bar-num">打开 {{ cp.openCount }}（{{ openRate(cp) }}%）</span>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button v-if="cp.status === 'draft'" class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="sendCampaign(cp)">发送</button>
+                <button v-else class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="simulateOpens(cp)">模拟打开</button>
+                <button class="btn-ghost btn-sm" @click="viewDeliveries(cp)">明细</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteCampaign(cp)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <!-- 退订台账 -->
-    <div v-else class="table-wrap">
-      <div style="margin-bottom:12px;"><button class="btn btn-outline btn-sm" v-perm="'lead:edit'" @click="showUnsubModal = true">+ 登记退订</button></div>
-      <table class="table">
-        <thead><tr><th>邮箱</th><th>姓名</th><th>渠道</th><th>原因</th><th>时间</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="unsubscribes.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无退订记录</td></tr>
-          <tr v-for="u in unsubscribes" :key="u.id">
-            <td>{{ u.email }}</td>
-            <td>{{ u.name || '—' }}</td>
-            <td>{{ u.channel }}</td>
-            <td>{{ u.reason || '—' }}</td>
-            <td>{{ u.createdAt }}</td>
-            <td><button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteUnsubscribe(u)">恢复订阅</button></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 模板 -->
+      <template v-else-if="tab === 'templates'">
+        <div class="aq-count">共 {{ templates.length }} 个模板</div>
+        <EmptyState v-if="templates.length === 0" icon="▤" title="暂无模板"
+          description="创建邮件模板后，新建群发时可引用并自动回填" />
+        <div v-else class="aq-grid">
+          <div v-for="t in templates" :key="t.id" class="aq-card" data-tone="neutral">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ t.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge badge-neutral">{{ t.category || '未分类' }}</span>
+              </div>
+            </div>
+            <div v-if="t.content" class="aq-card-sub">{{ t.content }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">主题</div><div class="aq-meta-value">{{ t.subject || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">创建人</div><div class="aq-meta-value">{{ t.createdBy || '—' }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateTemplate(t)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteTemplate(t)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 退订台账 -->
+      <template v-else>
+        <div class="aq-count">共 {{ unsubscribes.length }} 条退订</div>
+        <EmptyState v-if="unsubscribes.length === 0" icon="✉" title="暂无退订记录"
+          description="用户退订后自动记录在此，群发时自动排除" />
+        <div v-else class="aq-grid">
+          <div v-for="u in unsubscribes" :key="u.id" class="aq-card" data-tone="danger">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ u.email }}</div>
+              <div class="aq-card-badges">
+                <span class="badge badge-neutral">{{ u.channel }}</span>
+              </div>
+            </div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">姓名</div><div class="aq-meta-value">{{ u.name || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">时间</div><div class="aq-meta-value">{{ u.createdAt }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">原因</div><div class="aq-meta-value">{{ u.reason || '—' }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteUnsubscribe(u)">恢复订阅</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </template>
 
     <!-- 群发弹窗 -->
     <Teleport to="body">
@@ -186,6 +220,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -216,6 +251,9 @@ const unsubscribes = ref([])
 const deliveries = ref([])
 const deliveryCampaign = ref(null)
 const showDeliveries = ref(false)
+
+const openRate = (cp) => (cp.deliveredCount > 0 ? Math.round(cp.openCount / cp.deliveredCount * 100) : 0)
+const cardTone = (s) => ({ sent: 'success', draft: 'neutral' }[s] || '')
 
 const showCampaignModal = ref(false)
 const campaignForm = reactive({ name: '', templateId: '', targetScope: 'all', subject: '', content: '' })

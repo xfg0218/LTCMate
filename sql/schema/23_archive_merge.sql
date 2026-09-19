@@ -584,8 +584,9 @@ CREATE TABLE IF NOT EXISTS unsubscribes (
 COMMENT ON TABLE unsubscribes IS '退订台账：EDM/短信退订记录，发送时自动排除';
 
 -- ── 新增索引 ──
+-- 注：依赖本文件下方 ALTER 新增列的索引（leads.referrer_id、
+-- message_deliveries.content_id）移至文件末尾，避免列未创建时建索引失败
 CREATE INDEX IF NOT EXISTS idx_users_dept_id ON users(dept_id);
-CREATE INDEX IF NOT EXISTS idx_leads_referrer_id ON leads(referrer_id);
 CREATE INDEX IF NOT EXISTS idx_referral_rewards_referrer ON referral_rewards(referrer_id);
 CREATE INDEX IF NOT EXISTS idx_referral_rewards_lead ON referral_rewards(lead_id);
 CREATE INDEX IF NOT EXISTS idx_resource_dir_category ON resource_directories(category);
@@ -609,7 +610,6 @@ CREATE INDEX IF NOT EXISTS idx_bid_monitor_source ON bid_monitor_results(source_
 CREATE INDEX IF NOT EXISTS idx_bid_monitor_status ON bid_monitor_results(status);
 CREATE INDEX IF NOT EXISTS idx_nurture_contents_stage ON nurture_contents(stage);
 CREATE INDEX IF NOT EXISTS idx_nurture_contents_asset ON nurture_contents(content_asset_id);
-CREATE INDEX IF NOT EXISTS idx_message_deliveries_content ON message_deliveries(content_id);
 CREATE INDEX IF NOT EXISTS idx_attachments_resource ON attachments(resource_type, resource_id);
 CREATE INDEX IF NOT EXISTS idx_automation_rules_trigger ON automation_rules(trigger_type);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_rule_target ON automation_rule_logs(rule_id, target_id);
@@ -712,3 +712,7 @@ ALTER TABLE presales_research_records ADD COLUMN IF NOT EXISTS transcribe_status
 ALTER TABLE presales_research_records ADD COLUMN IF NOT EXISTS transcript TEXT;
 -- 来源: archive/22_stage5_presales.sql
 ALTER TABLE presales_tasks ADD COLUMN IF NOT EXISTS start_date VARCHAR(32);
+
+-- ── 补充索引（依赖上方 ALTER 新增列，必须在其后执行）──
+CREATE INDEX IF NOT EXISTS idx_leads_referrer_id ON leads(referrer_id);
+CREATE INDEX IF NOT EXISTS idx_message_deliveries_content ON message_deliveries(content_id);

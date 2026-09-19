@@ -2,14 +2,12 @@ package ai
 
 import (
 	"fmt"
-	"net/http"
 )
 
 // HunyuanProvider 腾讯混元 API 适配器
 // API 文档: https://cloud.tencent.com/document/product/1729
 type HunyuanProvider struct {
 	config ProviderConfig
-	client *http.Client
 }
 
 func (p *HunyuanProvider) Name() string       { return "hunyuan" }

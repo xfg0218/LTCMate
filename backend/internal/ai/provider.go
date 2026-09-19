@@ -63,13 +63,13 @@ func NewProvider(cfg ProviderConfig) (Provider, error) {
 
 	switch cfg.Name {
 	case "deepseek":
-		return &DeepSeekProvider{config: cfg, client: &http.Client{Timeout: 60 * time.Second}}, nil
+		return &DeepSeekProvider{config: cfg}, nil
 	case "qwen":
-		return &QwenProvider{config: cfg, client: &http.Client{Timeout: 60 * time.Second}}, nil
+		return &QwenProvider{config: cfg}, nil
 	case "kimi":
-		return &KimiProvider{config: cfg, client: &http.Client{Timeout: 60 * time.Second}}, nil
+		return &KimiProvider{config: cfg}, nil
 	case "hunyuan":
-		return &HunyuanProvider{config: cfg, client: &http.Client{Timeout: 60 * time.Second}}, nil
+		return &HunyuanProvider{config: cfg}, nil
 	default:
 		return nil, fmt.Errorf("unsupported provider: %s", cfg.Name)
 	}
@@ -91,6 +91,10 @@ func (cfg ProviderConfig) defaultModel() string {
 
 // ── 通用 HTTP 请求工具 ──
 
+// httpClient 是全部 LLM 请求共用的有界客户端。保留包级变量使测试可注入短超时，
+// 生产默认 60 秒，避免上游服务无响应时长期占用 API 请求协程。
+var httpClient = &http.Client{Timeout: 60 * time.Second}
+
 func doPost(url string, apiKey string, body interface{}, result interface{}) error {
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -104,7 +108,7 @@ func doPost(url string, apiKey string, body interface{}, result interface{}) err
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("http request: %w", err)
 	}

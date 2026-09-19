@@ -22,6 +22,11 @@ type Repository struct {
 	db *gorm.DB
 }
 
+// DB 返回底层的 gorm.DB 实例，用于需要直接访问数据库的场景
+func (r *Repository) DB() *gorm.DB {
+	return r.db
+}
+
 // WithTx 返回绑定到给定事务连接的仓储，用于把多个仓储写操作纳入同一事务。
 func (r *Repository) WithTx(tx *gorm.DB) *Repository {
 	return &Repository{db: tx}
@@ -58,12 +63,14 @@ func NewRepository(db *gorm.DB) *Repository {
 		}
 	}
 	r.ensureAuthSchema()
+	r.ensureLateSchema()
 	r.seedIfEmpty()
 	r.ensureRolesAndUserRoles()
 	r.ensureDepartments()
 	r.ensurePermissions()
 	r.ensureFieldPolicies()
 	r.ensureMASetup()
+	r.ensureMessageChannels()
 	r.ensureQuotationApprovalFlows()
 	r.ensureBidContractApprovalFlows()
 	return r
@@ -85,6 +92,79 @@ func (r *Repository) ensureAuthSchema() {
 	for _, stmt := range stmts {
 		if err := r.db.Exec(stmt).Error; err != nil {
 			log.Printf("[AUTH] ensure schema failed: %v", err)
+		}
+	}
+}
+
+// ensureLateSchema 幂等补齐后续迭代新增的列（同 ensureAuthSchema 的原因：
+// SQL 建表约束名与 GORM 期望不符，AutoMigrate 无法对 sql/ 脚本建出的表加列）。
+// 新库由 08_quotation.sql / 16_support.sql 等分片直接建出这些列，此处仅兜底旧库。
+func (r *Repository) ensureLateSchema() {
+	stmts := []string{
+		// quotations：#194 谈判字段 + #184/#193 到期提醒
+		"ALTER TABLE quotations ADD COLUMN IF NOT EXISTS floor_amount DECIMAL(12,2)",
+		"ALTER TABLE quotations ADD COLUMN IF NOT EXISTS target_amount DECIMAL(12,2)",
+		"ALTER TABLE quotations ADD COLUMN IF NOT EXISTS nego_strategy TEXT",
+		"ALTER TABLE quotations ADD COLUMN IF NOT EXISTS expiry_notified BOOLEAN DEFAULT FALSE",
+		"ALTER TABLE quotations ADD COLUMN IF NOT EXISTS followup_notified BOOLEAN DEFAULT FALSE",
+		// support_tickets：SLA 响应/预警/违约闭环
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS sla_response_due_at VARCHAR(32)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS first_response_at VARCHAR(32)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS sla_warn_stage VARCHAR(8)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS response_warn_stage VARCHAR(8)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS sla_breached BOOLEAN DEFAULT FALSE",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS complaint_level VARCHAR(16)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS verified_at VARCHAR(32)",
+		// renewal_opportunities：合同关联
+		"ALTER TABLE renewal_opportunities ADD COLUMN IF NOT EXISTS contract_id VARCHAR(64)",
+		"CREATE INDEX IF NOT EXISTS idx_renewal_opps_contract_id ON renewal_opportunities(contract_id)",
+		// work_reports：四角色日报/周报（新表兜底，新库由 29_work_reports.sql 建）
+		`CREATE TABLE IF NOT EXISTS work_reports (
+			id varchar(64) PRIMARY KEY,
+			report_type varchar(8) NOT NULL,
+			role_type varchar(16) NOT NULL,
+			author_id varchar(64),
+			author_name varchar(128),
+			report_date varchar(16) NOT NULL,
+			customer_id varchar(64), customer_name varchar(256),
+			opportunity_id varchar(64), opportunity_name varchar(256),
+			project_id varchar(64), project_name varchar(256),
+			ticket_id varchar(64), ticket_number varchar(64),
+			done text NOT NULL, plan text, issues text,
+			hours decimal(5,1),
+			status varchar(16) DEFAULT 'draft',
+			created_at varchar(32), updated_at varchar(32)
+		)`,
+		"CREATE INDEX IF NOT EXISTS idx_work_reports_type_date ON work_reports(report_type, report_date)",
+		"CREATE INDEX IF NOT EXISTS idx_work_reports_role ON work_reports(role_type)",
+		"CREATE INDEX IF NOT EXISTS idx_work_reports_project ON work_reports(project_id)",
+		"CREATE INDEX IF NOT EXISTS idx_work_reports_opp ON work_reports(opportunity_id)",
+	}
+	for _, stmt := range stmts {
+		if err := r.db.Exec(stmt).Error; err != nil {
+			log.Printf("[DB] ensure late schema failed: %v", err)
+		}
+	}
+}
+
+// ensureMessageChannels 幂等预置默认消息渠道（log 模拟网关）：
+// 新环境 message_channels 为空会导致所有消息发送失败（ErrChannelDisabled），
+// 此处按 channel 唯一键只增不改，生产可通过渠道管理接口切换真实供应商。
+func (r *Repository) ensureMessageChannels() {
+	now := time.Now().Format("2006-01-02 15:04")
+	defaults := []model.MessageChannel{
+		{ID: "chan-email", Channel: "email", Provider: "log", Enabled: true, Remark: "默认邮件渠道（log 模拟）", CreatedAt: now, UpdatedAt: now},
+		{ID: "chan-sms", Channel: "sms", Provider: "log", Enabled: true, Remark: "默认短信渠道（log 模拟）", CreatedAt: now, UpdatedAt: now},
+		{ID: "chan-wechat", Channel: "wechat", Provider: "log", Enabled: true, Remark: "默认企业微信渠道（log 模拟）", CreatedAt: now, UpdatedAt: now},
+	}
+	for _, ch := range defaults {
+		var count int64
+		r.db.Model(&model.MessageChannel{}).Where("channel = ?", ch.Channel).Count(&count)
+		if count > 0 {
+			continue
+		}
+		if err := r.db.Create(&ch).Error; err != nil {
+			log.Printf("[MSG] seed channel %s failed: %v", ch.Channel, err)
 		}
 	}
 }
@@ -153,7 +233,7 @@ func (r *Repository) autoMigrate() {
 		&model.CrossSellOpportunity{}, &model.CustomerExpansionRecord{},
 		&model.WalletShareAnalysis{},
 		// 贯穿性管理实践
-		&model.WeeklyReport{}, &model.MonthlyReport{},
+		&model.WeeklyReport{}, &model.MonthlyReport{}, &model.WorkReport{},
 		&model.Meeting{}, &model.ActionItem{}, &model.CommunicationPlan{}, &model.CommunicationRecord{},
 		// 批C: 成本+质量
 		&model.CostBudget{}, &model.CostEntry{}, &model.QualityChecklist{},
@@ -773,7 +853,7 @@ func repoFloat64(v interface{}) float64 {
 
 func (r *Repository) loadCustomerJSON(c *model.Customer) {
 	// P2 JSONB 关系化：联系人/跟进改从 customer_contacts/customer_follow_ups 关系表读取，
-	// 不再解析 customers.contacts / follow_ups JSONB 列（存量数据已由 18_review_fixes_p2p3.sql 迁移）
+	// 不再解析 customers.contacts / follow_ups JSONB 列（存量数据已由 25_review_fixes_p2p3.sql 迁移）
 	c.Contacts = r.getContactsRel(c.ID)
 	c.FollowUps = r.getFollowUpsRel(c.ID)
 	json.Unmarshal([]byte(c.TagsJSON), &c.Tags)
@@ -808,6 +888,86 @@ func (r *Repository) loadCustomerJSON(c *model.Customer) {
 	if c.ChurnSignals == nil {
 		c.ChurnSignals = []string{}
 	}
+}
+
+// loadCustomerJSONBatch 批量加载客户关系数据，避免 N+1 查询
+func (r *Repository) loadCustomerJSONBatch(customers []model.Customer) {
+	// 收集所有客户 ID
+	ids := make([]string, len(customers))
+	for i := range customers {
+		ids[i] = customers[i].ID
+	}
+	// 批量加载联系人和跟进记录
+	contactsMap := r.batchGetContactsRel(ids)
+	followUpsMap := r.batchGetFollowUpsRel(ids)
+	// 填充每个客户
+	for i := range customers {
+		c := &customers[i]
+		// 关系数据
+		if contacts, ok := contactsMap[c.ID]; ok {
+			c.Contacts = contacts
+		} else {
+			c.Contacts = []model.Contact{}
+		}
+		if followUps, ok := followUpsMap[c.ID]; ok {
+			c.FollowUps = followUps
+		} else {
+			c.FollowUps = []model.FollowUp{}
+		}
+		// JSON 字段解析
+		json.Unmarshal([]byte(c.TagsJSON), &c.Tags)
+		json.Unmarshal([]byte(c.CompletedJSON), &c.CompletedFields)
+		json.Unmarshal([]byte(c.ContactRelationsJSON), &c.ContactRelations)
+		json.Unmarshal([]byte(c.DepartmentsJSON), &c.Departments)
+		json.Unmarshal([]byte(c.BusinessInsightJSON), &c.BusinessInsight)
+		json.Unmarshal([]byte(c.ChurnSignalsJSON), &c.ChurnSignals)
+		// 空值保护
+		for j := range c.Contacts {
+			if c.Contacts[j].Interactions == nil {
+				c.Contacts[j].Interactions = []model.ContactInteraction{}
+			}
+		}
+		if c.Tags == nil {
+			c.Tags = []string{}
+		}
+		if c.CompletedFields == nil {
+			c.CompletedFields = []string{}
+		}
+		if c.ContactRelations == nil {
+			c.ContactRelations = []model.ContactRelation{}
+		}
+		if c.Departments == nil {
+			c.Departments = []model.CustomerDepartment{}
+		}
+		if c.ChurnSignals == nil {
+			c.ChurnSignals = []string{}
+		}
+	}
+}
+
+// batchGetContactsRel 批量加载多个客户的联系人
+func (r *Repository) batchGetContactsRel(customerIDs []string) map[string][]model.Contact {
+	var rows []model.CustomerContact
+	r.db.Where("customer_id IN ?", customerIDs).Order("id").Find(&rows)
+	result := make(map[string][]model.Contact)
+	for i := range rows {
+		cid := rows[i].CustomerID
+		result[cid] = append(result[cid], contactFromRel(&rows[i]))
+	}
+	return result
+}
+
+// batchGetFollowUpsRel 批量加载多个客户的跟进记录
+func (r *Repository) batchGetFollowUpsRel(customerIDs []string) map[string][]model.FollowUp {
+	var rows []model.CustomerFollowUpRecord
+	r.db.Where("customer_id IN ?", customerIDs).Order("date DESC").Find(&rows)
+	result := make(map[string][]model.FollowUp)
+	for _, row := range rows {
+		result[row.CustomerID] = append(result[row.CustomerID], model.FollowUp{
+			ID: row.ID, Date: row.Date, Type: row.Type, Content: row.Content,
+		})
+	}
+	return result
 }
 
 func (r *Repository) loadContractJSON(c *model.Contract) {
@@ -1274,6 +1434,16 @@ func (r *Repository) CheckWriteAccess(table string, id string, scope Scope) bool
 		return true
 	case model.DataScopeAllRead:
 		return false // ALL_READ 仅可读，不可写
+	}
+	if table == "support_tickets" {
+		var ticket model.SupportTicket
+		if err := r.db.First(&ticket, "id = ?", id).Error; err != nil { return false }
+		ids := []string{scope.UserID}
+		if scope.Mode == model.DataScopeDept && len(scope.UserIDs) > 0 { ids = scope.UserIDs }
+		for _, uid := range ids {
+			if uid != "" && (ticket.AssigneeID == uid || ticket.ReporterID == uid) { return true }
+		}
+		return false
 	}
 	allowedTables := map[string]bool{
 		"customers": true, "opportunities": true, "contracts": true,
@@ -1826,9 +1996,11 @@ func (r *Repository) GetCustomers(s Scope) []model.Customer {
 	var customers []model.Customer
 	query := applyOwnerScope(r.db.Where("COALESCE(status,'') <> ?", "merged").Order("created_at DESC"), "owner_id", s)
 	query.Find(&customers)
-	for i := range customers {
-		r.loadCustomerJSON(&customers[i])
+	if len(customers) == 0 {
+		return customers
 	}
+	// 批量加载关系数据，避免 N+1 查询
+	r.loadCustomerJSONBatch(customers)
 	return customers
 }
 
@@ -1892,13 +2064,29 @@ func (r *Repository) GetContractOwnedBy(id string, s Scope) *model.Contract {
 
 func (r *Repository) GetTodos() []model.Todo {
 	var todos []model.Todo
-	r.db.Order("done ASC, created_at DESC").Find(&todos)
+	r.db.Order("done ASC, due ASC, id ASC").Find(&todos)
 	return todos
 }
 
 func (r *Repository) GetActivities() []model.Activity {
 	var activities []model.Activity
 	r.db.Order("id DESC").Limit(50).Find(&activities)
+	return activities
+}
+
+// GetActivitiesByScope 根据数据范围过滤活动记录
+func (r *Repository) GetActivitiesByScope(scope Scope) []model.Activity {
+	var activities []model.Activity
+	query := r.db.Order("id DESC").Limit(50)
+	switch scope.Mode {
+	case model.DataScopeSelf:
+		query = query.Where("user_id = ?", scope.UserID)
+	case model.DataScopeDept:
+		if len(scope.UserIDs) > 0 {
+			query = query.Where("user_id IN ?", scope.UserIDs)
+		}
+	}
+	query.Find(&activities)
 	return activities
 }
 
@@ -2370,7 +2558,7 @@ func (r *Repository) calculateCustomerHealth(cust *model.Customer) int {
 
 	// 2. Follow-up recency
 	if len(cust.FollowUps) > 0 {
-		latest := cust.FollowUps[len(cust.FollowUps)-1].Date
+		latest := latestFollowUpDate(cust.FollowUps)
 		daysSince := daysBetween(latest, time.Now().Format("2006-01-02"))
 		switch {
 		case daysSince <= fuThresholds[0]:
@@ -2485,7 +2673,7 @@ func (r *Repository) recalcLifecycleStage(cust *model.Customer) string {
 	// Days since last follow-up
 	daysSinceLastFU := 999
 	if len(cust.FollowUps) > 0 {
-		daysSinceLastFU = daysBetween(cust.FollowUps[len(cust.FollowUps)-1].Date, time.Now().Format("2006-01-02"))
+		daysSinceLastFU = daysBetween(latestFollowUpDate(cust.FollowUps), time.Now().Format("2006-01-02"))
 	}
 
 	newStage := stage
@@ -2554,7 +2742,7 @@ func (r *Repository) GetCustomerPortrait(id string) (*CustomerPortrait, error) {
 		"opportunities": 0,
 	}
 	if len(cust.FollowUps) > 0 {
-		daysSince := daysBetween(cust.FollowUps[len(cust.FollowUps)-1].Date, time.Now().Format("2006-01-02"))
+		daysSince := daysBetween(latestFollowUpDate(cust.FollowUps), time.Now().Format("2006-01-02"))
 		if daysSince <= 7 {
 			breakdown["followUp"] = 30
 		} else if daysSince <= 14 {
@@ -2608,7 +2796,7 @@ func (r *Repository) GetCustomerPortrait(id string) (*CustomerPortrait, error) {
 
 	lastFU := ""
 	if len(cust.FollowUps) > 0 {
-		lastFU = cust.FollowUps[len(cust.FollowUps)-1].Date
+		lastFU = latestFollowUpDate(cust.FollowUps)
 	}
 
 	return &CustomerPortrait{
@@ -2964,8 +3152,11 @@ func (r *Repository) GetLeadOwnedBy(id string, s Scope) *model.Lead {
 // CheckLeadDuplicate checks for duplicate leads by phone or company name similarity
 func (r *Repository) CheckLeadDuplicate(phone, companyName string) ([]model.Lead, bool) {
 	var leads []model.Lead
-	// Exact phone match
-	r.db.Where("phone = ? AND status != 'closed'", phone).Find(&leads)
+	phone, companyName = strings.TrimSpace(phone), strings.TrimSpace(companyName)
+	// 空值不是查重键，否则会关联所有未填电话/公司的线索。
+	if phone != "" {
+		r.db.Where("phone = ? AND status != 'closed'", phone).Find(&leads)
+	}
 	if len(leads) > 0 {
 		for i := range leads {
 			r.loadLeadJSON(&leads[i])
@@ -2973,7 +3164,9 @@ func (r *Repository) CheckLeadDuplicate(phone, companyName string) ([]model.Lead
 		return leads, true
 	}
 	// Exact company name match
-	r.db.Where("company_name = ? AND status != 'closed'", companyName).Find(&leads)
+	if companyName != "" {
+		r.db.Where("company_name = ? AND status != 'closed'", companyName).Find(&leads)
+	}
 	if len(leads) > 0 {
 		for i := range leads {
 			r.loadLeadJSON(&leads[i])
@@ -3037,16 +3230,9 @@ func (r *Repository) MoveLeadStage(id, stage string) bool {
 
 // AssignLead assigns a lead to a specific owner
 func (r *Repository) AssignLead(id, ownerID, ownerName string) bool {
-	updates := map[string]interface{}{
-		"owner_id":                ownerID,
-		"owner":                   ownerName,
-		"status":                  "assigned",
-		"assigned_at":             time.Now().Format("2006-01-02"),
-		"assigned_at_time":        time.Now().Format("2006-01-02 15:04"),
-		"response_reminded_level": 0,
-	}
-	result := r.db.Model(&model.Lead{}).Where("id = ?", id).Updates(updates)
-	return result.RowsAffected > 0
+	updates := leadAssignmentUpdates(ownerID, ownerName, time.Now())
+	result := r.db.Model(&model.Lead{}).Where("id = ? AND status NOT IN ?", id, []string{"converted", "closed"}).Updates(updates)
+	return result.Error == nil && result.RowsAffected > 0
 }
 
 // ReclaimLead returns a lead to the public pool
@@ -3066,19 +3252,13 @@ func (r *Repository) ReclaimLead(id string) bool {
 // 领取计数用数据库自增表达式，消除读改写竞态（列名拼写修正为 claims_count）。
 func (r *Repository) ClaimLead(id, ownerID, ownerName string) bool {
 	now := time.Now()
-	updates := map[string]interface{}{
-		"owner_id":                ownerID,
-		"owner":                   ownerName,
-		"status":                  "assigned",
-		"claimed_at":              now.Format("2006-01-02"),
-		"assigned_at_time":        now.Format("2006-01-02 15:04"),
-		"response_reminded_level": 0,
-		"claims_count":            gorm.Expr("claims_count + 1"),
-	}
+	updates := leadAssignmentUpdates(ownerID, ownerName, now)
+	updates["claimed_at"] = now.Format("2006-01-02")
+	updates["claims_count"] = gorm.Expr("claims_count + 1")
 	result := r.db.Model(&model.Lead{}).
-		Where("id = ? AND (owner_id = '' OR owner_id IS NULL)", id).
+		Where("id = ? AND (owner_id = '' OR owner_id IS NULL) AND status IN ?", id, []string{"new", "assigned"}).
 		Updates(updates)
-	return result.RowsAffected > 0
+	return result.Error == nil && result.RowsAffected > 0
 }
 
 // ScoreLead updates lead score and grade
@@ -3713,7 +3893,7 @@ func (r *Repository) GetOppFollowUps(oppID string) []model.OpportunityFollowUp {
 	return list
 }
 
-func (r *Repository) CreateOppFollowUp(fu model.OpportunityFollowUp) error {
+func (r *Repository) CreateOppFollowUp(fu *model.OpportunityFollowUp) error {
 	if fu.ID == "" {
 		fu.ID = fmt.Sprintf("fu-%d", time.Now().UnixNano())
 	}
@@ -3828,7 +4008,7 @@ func (r *Repository) GetPresalesTasks(oppID string) []model.PresalesTask {
 	return list
 }
 
-func (r *Repository) CreatePresalesTask(t model.PresalesTask) error {
+func (r *Repository) CreatePresalesTask(t *model.PresalesTask) error {
 	if t.ID == "" {
 		t.ID = fmt.Sprintf("task-%d", time.Now().UnixNano())
 	}
@@ -3883,7 +4063,7 @@ func (r *Repository) GetPresalesWorkHoursByOppIDs(oppIDs []string) []model.Presa
 	return list
 }
 
-func (r *Repository) CreatePresalesWorkHour(h model.PresalesWorkHour) error {
+func (r *Repository) CreatePresalesWorkHour(h *model.PresalesWorkHour) error {
 	if h.ID == "" {
 		h.ID = fmt.Sprintf("wh-%d", time.Now().UnixNano())
 	}
@@ -4417,7 +4597,7 @@ func (r *Repository) GetQuotationItems(quotID string) []model.QuotationItem {
 	return list
 }
 
-func (r *Repository) CreateQuotationItem(item model.QuotationItem) error {
+func (r *Repository) CreateQuotationItem(item *model.QuotationItem) error {
 	if item.ID == "" {
 		item.ID = fmt.Sprintf("qitem-%d", time.Now().UnixNano())
 	}
@@ -4455,18 +4635,23 @@ func (r *Repository) BatchCreateQuotationItems(items []model.QuotationItem) erro
 	return r.db.Create(&items).Error
 }
 
-// RecalcQuotationTotal recalculates total amount from items
+// RecalcQuotationTotal recalculates total amount from items（final_amount 应用折扣率）
 func (r *Repository) RecalcQuotationTotal(quotID string) float64 {
 	items := r.GetQuotationItems(quotID)
 	var total float64
 	for _, item := range items {
 		total += item.Subtotal
 	}
+	discountRate := 100.0
+	if q := r.GetQuotation(quotID); q != nil && q.DiscountRate > 0 {
+		discountRate = q.DiscountRate
+	}
+	final := total * discountRate / 100
 	r.db.Model(&model.Quotation{}).Where("id = ?", quotID).Updates(map[string]interface{}{
 		"total_amount": total,
-		"final_amount": total,
+		"final_amount": final,
 	})
-	return total
+	return final
 }
 
 // ═══════════════════════════════════════════
@@ -4752,7 +4937,7 @@ func (r *Repository) GetOpportunityReview(id string) *model.OpportunityReview {
 	return &item
 }
 
-func (r *Repository) CreateOpportunityReview(rev model.OpportunityReview) error {
+func (r *Repository) CreateOpportunityReview(rev *model.OpportunityReview) error {
 	if rev.ID == "" {
 		rev.ID = fmt.Sprintf("rev-%d", time.Now().UnixNano())
 	}
@@ -5527,6 +5712,25 @@ func (r *Repository) GetOrders(contractID string) []model.Order {
 	q.Order("created_at DESC").Find(&items)
 	return items
 }
+
+// GetOrdersByScope 根据数据范围过滤订单记录
+func (r *Repository) GetOrdersByScope(contractID string, scope Scope) []model.Order {
+	var items []model.Order
+	q := r.db
+	if contractID != "" {
+		q = q.Where("contract_id = ?", contractID)
+	}
+	switch scope.Mode {
+	case model.DataScopeSelf:
+		q = q.Where("owner_id = ?", scope.UserID)
+	case model.DataScopeDept:
+		if len(scope.UserIDs) > 0 {
+			q = q.Where("owner_id IN ?", scope.UserIDs)
+		}
+	}
+	q.Order("created_at DESC").Find(&items)
+	return items
+}
 func (r *Repository) GetOrder(id string) (model.Order, bool) {
 	var o model.Order
 	if r.db.First(&o, "id = ?", id).Error != nil {
@@ -5655,6 +5859,13 @@ func (r *Repository) GetOrderItems(orderID string) []model.OrderItem {
 	var items []model.OrderItem
 	r.db.Where("order_id = ?", orderID).Order("sort_order ASC").Find(&items)
 	return items
+}
+func (r *Repository) GetOrderItemByID(id string) *model.OrderItem {
+	var item model.OrderItem
+	if err := r.db.Where("id = ?", id).First(&item).Error; err != nil {
+		return nil
+	}
+	return &item
 }
 func (r *Repository) CreateOrderItem(i model.OrderItem) {
 	if i.ID == "" {
@@ -6458,7 +6669,7 @@ func (r *Repository) GetSupportTicket(id string) (model.SupportTicket, bool) {
 	json.Unmarshal([]byte(t.TagsJSON), &t.Tags)
 	return t, true
 }
-func (r *Repository) CreateSupportTicket(t model.SupportTicket) {
+func (r *Repository) CreateSupportTicket(t *model.SupportTicket) error {
 	if t.ID == "" {
 		t.ID = fmt.Sprintf("tkt-%d", time.Now().UnixNano())
 	}
@@ -6472,16 +6683,12 @@ func (r *Repository) CreateSupportTicket(t model.SupportTicket) {
 		b, _ := json.Marshal(t.Tags)
 		t.TagsJSON = string(b)
 	}
-	r.db.Create(&t)
+	return r.db.Create(t).Error
 }
 func (r *Repository) UpdateSupportTicket(id string, updates map[string]interface{}) bool {
-	if tg, ok := updates["tags"]; ok {
-		b, _ := json.Marshal(tg)
-		updates["tags"] = string(b)
-		delete(updates, "tags")
-	}
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.SupportTicket{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
+	return r.WithSupportTicketLock(id, func(tx *Repository, ticket *model.SupportTicket) error {
+		return tx.UpdateSupportTicketState(ticket, updates, time.Now())
+	}) == nil
 }
 func (r *Repository) DeleteSupportTicket(id string) bool {
 	return r.db.Delete(&model.SupportTicket{}, "id = ?", id).RowsAffected > 0
@@ -8791,14 +8998,14 @@ func (r *Repository) GetCustomerCare(id string) *model.CustomerCare {
 	return &item
 }
 
-func (r *Repository) CreateCustomerCare(c model.CustomerCare) {
+func (r *Repository) CreateCustomerCare(c *model.CustomerCare) error {
 	if c.ID == "" {
 		c.ID = fmt.Sprintf("care-%d", time.Now().UnixNano())
 	}
 	if c.CreatedAt == "" {
 		c.CreatedAt = time.Now().Format(time.RFC3339)
 	}
-	r.db.Create(&c)
+	return r.db.Create(c).Error
 }
 
 func (r *Repository) UpdateCustomerCare(id string, updates map[string]interface{}) bool {
@@ -9006,18 +9213,18 @@ func (r *Repository) ensureProjectApprovalFlows() {
 // ── ApprovalStep ──
 func (r *Repository) GetApprovalSteps(approvalID string) []model.ApprovalStep {
 	var items []model.ApprovalStep
-	r.db.Where("approval_id = ?", approvalID).Order("sort ASC, created_at ASC").Find(&items)
+	r.db.Where("approval_id = ?", approvalID).Order("sort ASC, created_at ASC, id ASC").Find(&items)
 	return items
 }
 
-func (r *Repository) CreateApprovalStep(s model.ApprovalStep) {
+func (r *Repository) CreateApprovalStep(s model.ApprovalStep) error {
 	if s.ID == "" {
 		s.ID = fmt.Sprintf("step-%d", time.Now().UnixNano())
 	}
 	if s.CreatedAt == "" {
 		s.CreatedAt = time.Now().Format(time.RFC3339)
 	}
-	r.db.Create(&s)
+	return r.db.Create(&s).Error
 }
 
 func (r *Repository) UpdateApprovalStep(id string, updates map[string]interface{}) bool {
@@ -9411,10 +9618,23 @@ type CustomerChurnChange struct {
 // RefreshAllCustomerChurn 全量重算流失风险并回写，返回风险级别发生变化的客户
 func (r *Repository) RefreshAllCustomerChurn() []CustomerChurnChange {
 	changes := []CustomerChurnChange{}
-	for _, cust := range r.GetAllCustomersRaw() {
-		c := cust
-		r.loadCustomerJSON(&c)
-		level, signals := r.ComputeChurnRisk(&c)
+	customers := r.GetAllCustomersRaw()
+	if len(customers) == 0 {
+		return changes
+	}
+	// 批量加载关系数据，避免 N+1 查询
+	r.loadCustomerJSONBatch(customers)
+	// 批量加载 NPS 和工单数据
+	customerIDs := make([]string, len(customers))
+	for i := range customers {
+		customerIDs[i] = customers[i].ID
+	}
+	npsMap := r.batchGetLatestNPS(customerIDs)
+	ticketMap := r.batchGetOpenTicketCounts(customerIDs)
+	// 计算流失风险
+	for i := range customers {
+		c := &customers[i]
+		level, signals := r.computeChurnRiskWithData(c, npsMap[c.ID], ticketMap[c.ID])
 		if level != c.ChurnRisk {
 			r.SaveCustomerChurn(c.ID, level, signals)
 			changes = append(changes, CustomerChurnChange{
@@ -9424,6 +9644,107 @@ func (r *Repository) RefreshAllCustomerChurn() []CustomerChurnChange {
 		}
 	}
 	return changes
+}
+
+// batchGetLatestNPS 批量获取每个客户最新的 NPS 评分
+func (r *Repository) batchGetLatestNPS(customerIDs []string) map[string]int {
+	if len(customerIDs) == 0 {
+		return map[string]int{}
+	}
+	type result struct {
+		CustomerID string
+		NPSScore   int
+	}
+	var results []result
+	r.db.Model(&model.CustomerSatisfactionSurvey{}).
+		Select("DISTINCT ON (customer_id) customer_id, nps_score").
+		Where("customer_id IN ?", customerIDs).
+		Order("customer_id, created_at DESC").
+		Scan(&results)
+	npsMap := make(map[string]int, len(results))
+	for _, r := range results {
+		npsMap[r.CustomerID] = r.NPSScore
+	}
+	return npsMap
+}
+
+// batchGetOpenTicketCounts 批量获取每个客户的未结工单数
+func (r *Repository) batchGetOpenTicketCounts(customerIDs []string) map[string]int64 {
+	if len(customerIDs) == 0 {
+		return map[string]int64{}
+	}
+	type result struct {
+		CustomerID string
+		Count      int64
+	}
+	var results []result
+	r.db.Model(&model.SupportTicket{}).
+		Select("customer_id, COUNT(*) as count").
+		Where("customer_id IN ? AND status IN ?", customerIDs, []string{"open", "in_progress"}).
+		Group("customer_id").
+		Scan(&results)
+	ticketMap := make(map[string]int64, len(results))
+	for _, r := range results {
+		ticketMap[r.CustomerID] = r.Count
+	}
+	return ticketMap
+}
+
+// computeChurnRiskWithData 使用预加载数据计算流失风险
+func (r *Repository) computeChurnRiskWithData(c *model.Customer, npsScore int, openTickets int64) (string, []string) {
+	signals := []string{}
+
+	// 信号1：超过 90 天无跟进
+	lastActivity := ""
+	for _, fu := range c.FollowUps {
+		if fu.Date > lastActivity {
+			lastActivity = fu.Date
+		}
+	}
+	if t, ok := parseAnyDate(lastActivity); ok {
+		if time.Since(t).Hours()/24 > 90 {
+			signals = append(signals, "no_followup_90d")
+		}
+	} else if c.CreatedAt != "" {
+		if t, ok := parseAnyDate(c.CreatedAt); ok && time.Since(t).Hours()/24 > 90 {
+			signals = append(signals, "no_followup_90d")
+		}
+	}
+
+	// 信号2：健康度 < 40
+	if c.HealthScore > 0 && c.HealthScore < 40 {
+		signals = append(signals, "low_health")
+	}
+
+	// 信号3：生命周期衰退/流失
+	if c.LifecycleStage == "decline" {
+		signals = append(signals, "lifecycle_decline")
+	} else if c.LifecycleStage == "lost" {
+		signals = append(signals, "lifecycle_lost")
+	}
+
+	// 信号4：最近 NPS ≤ 6
+	if npsScore > 0 && npsScore <= 6 {
+		signals = append(signals, "low_nps")
+	}
+
+	// 信号5：未结工单 ≥ 3
+	if openTickets >= 3 {
+		signals = append(signals, "open_tickets")
+	}
+
+	level := "none"
+	if len(signals) >= 3 {
+		level = "red"
+	} else if len(signals) == 2 {
+		level = "yellow"
+	}
+	for _, s := range signals {
+		if s == "lifecycle_lost" {
+			level = "red"
+		}
+	}
+	return level, signals
 }
 
 // ── 行动任务（#111） ──

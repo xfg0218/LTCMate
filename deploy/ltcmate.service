@@ -10,6 +10,9 @@ User=ltcmate
 Group=ltcmate
 WorkingDirectory=/opt/ltcmate
 EnvironmentFile=/opt/ltcmate/ltcmate.env
+# 运行默认值（EnvironmentFile 中同名变量可覆盖）：监听端口 + CORS 白名单（逗号分隔）
+Environment="PORT=8080"
+Environment="CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080"
 ExecStart=/opt/ltcmate/ltcmate-server
 Restart=always
 RestartSec=5

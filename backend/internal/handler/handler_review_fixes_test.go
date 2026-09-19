@@ -109,9 +109,9 @@ func TestStripProtectedFields(t *testing.T) {
 		"name": "新名称", "ownerId": "hijack", "owner_id": "hijack2",
 		"status": "signed", "stage": "closed_won", "amount": 100,
 	}
-	removed := stripProtectedFields(updates, "ownerId", "owner", "status", "stage")
-	if len(removed) != 4 {
-		t.Errorf("应剔除 4 个受保护字段（驼峰+下划线），实际 %v", removed)
+	removed := stripProtectedFields(updates, "ownerId", "owner", "status", "stage", "amount")
+	if len(removed) != 5 {
+		t.Errorf("应剔除 5 个受保护字段（含金额），实际 %v", removed)
 	}
 	if _, ok := updates["name"]; !ok {
 		t.Error("业务字段 name 不应被剔除")
@@ -121,5 +121,21 @@ func TestStripProtectedFields(t *testing.T) {
 	}
 	if _, ok := updates["owner_id"]; ok {
 		t.Error("owner_id（下划线形态）应被剔除")
+	}
+	if _, ok := updates["amount"]; ok {
+		t.Error("回款金额确认后不可经更新接口篡改")
+	}
+}
+
+func TestPaymentPlanCanBecomeOverdue(t *testing.T) {
+	for _, status := range []string{"pending", "overdue"} {
+		if !paymentPlanCanBecomeOverdue(status) {
+			t.Errorf("%s 付款计划应可进入或保持逾期", status)
+		}
+	}
+	for _, status := range []string{"invoiced", "paid"} {
+		if paymentPlanCanBecomeOverdue(status) {
+			t.Errorf("%s 付款计划不可被催收调度器改写为 overdue", status)
+		}
 	}
 }

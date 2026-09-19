@@ -1,7 +1,7 @@
 <template>
   <aside class="sidebar" :class="{ collapsed: appStore.sidebarCollapsed }">
     <div class="sidebar-brand">
-      <div class="brand-icon brand-mark">M</div>
+      <BrandLogo :size="36" />
       <span v-show="!appStore.sidebarCollapsed" class="brand-text">
         <span class="name">LTCMate</span>
         <span class="tag">线索到现金全链路</span>
@@ -93,6 +93,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const appStore = useAppStore()
 const route = useRoute()
@@ -190,11 +191,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.brand-icon {
-  display: grid;
-  place-items: center;
-}
-
 /* ---- 父级菜单 ---- */
 .nav-parent {
   font-weight: 600;

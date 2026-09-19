@@ -2,14 +2,12 @@ package ai
 
 import (
 	"fmt"
-	"net/http"
 )
 
 // KimiProvider Kimi（月之暗面）API 适配器
 // API 文档: https://platform.moonshot.cn/docs
 type KimiProvider struct {
 	config ProviderConfig
-	client *http.Client
 }
 
 func (p *KimiProvider) Name() string       { return "kimi" }

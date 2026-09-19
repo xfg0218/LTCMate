@@ -2,10 +2,13 @@ package repository
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"ltcmate/internal/model"
 )
@@ -16,6 +19,138 @@ import (
 // ═══════════════════════════════════════════
 
 // ── 工单 SLA 支持 ──
+
+var ErrTicketState = errors.New("invalid support ticket state")
+
+// ParseTicketTime 对无时区历史时间使用本地业务时区；兼容 PostgreSQL TIMESTAMPTZ 回读。
+func ParseTicketTime(value string) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999Z07:00", "2006-01-02 15:04:05.999999999-07", "2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02 15:04", "2006-01-02"} {
+		if parsed, err := time.ParseInLocation(layout, strings.TrimSpace(value), time.Local); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid ticket time %q", value)
+}
+
+// WithSupportTicketLock 所有人工状态动作与调度读取相同的最新行，避免旧快照覆盖 waiting。
+func (r *Repository) WithSupportTicketLock(id string, fn func(*Repository, *model.SupportTicket) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var ticket model.SupportTicket
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&ticket, "id = ?", id).Error; err != nil {
+			return err
+		}
+		if ticket.Status == "waiting" && ticket.SlaPausedAt == nil {
+			// 旧数据没有可证明的等待起点，仅从首次锁内处理时计时。
+			now := time.Now().UTC().Truncate(time.Second)
+			if err := tx.Model(&ticket).Update("sla_paused_at", now).Error; err != nil {
+				return err
+			}
+			ticket.SlaPausedAt = &now
+		}
+		return fn(r.WithTx(tx), &ticket)
+	})
+}
+
+// UpdateSupportTicketState 只能在 WithSupportTicketLock 回调内使用。
+// 秒级窗口与旧 RFC3339 截止时间精度一致。多次等待累加，但重复更新同一状态不重置起点。
+func (r *Repository) UpdateSupportTicketState(ticket *model.SupportTicket, input map[string]interface{}, now time.Time) error {
+	now = now.UTC().Truncate(time.Second)
+	updates := make(map[string]interface{}, len(input)+6)
+	for key, value := range input {
+		updates[key] = value
+	}
+	next := ticket.Status
+	if value, ok := updates["status"]; ok {
+		var valid bool
+		next, valid = value.(string)
+		if !valid || !ticketTransitionAllowed(ticket.Status, next) {
+			return ErrTicketState
+		}
+	}
+	if ticket.Status != "waiting" && next == "waiting" {
+		updates["sla_paused_at"] = now
+		// 等待不能抹除已经发生、但调度器尚未扫描到的违约。
+		for index, value := range []string{ticket.SlaDueAt, ticket.SlaResponseDueAt} {
+			if index == 1 && ticket.FirstResponseAt != "" {
+				continue
+			}
+			if due, err := ParseTicketTime(value); err == nil && now.After(due) {
+				updates["sla_breached"] = true
+			}
+		}
+	}
+	if ticket.Status == "waiting" && next != "waiting" {
+		seconds := int64(0)
+		if ticket.SlaPausedAt != nil && now.After(*ticket.SlaPausedAt) {
+			seconds = int64(now.Sub(*ticket.SlaPausedAt) / time.Second)
+		}
+		shift := func(column, value string) error {
+			if value == "" {
+				return nil
+			}
+			due, err := ParseTicketTime(value)
+			if err != nil {
+				return err
+			}
+			updates[column] = due.Add(time.Duration(seconds) * time.Second).Format(time.RFC3339Nano)
+			return nil
+		}
+		if err := shift("sla_due_at", ticket.SlaDueAt); err != nil {
+			return err
+		}
+		updates["sla_paused_seconds"] = ticket.SlaPausedSeconds + seconds
+		if ticket.FirstResponseAt == "" {
+			if err := shift("sla_response_due_at", ticket.SlaResponseDueAt); err != nil {
+				return err
+			}
+			updates["response_paused_seconds"] = ticket.ResponsePausedSeconds + seconds
+		}
+		updates["sla_paused_at"] = nil
+	}
+	if next != ticket.Status {
+		switch next {
+		case "resolved":
+			updates["resolved_at"] = now.Format(time.RFC3339)
+		case "closed":
+			updates["closed_at"] = now.Format(time.RFC3339)
+		case "reopened":
+			updates["resolved_at"], updates["closed_at"], updates["verified_at"] = nil, nil, nil
+		}
+	}
+	if tags, ok := updates["tags"]; ok {
+		encoded, err := json.Marshal(tags)
+		if err != nil {
+			return err
+		}
+		updates["tags"] = string(encoded)
+	}
+	updates["updated_at"] = now.Format(time.RFC3339)
+	return r.db.Model(&model.SupportTicket{}).Where("id = ?", ticket.ID).Updates(updates).Error
+}
+
+func ticketTransitionAllowed(from, to string) bool {
+	allowed := map[string][]string{
+		"open":        {"assigned", "in_progress", "waiting", "resolved", "escalated"},
+		"assigned":    {"in_progress", "waiting", "resolved", "escalated"},
+		"in_progress": {"waiting", "resolved", "escalated"},
+		"waiting":     {"open", "assigned", "in_progress", "resolved", "escalated"},
+		"escalated":   {"in_progress", "waiting", "resolved"},
+		"reopened":    {"assigned", "in_progress", "waiting", "resolved", "escalated"},
+		"resolved":    {"verified", "closed", "reopened"},
+		"verified":    {"closed", "reopened"},
+		"closed":      {"reopened"},
+	}
+	choices, exists := allowed[from]
+	if from == to {
+		return exists
+	}
+	for _, value := range choices {
+		if to == value {
+			return true
+		}
+	}
+	return false
+}
 
 // GetSupportTicketsByType 按类型/状态过滤工单（投诉专流 #459）
 func (r *Repository) GetSupportTicketsByType(ticketType, status string) []model.SupportTicket {
@@ -88,7 +223,18 @@ func (r *Repository) MatchSLAConfig(customerID, contractID, priority string) (mo
 
 // CreateSupportTicketWithSLA 创建工单：缺省 SLA 时限按 sla_configs 计算；
 // 空时间字段 Omit，避免空串写入 TIMESTAMPTZ 报 SQLSTATE 22007
-func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) {
+func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) error {
+	if t.Status == "" {
+		t.Status = "open"
+	}
+	if t.Status != "open" && t.Status != "waiting" {
+		return ErrTicketState
+	}
+	t.SlaPausedAt, t.SlaPausedSeconds, t.ResponsePausedSeconds = nil, 0, 0
+	if t.Status == "waiting" {
+		now := time.Now().UTC().Truncate(time.Second)
+		t.SlaPausedAt = &now
+	}
 	if t.ID == "" {
 		t.ID = fmt.Sprintf("tkt-%d", time.Now().UnixNano())
 	}
@@ -134,7 +280,7 @@ func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) {
 	if len(omits) > 0 {
 		q = q.Omit(omits...)
 	}
-	q.Create(t)
+	return q.Create(t).Error
 }
 
 // TicketStats 工单多维统计（#441 工单统计 + #440 SLA 监控 + #503 售后分析数据源）
@@ -172,17 +318,17 @@ func (r *Repository) TicketStats() map[string]interface{} {
 		V int64  `json:"v"`
 	}
 	var byType []kv
-	base().Select("COALESCE(ticket_type,'other') AS k, COUNT(*) AS v").Group("1").Find(&byType)
+	base().Select("COALESCE(ticket_type,'other') AS k, COUNT(*) AS v").Group("COALESCE(ticket_type,'other')").Find(&byType)
 	stats["byType"] = byType
 	var byPriority []kv
-	base().Select("COALESCE(priority,'medium') AS k, COUNT(*) AS v").Group("1").Find(&byPriority)
+	base().Select("COALESCE(priority,'medium') AS k, COUNT(*) AS v").Group("COALESCE(priority,'medium')").Find(&byPriority)
 	stats["byPriority"] = byPriority
 
 	// 近 6 个月趋势
 	type trend struct {
-		Month   string `json:"month"`
-		Created int64  `json:"created"`
-		Resolved int64 `json:"resolved"`
+		Month    string `json:"month"`
+		Created  int64  `json:"created"`
+		Resolved int64  `json:"resolved"`
 	}
 	trends := []trend{}
 	now := time.Now()
@@ -462,7 +608,7 @@ func (r *Repository) RenewalStats() map[string]interface{} {
 		V int64  `json:"v"`
 	}
 	var byStatus []kv
-	base().Select("COALESCE(status,'identified') AS k, COUNT(*) AS v").Group("1").Find(&byStatus)
+	base().Select("COALESCE(status,'identified') AS k, COUNT(*) AS v").Group("COALESCE(status,'identified')").Find(&byStatus)
 	stats["byStatus"] = byStatus
 
 	var won, lost int64
@@ -513,11 +659,11 @@ type RenewalAlertItem struct {
 	CustomerName  string  `json:"customerName"`
 	EndDate       string  `json:"endDate"`
 	DaysLeft      int     `json:"daysLeft"`
-	Amount        int     `json:"amount"`
+	Amount        float64 `json:"amount"`
 	HealthScore   int     `json:"healthScore"`
 	ChurnRisk     string  `json:"churnRisk"`
 	RenewalID     string  `json:"renewalId,omitempty"`
-	RenewalStatus string  `json:"renewalStatus,omitempty"`
+	RenewalStatus string `json:"renewalStatus,omitempty"`
 }
 
 // RenewalAlerts 到期 90 天内（含过期 7 天内）合同预警，按剩余天数升序
@@ -622,7 +768,7 @@ func (r *Repository) RenewalStatsTrend() []RenewalTrendMonth {
 			COALESCE(SUM(COALESCE(proposed_amount,0)),0) AS total_amount,
 			COALESCE(SUM(CASE WHEN status='won' THEN COALESCE(final_amount, proposed_amount, 0) ELSE 0 END),0) AS won_amount`).
 		Where("created_at >= TO_CHAR(DATE_TRUNC('month', NOW() - INTERVAL '11 months'), 'YYYY-MM-DD')").
-		Group("1").Order("1").Scan(&rows)
+		Group("TO_CHAR(DATE_TRUNC('month', created_at::timestamp), 'YYYY-MM')").Order("month ASC").Scan(&rows)
 
 	result := make([]RenewalTrendMonth, 0, len(rows))
 	for _, r := range rows {

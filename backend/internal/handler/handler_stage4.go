@@ -222,9 +222,9 @@ func (h *Handler) GetForecastVsTargets(c *gin.Context) {
 			userName = u.Name
 		}
 		start, end, ok := periodRange(t.PeriodType, t.Period)
-		pipe, cnt := 0, 0
+		pipe, cnt := 0.0, 0
 		weighted := 0.0
-		won, wonCnt := 0, 0
+		won, wonCnt := 0.0, 0
 		if ok {
 			for _, o := range opps {
 				if o.Stage == "closed_lost" || (t.UserID != "" && o.OwnerID != t.UserID) {
@@ -310,7 +310,7 @@ func (h *Handler) submitCloseApproval(opp *model.Opportunity, toStage string, up
 	}
 	b, _ := json.Marshal(payload)
 	name := stageLabel(toStage)
-	desc := fmt.Sprintf("%s 申请将商机「%s」（金额 %d 元）置为%s", user.Name, opp.Name, opp.Amount, name)
+	desc := fmt.Sprintf("%s 申请将商机「%s」（金额 %.0f 元）置为%s", user.Name, opp.Name, opp.Amount, name)
 	if cm, ok := updates["comment"].(string); ok && cm != "" {
 		desc += "；备注：" + cm
 	}
@@ -397,6 +397,11 @@ func (h *Handler) moveStageWithHistory(oppID, toStage, operatorID, operatorName 
 	fromStage := opp.Stage
 	if fromStage == toStage {
 		return nil
+	}
+	for _, stage := range model.GetOpportunityStages() {
+		if stage.Key == fromStage && stage.IsTerminal {
+			return fmt.Errorf("已关闭商机不能变更阶段：%s", fromStage)
+		}
 	}
 	if !h.repo.MoveOpportunityStage(oppID, toStage) {
 		return fmt.Errorf("阶段更新失败")

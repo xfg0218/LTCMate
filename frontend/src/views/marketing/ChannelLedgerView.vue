@@ -7,109 +7,145 @@
       :stats="channelStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="tab = 'keywords'">关键词</button>
-        <button class="btn btn-outline" @click="tab = 'landing'">落地页</button>
-        <button class="btn btn-outline" @click="tab = 'social'">社媒</button>
-        <button class="btn btn-outline" @click="tab = 'partner'">伙伴转介绍</button>
         <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreate">+ 新增</button>
       </template>
     </AcquisitionOverview>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <!-- 关键词台账 -->
-    <div v-else-if="tab === 'keywords'" class="table-wrap">
-      <table class="table">
-        <thead><tr><th>关键词</th><th>渠道</th><th>排名</th><th>月搜索量</th><th>花费</th><th>点击</th><th>表单线索</th><th>状态</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="keywords.length === 0"><td colspan="9" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无关键词</td></tr>
-          <tr v-for="k in keywords" :key="k.id">
-            <td>{{ k.keyword }}<div v-if="k.url" style="font-size:12px;color:var(--text-tertiary)">{{ k.url }}</div></td>
-            <td><span class="badge" :class="k.channel === 'sem' ? 'badge-info' : 'badge-neutral'">{{ k.channel.toUpperCase() }}</span></td>
-            <td>{{ k.position || '—' }}</td>
-            <td>{{ k.monthlySearch }}</td>
-            <td>{{ k.cost }}</td>
-            <td>{{ k.clicks }}</td>
-            <td>{{ k.formLeads }}</td>
-            <td><span class="badge" :class="k.status === 'tracking' ? 'badge-success' : 'badge-default'">{{ k.status === 'tracking' ? '追踪中' : '已暂停' }}</span></td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateKeyword(k)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteKeyword(k)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-seg">
+          <div class="aq-seg-item" :class="{ active: tab === 'keywords' }" @click="tab = 'keywords'">关键词</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'landing' }" @click="tab = 'landing'">落地页</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'social' }" @click="tab = 'social'">社媒</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'partner' }" @click="tab = 'partner'">伙伴转介绍</div>
+        </div>
+      </div>
 
-    <!-- 落地页 -->
-    <div v-else-if="tab === 'landing'" class="table-wrap">
-      <table class="table">
-        <thead><tr><th>落地页名称</th><th>URL</th><th>表单字段</th><th>访问</th><th>提交</th><th>线索</th><th>转化率</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="pages.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无落地页</td></tr>
-          <tr v-for="p in pages" :key="p.id">
-            <td>{{ p.name }}</td>
-            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ p.url || '—' }}</td>
-            <td style="max-width:160px;">{{ p.formFields || '—' }}</td>
-            <td>{{ p.visitCount }}</td>
-            <td>{{ p.submitCount }}</td>
-            <td>{{ p.leadCount }}</td>
-            <td>{{ p.submitCount > 0 ? Math.round(p.leadCount / p.submitCount * 100) + '%' : '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openSubmit(p)">模拟表单</button>
-              <button class="btn-ghost btn-sm" @click="viewSubmissions(p)">提交记录</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreatePage(p)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deletePage(p)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 关键词台账 -->
+      <template v-if="tab === 'keywords'">
+        <div class="aq-count">共 {{ keywords.length }} 个关键词</div>
+        <EmptyState v-if="keywords.length === 0" icon="⌨" title="暂无关键词"
+          description="点击右上角「新增」登记 SEO/SEM 关键词" />
+        <div v-else class="aq-grid">
+          <div v-for="k in keywords" :key="k.id" class="aq-card" :data-tone="k.status === 'tracking' ? 'success' : 'neutral'">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ k.keyword }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="k.channel === 'sem' ? 'badge-info' : 'badge-neutral'">{{ k.channel.toUpperCase() }}</span>
+                <span class="badge" :class="k.status === 'tracking' ? 'badge-success' : 'badge-default'">{{ k.status === 'tracking' ? '追踪中' : '已暂停' }}</span>
+              </div>
+            </div>
+            <div v-if="k.url" class="aq-card-sub">{{ k.url }}</div>
+            <div class="aq-card-meta cols-3">
+              <div class="aq-meta"><div class="aq-meta-label">排名</div><div class="aq-meta-value">{{ k.position || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">月搜索量</div><div class="aq-meta-value">{{ k.monthlySearch }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">花费</div><div class="aq-meta-value">{{ k.cost }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">点击</div><div class="aq-meta-value">{{ k.clicks }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">表单线索</div><div class="aq-meta-value">{{ k.formLeads }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateKeyword(k)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteKeyword(k)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <!-- 社媒 -->
-    <div v-else-if="tab === 'social'" class="table-wrap">
-      <table class="table">
-        <thead><tr><th>标题</th><th>平台</th><th>发布时间</th><th>阅读</th><th>点赞</th><th>评论</th><th>线索</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="posts.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无发布记录</td></tr>
-          <tr v-for="p in posts" :key="p.id">
-            <td>
-              {{ p.title }}
-              <div v-if="p.publishUrl" style="font-size:12px;"><a :href="p.publishUrl" target="_blank" class="table-link">原文链接</a></div>
-            </td>
-            <td><span class="badge badge-neutral">{{ platformLabel(p.platform) }}</span></td>
-            <td>{{ p.publishAt || '—' }}</td>
-            <td>{{ p.views }}</td>
-            <td>{{ p.likes }}</td>
-            <td>{{ p.comments }}</td>
-            <td>{{ p.leadCount }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreatePost(p)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deletePost(p)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 落地页 -->
+      <template v-else-if="tab === 'landing'">
+        <div class="aq-count">共 {{ pages.length }} 个落地页</div>
+        <EmptyState v-if="pages.length === 0" icon="▤" title="暂无落地页"
+          description="点击右上角「新增」登记广告落地页" />
+        <div v-else class="aq-grid">
+          <div v-for="p in pages" :key="p.id" class="aq-card" data-tone="primary">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ p.name }}</div>
+            </div>
+            <div class="aq-card-sub"><a v-if="p.url" :href="p.url" target="_blank" class="table-link">{{ p.url }}</a><span v-else>—</span></div>
+            <div class="aq-card-bar">
+              <div class="aq-bar"><div class="aq-bar-fill" :style="{ width: (p.submitCount > 0 ? Math.round(p.leadCount / p.submitCount * 100) : 0) + '%' }"></div></div>
+              <span class="aq-bar-num">{{ p.submitCount > 0 ? Math.round(p.leadCount / p.submitCount * 100) + '%' : '—' }}</span>
+            </div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">表单字段</div><div class="aq-meta-value">{{ p.formFields || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">访问</div><div class="aq-meta-value">{{ p.visitCount }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">提交</div><div class="aq-meta-value">{{ p.submitCount }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">线索</div><div class="aq-meta-value">{{ p.leadCount }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openSubmit(p)">模拟表单</button>
+                <button class="btn-ghost btn-sm" @click="viewSubmissions(p)">提交记录</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreatePage(p)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deletePage(p)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <!-- 伙伴转介绍 -->
-    <div v-else class="table-wrap">
-      <table class="table">
-        <thead><tr><th>伙伴名称</th><th>类型</th><th>推荐线索</th><th>已转化</th><th>奖励待付</th><th>奖励已付</th><th>赢单分成累计</th></tr></thead>
-        <tbody>
-          <tr v-if="partnerRows.length === 0"><td colspan="7" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无伙伴数据</td></tr>
-          <tr v-for="p in partnerRows" :key="p.partnerId">
-            <td>{{ p.partnerName }}</td>
-            <td>{{ partnerTypeLabel(p.type) }}</td>
-            <td>{{ p.referralLeads }}</td>
-            <td>{{ p.converted }}</td>
-            <td>{{ p.rewardPending.toFixed(2) }}</td>
-            <td>{{ p.rewardPaid.toFixed(2) }}</td>
-            <td>{{ p.commissionSum.toFixed(2) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 社媒 -->
+      <template v-else-if="tab === 'social'">
+        <div class="aq-count">共 {{ posts.length }} 条发布</div>
+        <EmptyState v-if="posts.length === 0" icon="✦" title="暂无发布记录"
+          description="点击右上角「新增」登记社媒发布" />
+        <div v-else class="aq-grid">
+          <div v-for="p in posts" :key="p.id" class="aq-card" data-tone="info">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ p.title }}</div>
+              <div class="aq-card-badges">
+                <span class="badge badge-neutral">{{ platformLabel(p.platform) }}</span>
+              </div>
+            </div>
+            <div v-if="p.publishUrl" class="aq-card-sub"><a :href="p.publishUrl" target="_blank" class="table-link">原文链接</a></div>
+            <div class="aq-card-meta cols-3">
+              <div class="aq-meta"><div class="aq-meta-label">发布时间</div><div class="aq-meta-value">{{ p.publishAt || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">阅读</div><div class="aq-meta-value">{{ p.views }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">点赞</div><div class="aq-meta-value">{{ p.likes }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">评论</div><div class="aq-meta-value">{{ p.comments }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">线索</div><div class="aq-meta-value">{{ p.leadCount }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreatePost(p)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deletePost(p)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 伙伴转介绍 -->
+      <template v-else>
+        <div class="aq-count">共 {{ partnerRows.length }} 条伙伴数据</div>
+        <EmptyState v-if="partnerRows.length === 0" icon="⇄" title="暂无伙伴数据"
+          description="伙伴转介绍为只读台账，由伙伴推荐线索自动汇总" />
+        <div v-else class="aq-grid">
+          <div v-for="p in partnerRows" :key="p.partnerId" class="aq-card" data-tone="primary">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ p.partnerName }}</div>
+              <div class="aq-card-badges">
+                <span class="badge badge-neutral">{{ partnerTypeLabel(p.type) }}</span>
+              </div>
+            </div>
+            <div class="aq-card-meta cols-3">
+              <div class="aq-meta"><div class="aq-meta-label">推荐线索</div><div class="aq-meta-value">{{ p.referralLeads }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">已转化</div><div class="aq-meta-value positive">{{ p.converted }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">奖励待付</div><div class="aq-meta-value">{{ p.rewardPending.toFixed(2) }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">奖励已付</div><div class="aq-meta-value">{{ p.rewardPaid.toFixed(2) }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">分成累计</div><div class="aq-meta-value">{{ p.commissionSum.toFixed(2) }}</div></div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </template>
 
     <!-- 关键词弹窗 -->
     <Teleport to="body">
@@ -258,6 +294,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'

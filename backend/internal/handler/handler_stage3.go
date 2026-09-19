@@ -108,12 +108,67 @@ func (h *Handler) DownloadAttachment(c *gin.Context) {
 		response.NotFound(c, "附件不存在")
 		return
 	}
+	// 校验用户对父资源的读权限（水平越权防护）
+	if !h.checkAttachmentReadAccess(c, att) {
+		return
+	}
 	if _, err := os.Stat(att.FilePath); err != nil {
 		response.NotFound(c, "文件不存在（可能已被清理）")
 		return
 	}
 	c.Header("Content-Disposition", "attachment; filename*=UTF-8''"+att.FileName)
 	c.File(att.FilePath)
+}
+
+// checkAttachmentReadAccess 校验用户是否有权访问附件对应的父资源
+func (h *Handler) checkAttachmentReadAccess(c *gin.Context, att *model.Attachment) bool {
+	scope := h.dataScope(c)
+	// DataScopeAll 可访问全部
+	if scope.Mode == model.DataScopeAll {
+		return true
+	}
+	// 映射 resourceType 到表名
+	tableMap := map[string]string{
+		"customer":    "customers",
+		"opportunity": "opportunities",
+		"lead":        "leads",
+		"contract":    "contracts",
+		"quotation":   "quotations",
+	}
+	table, ok := tableMap[att.ResourceType]
+	if !ok {
+		// bid/project 等暂不做行级校验，仅依赖 PermMiddleware
+		return true
+	}
+	// 查询父资源 owner_id
+	var ownerID string
+	if err := h.repo.DB().Table(table).Where("id = ?", att.ResourceID).Pluck("owner_id", &ownerID).Error; err != nil {
+		response.Fail(c, http.StatusForbidden, "无权访问该附件")
+		return false
+	}
+	// 无 owner_id 的父资源，放行
+	if ownerID == "" {
+		return true
+	}
+	// Self 模式：仅本人
+	if scope.Mode == model.DataScopeSelf {
+		if ownerID != scope.UserID {
+			response.Fail(c, http.StatusForbidden, "无权访问他人附件")
+			return false
+		}
+		return true
+	}
+	// Dept 模式：部门内
+	if scope.Mode == model.DataScopeDept {
+		for _, uid := range scope.UserIDs {
+			if uid == ownerID {
+				return true
+			}
+		}
+		response.Fail(c, http.StatusForbidden, "无权访问部门外附件")
+		return false
+	}
+	return true
 }
 
 // DeleteAttachment DELETE /attachments/:id

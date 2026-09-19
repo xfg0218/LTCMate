@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
--- 18_review_fixes_p2p3.sql — 模块设计审查报告 P2/P3 修复（DDL 部分）
--- 日期: 2026-08-28
+-- 25_review_fixes_p2p3.sql — 模块设计审查报告 P2/P3 修复（DDL 部分）
+-- 日期: 2026-08-28（原 sql/18_review_fixes_p2p3.sql，2026-09-04 并入 schema/）
 -- 内容:
 --   1) leads.claimes_count → claims_count 拼写修正（P3 字段拼写错误入表，
 --      并衍生 ClaimLead 写错列名、前端 claimedCount 断链两处断链）

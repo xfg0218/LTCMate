@@ -22,14 +22,9 @@ import (
 
 // StartDeliveryScheduler 启动进程内定时器（延迟 75s，错开营销/CRM/AR 调度器）
 func (h *Handler) StartDeliveryScheduler() {
-	go func() {
-		time.Sleep(75 * time.Second)
+	runSchedulerWithRecovery("Delivery", 75*time.Second, 1*time.Hour, func() {
 		h.RunDeliveryJobs(false)
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunDeliveryJobs(false)
-		}
-	}()
+	})
 }
 
 // RunDeliveryJobs 执行全部交付定时任务。forceWeekly=true 时无视星期几强制生成周报（管理端手动触发用）。

@@ -438,7 +438,7 @@ func (h *Handler) ConvertBidMonitorResult(c *gin.Context) {
 			ID:            fmt.Sprintf("opp-%d", time.Now().UnixNano()),
 			Name:          m.ProjectName,
 			CustomerName:  m.Buyer,
-			Amount:        int(m.Budget),
+			Amount:        m.Budget,
 			Stage:         "qualification",
 			Probability:   20,
 			Owner:         user.Name,

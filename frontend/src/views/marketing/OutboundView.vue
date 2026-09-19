@@ -7,80 +7,122 @@
       :stats="outboundStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="tab = 'tasks'">任务</button>
-        <button class="btn btn-outline" @click="tab = 'scripts'">话术库</button>
-        <button class="btn btn-outline" @click="tab = 'records'">通话记录</button>
         <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreateTask">+ 新建任务</button>
       </template>
     </AcquisitionOverview>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <!-- 任务列表 -->
-    <div v-else-if="tab === 'tasks'" class="table-wrap">
-      <table class="table">
-        <thead><tr><th>任务名称</th><th>目标客群</th><th>话术</th><th>负责人</th><th>状态</th><th>进度</th><th>截止日期</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="tasks.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无外呼任务</td></tr>
-          <tr v-for="t in tasks" :key="t.id">
-            <td>{{ t.name }}</td>
-            <td style="max-width:200px;">{{ t.targetDesc || '—' }}</td>
-            <td>{{ scriptName(t.scriptId) }}</td>
-            <td>{{ t.ownerName || '—' }}</td>
-            <td><span class="badge" :class="taskBadge(t.status)">{{ taskLabel(t.status) }}</span></td>
-            <td>{{ t.calledCount }}/{{ t.totalCount || '—' }} · 接通 {{ t.connectedCount }}</td>
-            <td>{{ t.deadline || '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openCreateCall(t)">登记通话</button>
-              <button v-if="t.status === 'in_progress' || t.status === 'pending'" class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="finishTask(t)">完成</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteTask(t)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-seg">
+          <div class="aq-seg-item" :class="{ active: tab === 'tasks' }" @click="tab = 'tasks'">任务</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'scripts' }" @click="tab = 'scripts'">话术库</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'records' }" @click="tab = 'records'">通话记录</div>
+        </div>
+        <template v-if="tab === 'scripts'">
+          <div class="aq-toolbar-spacer" />
+          <button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateScript">+ 新建话术</button>
+        </template>
+        <template v-else-if="tab === 'records'">
+          <div class="aq-toolbar-spacer" />
+          <button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateCall(null)">+ 登记通话</button>
+        </template>
+      </div>
 
-    <!-- 话术库 -->
-    <div v-else-if="tab === 'scripts'" class="table-wrap">
-      <div style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateScript">+ 新建话术</button></div>
-      <table class="table">
-        <thead><tr><th>话术名称</th><th>场景</th><th>内容预览</th><th>创建人</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="scripts.length === 0"><td colspan="5" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无话术</td></tr>
-          <tr v-for="s in scripts" :key="s.id">
-            <td>{{ s.name }}</td>
-            <td>{{ s.scene || '—' }}</td>
-            <td style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="s.content">{{ s.content }}</td>
-            <td>{{ s.createdBy || '—' }}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateScript(s)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteScript(s)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 任务 -->
+      <template v-if="tab === 'tasks'">
+        <div class="aq-count">共 {{ tasks.length }} 个任务</div>
+        <EmptyState v-if="tasks.length === 0" icon="☎" title="暂无外呼任务"
+          description="点击右上角「新建任务」派发第一个外呼任务" />
+        <div v-else class="aq-grid">
+          <div v-for="t in tasks" :key="t.id" class="aq-card" :data-tone="taskTone(t.status)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ t.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="taskBadge(t.status)">{{ taskLabel(t.status) }}</span>
+              </div>
+            </div>
+            <div v-if="t.targetDesc" class="aq-card-sub">{{ t.targetDesc }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">目标客群</div><div class="aq-meta-value">{{ t.targetDesc || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">话术</div><div class="aq-meta-value">{{ scriptName(t.scriptId) }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">负责人</div><div class="aq-meta-value">{{ t.ownerName || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">截止日期</div><div class="aq-meta-value">{{ t.deadline || '—' }}</div></div>
+            </div>
+            <div class="aq-card-bar">
+              <div class="aq-bar"><div class="aq-bar-fill" :style="{ width: taskProgress(t) + '%' }"></div></div>
+              <span class="aq-bar-num">{{ t.calledCount }}/{{ t.totalCount || '—' }} · 接通 {{ t.connectedCount }}</span>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openCreateCall(t)">登记通话</button>
+                <button v-if="t.status === 'in_progress' || t.status === 'pending'" class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="finishTask(t)">完成</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteTask(t)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <!-- 通话记录 -->
-    <div v-else class="table-wrap">
-      <div style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" v-perm="'lead:edit'" @click="openCreateCall(null)">+ 登记通话</button></div>
-      <table class="table">
-        <thead><tr><th>公司</th><th>联系人/电话</th><th>结果</th><th>时长</th><th>摘要</th><th>下一步</th><th>呼叫人</th><th>时间</th></tr></thead>
-        <tbody>
-          <tr v-if="records.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无通话记录</td></tr>
-          <tr v-for="r in records" :key="r.id">
-            <td>{{ r.companyName }}</td>
-            <td>{{ r.contactName }}<div style="font-size:12px;color:var(--text-tertiary)">{{ r.phone }}</div></td>
-            <td><span class="badge" :class="resultBadge(r.result)">{{ resultLabel(r.result) }}</span></td>
-            <td>{{ r.durationSec }}s</td>
-            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="r.summary">{{ r.summary || '—' }}</td>
-            <td style="max-width:160px;">{{ r.nextAction || '—' }}<div v-if="r.nextFollowAt" style="font-size:12px;color:var(--text-tertiary)">{{ r.nextFollowAt }}</div></td>
-            <td>{{ r.callerName }}</td>
-            <td>{{ r.calledAt }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 话术库 -->
+      <template v-else-if="tab === 'scripts'">
+        <div class="aq-count">共 {{ scripts.length }} 条话术</div>
+        <EmptyState v-if="scripts.length === 0" icon="✎" title="暂无话术"
+          description="点击右上角「新建话术」创建第一条话术" />
+        <div v-else class="aq-grid">
+          <div v-for="s in scripts" :key="s.id" class="aq-card" data-tone="primary">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ s.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge badge-neutral">{{ s.scene || '—' }}</span>
+              </div>
+            </div>
+            <div v-if="s.content" class="aq-card-sub">{{ s.content }}</div>
+            <div class="aq-card-meta cols-1">
+              <div class="aq-meta"><div class="aq-meta-label">创建人</div><div class="aq-meta-value">{{ s.createdBy || '—' }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateScript(s)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteScript(s)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 通话记录 -->
+      <template v-else>
+        <div class="aq-count">共 {{ records.length }} 条通话记录</div>
+        <EmptyState v-if="records.length === 0" icon="✆" title="暂无通话记录"
+          description="点击右上角「登记通话」记录第一通电话" />
+        <div v-else class="aq-grid">
+          <div v-for="r in records" :key="r.id" class="aq-card" :data-tone="recordTone(r.result)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ r.companyName }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="resultBadge(r.result)">{{ resultLabel(r.result) }}</span>
+              </div>
+            </div>
+            <div class="aq-card-sub">{{ r.contactName }} · {{ r.phone }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">时长</div><div class="aq-meta-value">{{ r.durationSec }}s</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">摘要</div><div class="aq-meta-value">{{ r.summary || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">下一步</div><div class="aq-meta-value">{{ r.nextAction || '—' }}<div v-if="r.nextFollowAt" style="font-size:12px;color:var(--text-3)">{{ r.nextFollowAt }}</div></div></div>
+              <div class="aq-meta"><div class="aq-meta-label">呼叫人</div><div class="aq-meta-value">{{ r.callerName }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">时间</div><div class="aq-meta-value">{{ r.calledAt }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info">{{ r.callerName }} · {{ r.calledAt }}</div>
+              <div class="aq-card-actions"></div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </template>
 
     <!-- 任务弹窗 -->
     <Teleport to="body">
@@ -173,6 +215,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -204,8 +247,11 @@ const callForm = reactive({ taskId: '', companyName: '', contactName: '', phone:
 
 const taskLabel = (s) => ({ pending: '待开始', in_progress: '进行中', finished: '已完成', cancelled: '已取消' }[s] || s)
 const taskBadge = (s) => ({ pending: 'badge-default', in_progress: 'badge-info', finished: 'badge-success', cancelled: 'badge-danger' }[s] || 'badge-default')
+const taskTone = (s) => ({ pending: 'neutral', in_progress: 'info', finished: 'success', cancelled: 'danger' }[s] || 'neutral')
+const taskProgress = (t) => (t.totalCount ? Math.min(100, Math.round((t.calledCount / t.totalCount) * 100)) : 0)
 const resultLabel = (r) => ({ connected: '已接通', no_answer: '无人接听', busy: '占线', rejected: '拒接', wrong_number: '空号' }[r] || r)
 const resultBadge = (r) => (r === 'connected' ? 'badge-success' : r === 'rejected' || r === 'wrong_number' ? 'badge-danger' : 'badge-neutral')
+const recordTone = (r) => (r === 'connected' ? 'success' : r === 'rejected' || r === 'wrong_number' ? 'danger' : 'neutral')
 const scriptName = (id) => scripts.value.find(s => s.id === id)?.name || '—'
 
 async function load() {

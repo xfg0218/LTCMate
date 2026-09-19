@@ -686,6 +686,181 @@ func (h *Handler) DeleteCustomerInvoiceProfile(c *gin.Context) {
 	response.OK(c, nil)
 }
 
+// phase9ReportingDate 按日期字段的字面日历日解析，兼容数据库返回的时间后缀。
+// UTC 仅用于日历日运算，不把业务到期日当成 UTC 时刻。
+func phase9ReportingDate(value string) (time.Time, error) {
+	value = strings.TrimSpace(value)
+	if len(value) > 10 {
+		value = value[:10]
+	}
+	return time.Parse("2006-01-02", value)
+}
+
+func phase9ReportingDaysPastDue(value string, now time.Time) (int, bool) {
+	due, err := phase9ReportingDate(value)
+	if err != nil {
+		return 0, false
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return int(today.Sub(due).Hours() / 24), true
+}
+
+func phase9ReportingActiveOpportunity(stage string) bool {
+	switch stage {
+	case "closed_won", "closed_lost", "won", "lost", "closed":
+		return false
+	default:
+		return true
+	}
+}
+
+func phase9ReportingSalesOrder(status string) bool {
+	// confirmed 为合同签署生成的订单；后续履约状态不能使销售额消失。
+	// closed 也可由 canceled 转入，缺少关闭前状态，不能据此确认为销售。
+	switch status {
+	case "confirmed", "approved", "shipping", "delivered", "completed":
+		return true
+	default:
+		return false
+	}
+}
+
+func phase9ReportingTrendBucket(bucket string) string {
+	switch bucket {
+	case "current":
+		return "current"
+	case "d31_60":
+		return "within60"
+	case "d61_90":
+		return "within90"
+	case "d91_180":
+		return "over90"
+	case "d180_plus":
+		return "over180"
+	default:
+		return ""
+	}
+}
+
+// phase9ReportingProvisionRule 会计计提比例（百分数），生成待审批计提记录。
+func phase9ReportingProvisionRule(days int) (string, float64) {
+	switch {
+	case days > 180:
+		return "d180_plus", 100
+	case days > 90:
+		return "d91_180", 50
+	case days > 60:
+		return "d61_90", 20
+	case days > 30:
+		return "d31_60", 5
+	default:
+		return "current", 0
+	}
+}
+
+// phase9ReportingPredictionRate 风险预测的降级损失率（小数），与会计计提比例保持一致。
+// AI 可覆盖此预测结果，但不据此生成或审批计提。
+// 修复 F11：统一坏账比例，避免两个接口两个数字造成混淆。
+func phase9ReportingPredictionRate(days int) float64 {
+	switch {
+	case days > 180:
+		return 1.0 // 100%
+	case days > 90:
+		return .5 // 50%
+	case days > 60:
+		return .2 // 20%
+	case days > 30:
+		return .05 // 5%
+	default:
+		return 0
+	}
+}
+
+// phase9ForecastPlanRemainders 用已关联 AR 的发票原始金额抵扣计划金额，
+// AR 余额另行预测；paid/bad_debt/零余额 AR 也必须抵扣，避免从计划侧复活。
+// 计划与 Invoice.Amount 同口径（验收开票按计划金额建票），不能用含税 AR 余额相减。
+func phase9ForecastPlanRemainders(plans []model.ContractPaymentPlan, ars []model.AccountsReceivable, invoices []model.Invoice) (map[string]float64, []string) {
+	invoiceByID := map[string]model.Invoice{}
+	invoicesByPlan := map[string][]string{}
+	for _, inv := range invoices {
+		invoiceByID[inv.ID] = inv
+		if inv.PaymentPlanID != "" {
+			invoicesByPlan[inv.PaymentPlanID] = append(invoicesByPlan[inv.PaymentPlanID], inv.ID)
+		}
+	}
+	arsByInvoice := map[string][]model.AccountsReceivable{}
+	for _, ar := range ars {
+		if ar.InvoiceID != "" {
+			arsByInvoice[ar.InvoiceID] = append(arsByInvoice[ar.InvoiceID], ar)
+		}
+	}
+	plansByInvoice := map[string]int{}
+	for _, p := range plans {
+		if p.InvoiceID != "" {
+			plansByInvoice[p.InvoiceID]++
+		}
+	}
+	remaining := map[string]float64{}
+	warnings := []string{}
+	linkedAR := map[string]bool{}
+	unpaidContracts := map[string]bool{}
+	for _, p := range plans {
+		remaining[p.ID] = 0
+		if p.Status != "paid" && p.Amount > 0 {
+			remaining[p.ID] = p.Amount
+			unpaidContracts[p.ContractID] = true
+		}
+		invoiceIDs := map[string]bool{}
+		if p.InvoiceID != "" {
+			invoiceIDs[p.InvoiceID] = true
+		}
+		for _, id := range invoicesByPlan[p.ID] {
+			invoiceIDs[id] = true
+		}
+		for id := range invoiceIDs {
+			linked := arsByInvoice[id]
+			if len(linked) == 0 {
+				continue // invoiced 可能仅为开票草稿，没有 AR 时仍预测计划。
+			}
+			inv, hasInvoice := invoiceByID[id]
+			if inv.PaymentPlanID == "" && plansByInvoice[id] > 1 {
+				warnings = append(warnings, fmt.Sprintf("发票 %s 被多个计划引用且无明确分期，无法分摊抵扣", id))
+				continue
+			}
+			if hasInvoice && ((inv.ContractID != "" && inv.ContractID != p.ContractID) || (inv.PaymentPlanID != "" && inv.PaymentPlanID != p.ID)) {
+				warnings = append(warnings, fmt.Sprintf("计划 %s 的发票 %s 引用冲突，无法抵扣", p.ID, id))
+				continue
+			}
+			matched := false
+			for _, ar := range linked {
+				if ar.ContractID != "" && ar.ContractID != p.ContractID {
+					warnings = append(warnings, fmt.Sprintf("计划 %s 的应收 %s 合同不一致，无法抵扣", p.ID, ar.ID))
+					continue
+				}
+				matched = true
+				linkedAR[ar.ID] = true
+			}
+			if !matched {
+				continue
+			}
+			if !hasInvoice || inv.Amount <= 0 {
+				// 引用能证明重叠，但无法从含税 AR 反推未开票的计划金额。
+				remaining[p.ID] = 0
+				warnings = append(warnings, fmt.Sprintf("计划 %s 缺少发票原始金额，无法拆分剩余计划，仅保留关联应收预测", p.ID))
+				continue
+			}
+			remaining[p.ID] = max(0, remaining[p.ID]-inv.Amount)
+		}
+	}
+	for _, ar := range ars {
+		if !linkedAR[ar.ID] && ar.ContractID != "" && unpaidContracts[ar.ContractID] {
+			// 合同级兜底 AR 不含分期分配信息；不能把整个合同的计划一律删掉。
+			warnings = append(warnings, fmt.Sprintf("应收 %s 无有效计划引用，无法判断与合同 %s 计划的重叠金额，未按合同猜测抵扣", ar.ID, ar.ContractID))
+		}
+	}
+	return remaining, warnings
+}
+
 // ── 回款统计（#329 回款率/逾期率） ──
 
 // GetCollectionStats 回款率统计：目标/已回/回款率/逾期率/月度趋势
@@ -721,10 +896,7 @@ func (h *Handler) GetCollectionStats(c *gin.Context) {
 		if p.ExpectedDate != "" {
 			due = p.ExpectedDate
 		}
-		if due == "" {
-			continue
-		}
-		if d, err := time.Parse("2006-01-02", strings.TrimSpace(due)[:10]); err == nil && d.Before(now) {
+		if days, valid := phase9ReportingDaysPastDue(due, now); valid && days > 0 {
 			totalOverdue += p.Amount
 		}
 	}
@@ -769,7 +941,7 @@ func (h *Handler) GetProductAnalysis(c *gin.Context) {
 	totalRevenue := 0.0
 
 	for _, o := range h.repo.GetOrders("") {
-		if o.Status == "canceled" {
+		if !phase9ReportingSalesOrder(o.Status) {
 			continue
 		}
 		month := ""
@@ -874,13 +1046,8 @@ func (h *Handler) CalculateBadDebtProvision(c *gin.Context) {
 		req.Period = time.Now().Format("2006-01")
 	}
 
-	ratioByBucket := map[string]float64{
-		"current":    0,
-		"d31_60":     5,
-		"d61_90":     20,
-		"d91_180":    50,
-		"d180_plus":  100,
-	}
+	ratioByBucket := map[string]float64{}
+	now := time.Now()
 
 	ars := h.repo.GetAccountsReceivable("")
 	customerBuckets := map[string]map[string]float64{}
@@ -893,23 +1060,12 @@ func (h *Handler) CalculateBadDebtProvision(c *gin.Context) {
 		if ar.Balance <= 0 {
 			continue
 		}
-		bucket := "current"
 		days := ar.AgingDays
-		if ar.DueDate != "" {
-			if due, err := time.Parse("2006-01-02", ar.DueDate[:10]); err == nil {
-				days = int(time.Since(due).Hours() / 24)
-			}
+		if currentDays, valid := phase9ReportingDaysPastDue(ar.DueDate, now); valid {
+			days = currentDays
 		}
-		switch {
-		case days > 180:
-			bucket = "d180_plus"
-		case days > 90:
-			bucket = "d91_180"
-		case days > 60:
-			bucket = "d61_90"
-		case days > 30:
-			bucket = "d31_60"
-		}
+		bucket, ratio := phase9ReportingProvisionRule(days)
+		ratioByBucket[bucket] = ratio
 		if customerBuckets[ar.CustomerID] == nil {
 			customerBuckets[ar.CustomerID] = map[string]float64{}
 		}
@@ -1145,12 +1301,13 @@ func (h *Handler) GetPaymentForecast(c *gin.Context) {
 	records := h.repo.GetPaymentRecords("")
 	plans := h.repo.GetAllContractPaymentPlans()
 	ars := h.repo.GetAccountsReceivable("")
+	planRemainders, warnings := phase9ForecastPlanRemainders(plans, ars, h.repo.GetInvoices(""))
 
 	// 计算历史平均回款周期（天）
 	totalDays, count := 0, 0
 	for _, p := range records {
 		if p.Status == "confirmed" && p.PaymentDate != "" && p.CreatedAt != "" {
-			if paid, err := time.Parse("2006-01-02", p.PaymentDate[:10]); err == nil {
+			if paid, err := phase9ReportingDate(p.PaymentDate); err == nil {
 				if created, err := time.Parse(time.RFC3339, p.CreatedAt); err == nil {
 					days := int(paid.Sub(created).Hours() / 24)
 					if days > 0 {
@@ -1186,18 +1343,14 @@ func (h *Handler) GetPaymentForecast(c *gin.Context) {
 		if cust := h.repo.GetCustomer(ar.CustomerID); cust != nil {
 			custName = cust.Name
 		}
-		if ar.DueDate != "" {
-			if due, err := time.Parse("2006-01-02", ar.DueDate[:10]); err == nil {
-				month := due.Format("2006-01")
-				if !due.Before(now) {
-					forecast = append(forecast, forecastItem{
-						CustomerID: ar.CustomerID, CustomerName: custName,
-						Month: month, Amount: ar.Balance, Basis: "到期应收",
-					})
-					totalForecast += ar.Balance
-					continue
-				}
-			}
+		if days, valid := phase9ReportingDaysPastDue(ar.DueDate, now); valid && days <= 0 {
+			due, _ := phase9ReportingDate(ar.DueDate)
+			forecast = append(forecast, forecastItem{
+				CustomerID: ar.CustomerID, CustomerName: custName,
+				Month: due.Format("2006-01"), Amount: ar.Balance, Basis: "到期应收",
+			})
+			totalForecast += ar.Balance
+			continue
 		}
 		// 逾期应收按 avgCycle 后预测
 		predictDate := now.AddDate(0, 0, avgCycle)
@@ -1208,22 +1361,23 @@ func (h *Handler) GetPaymentForecast(c *gin.Context) {
 		totalForecast += ar.Balance
 	}
 
-	// 基于回款计划预测
+	// 基于尚未被 AR 覆盖的回款计划预测。
+	// 修复 F3：跳过已开票计划（InvoiceID 不为空），避免与 AR 循环双算。
+	// 已开票计划的金额由 AR 循环统计（ar.Balance），计划循环只统计未开票部分。
 	for _, p := range plans {
-		if p.Status == "paid" {
+		if p.InvoiceID != "" {
+			continue // 已开票，由 AR 循环统计
+		}
+		amount := planRemainders[p.ID]
+		if amount <= 0 {
 			continue
 		}
 		dateStr := p.ExpectedDate
 		if dateStr == "" {
 			dateStr = p.PlannedDate
 		}
-		if dateStr == "" {
-			continue
-		}
-		if len(dateStr) < 10 {
-			continue
-		}
-		if d, err := time.Parse("2006-01-02", dateStr[:10]); err == nil && !d.Before(now) {
+		if days, valid := phase9ReportingDaysPastDue(dateStr, now); valid && days <= 0 {
+			d, _ := phase9ReportingDate(dateStr)
 			custName := ""
 			custID := ""
 			if cont := h.repo.GetContract(p.ContractID); cont != nil {
@@ -1234,9 +1388,9 @@ func (h *Handler) GetPaymentForecast(c *gin.Context) {
 			}
 			forecast = append(forecast, forecastItem{
 				CustomerID: custID, CustomerName: custName,
-				Month: d.Format("2006-01"), Amount: p.Amount, Basis: "回款计划",
+				Month: d.Format("2006-01"), Amount: amount, Basis: "回款计划",
 			})
-			totalForecast += p.Amount
+			totalForecast += amount
 		}
 	}
 
@@ -1251,6 +1405,7 @@ func (h *Handler) GetPaymentForecast(c *gin.Context) {
 		"totalForecast": totalForecast,
 		"monthly":       monthly,
 		"details":       forecast,
+		"warnings":      warnings,
 	})
 }
 
@@ -1360,16 +1515,17 @@ func (h *Handler) GetArAgingTrend(c *gin.Context) {
 			bd = &bucketData{}
 			periodMap[p.Period] = bd
 		}
-		switch p.AgingBucket {
+		// 计提记录没有单独的 1-30 天快照，within30 保持 0，不把 31-60 天错放进去。
+		switch phase9ReportingTrendBucket(p.AgingBucket) {
 		case "current":
 			bd.Current += p.TotalArAmount
-		case "d31_60":
-			bd.Within30 += p.TotalArAmount
-		case "d61_90":
+		case "within60":
 			bd.Within60 += p.TotalArAmount
-		case "d91_180":
+		case "within90":
 			bd.Within90 += p.TotalArAmount
-		case "d180_plus":
+		case "over90":
+			bd.Over90 += p.TotalArAmount
+		case "over180":
 			bd.Over180 += p.TotalArAmount
 		}
 		bd.Amount += p.ProvisionAmount
@@ -1440,13 +1596,8 @@ func (h *Handler) GetArAgingByCustomer(c *gin.Context) {
 		ca.count++
 		ca.totalAging += ar.AgingDays
 
-		// 计算逾期天数
-		overdueDays := 0
-		if ar.DueDate != "" {
-			if due, err := time.Parse("2006-01-02", ar.DueDate[:10]); err == nil && now.After(due) {
-				overdueDays = int(now.Sub(due).Hours() / 24)
-			}
-		}
+		// 到期次日起按日历日计算逾期天数。
+		overdueDays, _ := phase9ReportingDaysPastDue(ar.DueDate, now)
 		if overdueDays > ca.MaxOverdueDays {
 			ca.MaxOverdueDays = overdueDays
 		}
@@ -1655,23 +1806,12 @@ func (h *Handler) AIPredictBadDebt(c *gin.Context) {
 
 	// L1 规则版：按账龄计算预期损失率
 	agingDays := ar.AgingDays
-	if agingDays == 0 && ar.DueDate != "" {
-		if due, err := time.Parse("2006-01-02", ar.DueDate[:10]); err == nil {
-			agingDays = int(time.Since(due).Hours() / 24)
+	if agingDays == 0 {
+		if days, valid := phase9ReportingDaysPastDue(ar.DueDate, time.Now()); valid {
+			agingDays = days
 		}
 	}
-	ruleRate := 0.0
-	switch {
-	case agingDays > 180:
-		ruleRate = 0.5
-	case agingDays > 90:
-		ruleRate = 0.2
-	case agingDays > 60:
-		ruleRate = 0.05
-	case agingDays > 30:
-		ruleRate = 0.01
-	}
-	rulePrediction := ar.Balance * ruleRate
+	rulePrediction := ar.Balance * phase9ReportingPredictionRate(agingDays)
 
 	// L2 AI 增强
 	aiSvc := service.NewAIService(h.repo)
@@ -1953,7 +2093,7 @@ func (h *Handler) GetDashboard(c *gin.Context) {
 	opps := h.repo.GetOpportunities(repository.AllScope())
 	activeOpp := 0
 	for _, o := range opps {
-		if o.Stage != "won" && o.Stage != "lost" && o.Stage != "closed" {
+		if phase9ReportingActiveOpportunity(o.Stage) {
 			activeOpp++
 		}
 	}
@@ -1970,11 +2110,11 @@ func (h *Handler) GetDashboard(c *gin.Context) {
 	// 本月签约合同
 	contracts := h.repo.GetContracts(repository.AllScope())
 	type recentContract struct {
-		ID           string `json:"id"`
-		Name         string `json:"name"`
-		CustomerName string `json:"customerName"`
-		Amount       int    `json:"amount"`
-		SignDate     string `json:"signDate"`
+		ID           string  `json:"id"`
+		Name         string  `json:"name"`
+		CustomerName string  `json:"customerName"`
+		Amount       float64 `json:"amount"`
+		SignDate     string  `json:"signDate"`
 	}
 	var recentContracts []recentContract
 	for _, ct := range contracts {

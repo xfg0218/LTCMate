@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"ltcmate/internal/model"
 )
@@ -283,13 +285,29 @@ func (r *Repository) GetLeadBehaviors(leadID string) []model.LeadBehavior {
 }
 
 func (r *Repository) CreateLeadBehavior(b *model.LeadBehavior) error {
+	now := time.Now()
 	if b.ID == "" {
-		b.ID = fmt.Sprintf("lb-%d", time.Now().UnixNano())
+		// 时钟精度不是唯一性保证，并发事件可能取得相同 UnixNano。
+		b.ID = "lb-" + rand.Text()
 	}
-	if b.CreatedAt == "" {
-		b.CreatedAt = time.Now().Format("2006-01-02 15:04")
-	}
-	return r.db.Create(b).Error
+	// 时间窗由服务端确定，不接受外部事件时间绕过每日频控。
+	b.CreatedAt = now.Format("2006-01-02 15:04")
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var lead model.Lead
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&lead, "id = ?", b.LeadID).Error; err != nil {
+			return err
+		}
+		var count int64
+		if err := tx.Model(&model.LeadBehavior{}).
+			Where("lead_id = ? AND type = ? AND created_at >= ? AND created_at < ?", b.LeadID, b.Type,
+				now.Format("2006-01-02"), now.AddDate(0, 0, 1).Format("2006-01-02")).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			b.Points = 0
+		}
+		return tx.Create(b).Error
+	})
 }
 
 // ── LeadScoreHistory ────────────────────────
@@ -486,9 +504,7 @@ func (r *Repository) UpdateLeadHandoff(id string, updates map[string]interface{}
 
 // UpdateLeadScore 更新线索评分并写入评分历史（引擎统一入口）
 func (r *Repository) UpdateLeadScore(leadID string, oldScore, newScore int, reason string) {
-	if newScore < 0 {
-		newScore = 0
-	}
+	newScore = boundedLeadScore(newScore)
 	r.db.Model(&model.Lead{}).Where("id = ?", leadID).Update("score", newScore)
 	if oldScore != newScore {
 		r.CreateLeadScoreHistory(&model.LeadScoreHistory{
@@ -802,29 +818,10 @@ func (r *Repository) ResponseSweepCandidates() []model.Lead {
 	return out
 }
 
-// MergeLead #31 线索合并：source 并入 target（跟进记录前插合并），source 置 closed/duplicate
+// MergeLead #31：事务合并画像与全部线索引用，锁定主从记录并拒绝重复/循环归属。
 func (r *Repository) MergeLead(sourceID, targetID string) bool {
-	source := r.GetLead(sourceID)
-	target := r.GetLead(targetID)
-	if source == nil || target == nil {
-		return false
-	}
-	merged := append([]model.LeadFollowUp{}, source.FollowUps...)
-	merged = append(merged, target.FollowUps...)
-	now := time.Now().Format("2006-01-02 15:04")
-	if err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&model.Lead{}).Where("id = ?", targetID).
-			Update("follow_ups", marshalToString(merged)).Error; err != nil {
-			return err
-		}
-		return tx.Model(&model.Lead{}).Where("id = ?", sourceID).
-			Updates(map[string]interface{}{
-				"status":          "closed",
-				"close_reason":    "重复合并至 " + target.CompanyName,
-				"cleaning_status": "duplicate",
-				"updated_at":      now,
-			}).Error
-	}); err != nil {
+	if err := r.mergeLeadTransaction(sourceID, targetID); err != nil {
+		log.Printf("[MA] merge lead %s -> %s: %v", sourceID, targetID, err)
 		return false
 	}
 	return true

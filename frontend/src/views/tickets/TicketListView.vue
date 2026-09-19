@@ -412,8 +412,7 @@
           <div class="form-grid2">
             <div class="form-group"><label>{{ $t('ticket.status') }}</label>
               <select class="form-input" v-model="form.status">
-                <option value="open">{{ $t('ticket.status_open') }}</option><option value="in_progress">{{ $t('ticket.status_in_progress') }}</option>
-                <option value="waiting">{{ $t('ticket.status_waiting') }}</option><option value="resolved">{{ $t('ticket.status_resolved') }}</option><option value="closed">{{ $t('ticket.status_closed') }}</option>
+                <option v-for="status in ticketStatusOptions(form.originalStatus, editing)" :key="status" :value="status">{{ ticketStatusLabel(status) }}</option>
               </select>
             </div>
             <div class="form-group"><label>{{ $t('ticket.priority') }}</label>
@@ -422,7 +421,8 @@
               </select>
             </div>
             <div class="form-group"><label>{{ $t('ticket.assignee') }}</label><input class="form-input" v-model="form.assigneeId" /></div>
-            <div class="form-group"><label>{{ $t('ticket.sla') }}（留空按 SLA 配置自动计算）</label><input class="form-input" type="datetime-local" v-model="form.slaDueAt" /></div>
+            <div class="form-group" v-if="!editing"><label>{{ $t('ticket.sla') }}（留空按 SLA 配置自动计算）</label><input class="form-input" type="datetime-local" v-model="form.slaDueAt" /></div>
+            <div class="form-group" v-else><label>{{ $t('ticket.sla') }}</label><span>等待期间暂停计时，恢复后自动顺延；截止时间由系统维护。</span></div>
           </div>
           <div class="form-group" v-if="!editing"><label>{{ $t('ticket.customer') }} *</label>
             <select class="form-input" v-model="form.customerId">
@@ -522,6 +522,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useI18n } from 'vue-i18n'
+import { isTerminal, isOverdue, slaCountdown, slaClass, ticketStatusOptions, ticketEditPayload } from './ticketSla'
 
 const { t } = useI18n()
 const store = useDataStore()
@@ -670,34 +671,19 @@ function switchTab(tab) {
 
 // ── 工单 CRUD ──
 function customerName(id) { return customerMap.value[id] || (id ? id.slice(0, 8) : '-') }
-function isTerminal(t) { return ['resolved', 'verified', 'closed'].includes(t.status) }
-function isOverdue(t) { return t.slaDueAt && new Date(t.slaDueAt) < new Date() && !isTerminal(t) }
-function slaCountdown(t) {
-  if (!t.slaDueAt) return '-'
-  const ms = new Date(t.slaDueAt) - new Date()
-  if (ms <= 0) return '已超时 ' + Math.round(-ms / 3600000) + 'h'
-  const h = ms / 3600000
-  return h >= 24 ? Math.round(h / 24) + 'd' : h.toFixed(1) + 'h'
-}
-function slaClass(t) {
-  if (isOverdue(t) || t.slaBreached) return 'sla-overdue'
-  if (t.slaWarnStage === '80') return 'sla-warn80'
-  if (t.slaWarnStage === '50') return 'sla-warn50'
-  return ''
-}
 function ticketTypeLabel(v) { return { incident: t('ticket.type_incident'), request: t('ticket.type_request'), complaint: t('ticket.type_complaint'), consultation: t('ticket.type_consultation'), change: t('ticket.type_change') }[v] || v }
 function ticketStatusLabel(s) { return { open: t('ticket.status_open'), in_progress: t('ticket.status_in_progress'), waiting: t('ticket.status_waiting'), resolved: t('ticket.status_resolved'), closed: t('ticket.status_closed'), escalated: '已升级', verified: '已验证', reopened: '重新打开', assigned: '已分配' }[s] || s }
 function ticketStatusBadge(s) { return { open: 'badge-danger', in_progress: 'badge-warning', waiting: 'badge-info', resolved: 'badge-success', closed: 'badge-default', escalated: 'badge-danger', verified: 'badge-success', reopened: 'badge-warning', assigned: 'badge-info' }[s] || 'badge-default' }
 function priorityBadge(p) { return { P0: 'badge-danger', P1: 'badge-warning', P2: 'badge-info', P3: 'badge-default', urgent: 'badge-danger', high: 'badge-warning', medium: 'badge-info', low: 'badge-default' }[p] || 'badge-default' }
 function complaintLevelLabel(l) { return { normal: '一般', serious: '严重', major: '重大' }[l] || l }
 
-function openEdit(t) { editing.value = true; form.value = { ...t }; showModal.value = true }
+function openEdit(t) { editing.value = true; form.value = { ...t, originalStatus: t.status }; showModal.value = true }
 function openCreate() { editing.value = false; form.value = { status: 'open', priority: 'P2', ticketType: 'incident', complaintLevel: 'normal' }; showModal.value = true }
 async function handleSave() {
-  const payload = { ...form.value }
+  const payload = editing.value ? ticketEditPayload(form.value) : { ...form.value }
   if (payload.slaDueAt && payload.slaDueAt.includes('T')) payload.slaDueAt = new Date(payload.slaDueAt).toISOString()
   if (editing.value) {
-    await store.updateSupportTicket(payload.id, payload)
+    await store.updateSupportTicket(form.value.id, payload)
   } else {
     await api.post(`/customers/${payload.customerId}/support-tickets`, payload)
   }

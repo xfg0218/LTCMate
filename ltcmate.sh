@@ -2,12 +2,12 @@
 # LTCMate control script.
 #
 # Usage:
-#   bash start.sh start      # 启动（后台 nohup），端口被占用则先停掉占用者
-#   bash start.sh stop       # 停止运行中的进程
-#   bash start.sh restart    # 重启
-#   bash start.sh status     # 查看运行状态
-#   bash start.sh logs       # 查看最近日志（frontend/backend）
-#   bash start.sh help       # 显示帮助
+#   bash ltcmate.sh start      # 启动（后台 nohup），端口被占用则先停掉占用者
+#   bash ltcmate.sh stop       # 停止运行中的进程
+#   bash ltcmate.sh restart    # 重启
+#   bash ltcmate.sh status     # 查看运行状态
+#   bash ltcmate.sh logs       # 查看最近日志（frontend/backend）
+#   bash ltcmate.sh help       # 显示帮助
 
 set -euo pipefail
 

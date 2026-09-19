@@ -2,7 +2,7 @@
 -- Project Platform - Database Schema（主入口文件）
 -- PostgreSQL 17.x
 --
--- 全量 124 张表已按业务域拆分至各分片文件，
+-- 全量 199 张表已按业务域拆分至各分片文件，
 -- 本文件为 psql 加载入口，按依赖/域顺序引入。
 --
 -- 用法（需 psql；\ir 为相对本文件路径，任意工作目录均可执行）：
@@ -31,6 +31,13 @@
 --   20_ai.sql               AI 能力基础层（providers/tasks）
 --   21_marketing.sql        营销自动化（活动/报名/评分规则/分配规则/行为/培育/交接）
 --   22_acquisition.sql      获客闭环（消息网关/送达/A-B测试/赢回计划）
+--   23_archive_merge.sql    历史归档并入（37 张表：获客/营销/竞品/资质等，纯 DDL 幂等）
+--   24_review_fixes.sql     审查修复（DDL 漂移补列 + 健康分配置表）
+--   25_review_fixes_p2p3.sql 审查修复 P2/P3（拼写修正/里程碑关联/联系人跟进关系表+JSONB 迁移）
+--   26_owner_id_indexes.sql owner_id 索引补齐（18 张表）
+--   27_perf_indexes.sql     列表性能索引补齐（created_at / 复合排序）
+--   28_menu_repair.sql      扩展角色菜单授权全量刷新（存量库对齐种子）
+--   29_work_reports.sql     工作日报/周报（销售/售前/交付/售后四角色）
 --   98_seed.sql             种子数据（菜单/角色/权限/用户/演示数据）
 --   99_drop.sql             清理（DROP ALL TABLES）
 --
@@ -65,6 +72,15 @@
 \ir 20_ai.sql
 \ir 21_marketing.sql
 \ir 22_acquisition.sql
+\ir 23_archive_merge.sql
+\ir 24_review_fixes.sql
+\ir 25_review_fixes_p2p3.sql
+\ir 26_owner_id_indexes.sql
+\ir 27_perf_indexes.sql
+\ir 28_menu_repair.sql
+\ir 29_work_reports.sql
+\ir 30_approval_runtime.sql
+\ir 31_ticket_sla_runtime.sql
 
 \echo '>> Inserting seed data...'
 \ir 98_seed.sql

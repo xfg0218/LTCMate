@@ -2,14 +2,12 @@ package ai
 
 import (
 	"fmt"
-	"net/http"
 )
 
 // DeepSeekProvider DeepSeek API 适配器
 // API 文档: https://platform.deepseek.com/api-docs
 type DeepSeekProvider struct {
 	config ProviderConfig
-	client *http.Client
 }
 
 func (p *DeepSeekProvider) Name() string       { return "deepseek" }

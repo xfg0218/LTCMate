@@ -7,37 +7,52 @@
       :stats="bidMonitorStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="tab = 'results'">监控结果</button>
-        <button class="btn btn-outline" @click="tab = 'sources'">监控源</button>
         <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreate">+ 新增</button>
       </template>
     </AcquisitionOverview>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <!-- 监控结果 -->
-    <template v-else-if="tab === 'results'">
-      <div class="customer-filters">
-        <div class="filter-chip" :class="{ active: statusFilter === '' }" @click="statusFilter = ''">全部</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">新录入</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'qualified' }" @click="statusFilter = 'qualified'">已评估</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">已转化</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'ignored' }" @click="statusFilter = 'ignored'">已忽略</div>
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-seg">
+          <div class="aq-seg-item" :class="{ active: tab === 'results' }" @click="tab = 'results'">监控结果</div>
+          <div class="aq-seg-item" :class="{ active: tab === 'sources' }" @click="tab = 'sources'">监控源</div>
+        </div>
+        <template v-if="tab === 'results'">
+          <div class="aq-toolbar-spacer" />
+          <div class="aq-chip" :class="{ active: statusFilter === '' }" @click="statusFilter = ''">全部</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">新录入</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'qualified' }" @click="statusFilter = 'qualified'">已评估</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">已转化</div>
+          <div class="aq-chip" :class="{ active: statusFilter === 'ignored' }" @click="statusFilter = 'ignored'">已忽略</div>
+        </template>
       </div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>项目名称</th><th>采购单位</th><th>预算(万)</th><th>区域</th><th>截止日期</th><th>监控源</th><th>状态</th><th></th></tr></thead>
-          <tbody>
-            <tr v-if="results.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无监控结果</td></tr>
-            <tr v-for="m in results" :key="m.id">
-              <td style="max-width:280px;">{{ m.projectName }}<div v-if="m.remark" style="font-size:12px;color:var(--text-tertiary)">{{ m.remark }}</div></td>
-              <td>{{ m.buyer || '—' }}</td>
-              <td>{{ m.budget || '—' }}</td>
-              <td>{{ m.region || '—' }}</td>
-              <td>{{ m.deadline || '—' }}</td>
-              <td>{{ sourceName(m.sourceId) }}</td>
-              <td><span class="badge" :class="resultBadge(m.status)">{{ resultLabel(m.status) }}</span></td>
-              <td style="white-space:nowrap;">
+
+      <!-- 监控结果 -->
+      <template v-if="tab === 'results'">
+        <div class="aq-count">共 {{ results.length }} 条</div>
+        <EmptyState v-if="results.length === 0" icon="⌖" title="暂无监控结果"
+          description="登记监控源与关键词后将自动采集公告，也可点击右上角「新增」手动录入" />
+        <div v-else class="aq-grid">
+          <div v-for="m in results" :key="m.id" class="aq-card" :data-tone="cardTone(m.status)">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ m.projectName }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="resultBadge(m.status)">{{ resultLabel(m.status) }}</span>
+              </div>
+            </div>
+            <div v-if="m.remark" class="aq-card-sub">{{ m.remark }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta"><div class="aq-meta-label">采购单位</div><div class="aq-meta-value">{{ m.buyer || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">预算（万）</div><div class="aq-meta-value">{{ m.budget || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">区域</div><div class="aq-meta-value">{{ m.region || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">截止日期</div><div class="aq-meta-value">{{ m.deadline || '—' }}</div></div>
+              <div class="aq-meta"><div class="aq-meta-label">监控源</div><div class="aq-meta-value">{{ sourceName(m.sourceId) }}</div></div>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info">{{ m.publishDate || '' }}</div>
+              <div class="aq-card-actions">
                 <template v-if="m.status === 'new'">
                   <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="setStatus(m, 'qualified')">评估通过</button>
                   <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="setStatus(m, 'ignored')">忽略</button>
@@ -49,33 +64,47 @@
                 </template>
                 <span v-if="m.status === 'converted'" class="badge badge-success">已转{{ { opportunity: '商机', bid_project: '投标项目' }[m.convertedType] || '线索' }}</span>
                 <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteResult(m)">✕</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <!-- 监控源 -->
-    <div v-else class="table-wrap">
-      <table class="table">
-        <thead><tr><th>监控源名称</th><th>网址</th><th>区域</th><th>监控关键词</th><th>状态</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="sources.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无监控源</td></tr>
-          <tr v-for="s in sources" :key="s.id">
-            <td>{{ s.name }}</td>
-            <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><a v-if="s.url" :href="s.url" target="_blank" class="table-link">{{ s.url }}</a><span v-else>—</span></td>
-            <td>{{ s.region || '—' }}</td>
-            <td style="max-width:240px;">{{ s.keywords || '—' }}</td>
-            <td><span class="badge" :class="s.status === 'active' ? 'badge-success' : 'badge-default'">{{ s.status === 'active' ? '监控中' : '已暂停' }}</span></td>
-            <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateSource(s)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteSource(s)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- 监控源 -->
+      <template v-else>
+        <div class="aq-count">共 {{ sources.length }} 个监控源</div>
+        <EmptyState v-if="sources.length === 0" icon="◉" title="暂无监控源"
+          description="点击右上角「新增」登记监控源网址与关键词" />
+        <div v-else class="aq-grid">
+          <div v-for="s in sources" :key="s.id" class="aq-card" :data-tone="s.status === 'active' ? 'primary' : 'neutral'">
+            <div class="aq-card-head">
+              <div class="aq-card-title">{{ s.name }}</div>
+              <div class="aq-card-badges">
+                <span class="badge" :class="s.status === 'active' ? 'badge-success' : 'badge-default'">{{ s.status === 'active' ? '监控中' : '已暂停' }}</span>
+              </div>
+            </div>
+            <div v-if="s.remark" class="aq-card-sub">{{ s.remark }}</div>
+            <div class="aq-card-meta">
+              <div class="aq-meta">
+                <div class="aq-meta-label">网址</div>
+                <div class="aq-meta-value"><a v-if="s.url" :href="s.url" target="_blank">{{ s.url }}</a><span v-else>—</span></div>
+              </div>
+              <div class="aq-meta"><div class="aq-meta-label">区域</div><div class="aq-meta-value">{{ s.region || '—' }}</div></div>
+            </div>
+            <div v-if="s.keywords" class="aq-card-tags">
+              <span v-for="k in s.keywords.split(/[,，]/).filter(x => x.trim())" :key="k" class="aq-tag">{{ k.trim() }}</span>
+            </div>
+            <div class="aq-card-foot">
+              <div class="aq-card-info"></div>
+              <div class="aq-card-actions">
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateSource(s)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteSource(s)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </template>
 
     <!-- 监控源弹窗 -->
     <Teleport to="body">
@@ -139,6 +168,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -173,6 +203,7 @@ const resultForm = reactive({ projectName: '', sourceId: '', buyer: '', budget: 
 
 const resultLabel = (s) => ({ new: '新录入', qualified: '已评估', converted: '已转化', ignored: '已忽略' }[s] || s)
 const resultBadge = (s) => ({ new: 'badge-info', qualified: 'badge-warning', converted: 'badge-success', ignored: 'badge-default' }[s] || 'badge-default')
+const cardTone = (s) => ({ new: 'info', qualified: 'warning', converted: 'success', ignored: 'neutral' }[s] || '')
 const sourceName = (id) => sources.value.find(s => s.id === id)?.name || '—'
 
 async function load() {

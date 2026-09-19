@@ -25,8 +25,8 @@ func (r *Repository) GetAllCloseRecords() []model.OpportunityCloseRecord {
 }
 
 // CreateQuotationReadEvent 记录报价单阅读事件（#192）
-func (r *Repository) CreateQuotationReadEvent(e *model.QuotationReadEvent) {
-	r.db.Create(e)
+func (r *Repository) CreateQuotationReadEvent(e *model.QuotationReadEvent) error {
+	return r.db.Create(e).Error
 }
 
 // GetQuotationReadEvents 按时间倒序取报价单阅读事件（#192）

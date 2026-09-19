@@ -12,42 +12,48 @@
     </AcquisitionOverview>
 
 
-    <div class="customer-filters">
-      <div class="filter-chip" :class="{ active: typeFilter === '' }" @click="typeFilter = ''">全部</div>
-      <div class="filter-chip" :class="{ active: typeFilter === 'whitepaper' }" @click="typeFilter = 'whitepaper'">白皮书</div>
-      <div class="filter-chip" :class="{ active: typeFilter === 'case' }" @click="typeFilter = 'case'">案例</div>
-      <div class="filter-chip" :class="{ active: typeFilter === 'video' }" @click="typeFilter = 'video'">视频</div>
-      <div class="filter-chip" :class="{ active: typeFilter === 'report' }" @click="typeFilter = 'report'">报告</div>
-      <div class="filter-chip" :class="{ active: typeFilter === 'article' }" @click="typeFilter = 'article'">文章</div>
+    <div class="aq-toolbar">
+      <div class="aq-chip" :class="{ active: typeFilter === '' }" @click="typeFilter = ''">全部</div>
+      <div class="aq-chip" :class="{ active: typeFilter === 'whitepaper' }" @click="typeFilter = 'whitepaper'">白皮书</div>
+      <div class="aq-chip" :class="{ active: typeFilter === 'case' }" @click="typeFilter = 'case'">案例</div>
+      <div class="aq-chip" :class="{ active: typeFilter === 'video' }" @click="typeFilter = 'video'">视频</div>
+      <div class="aq-chip" :class="{ active: typeFilter === 'report' }" @click="typeFilter = 'report'">报告</div>
+      <div class="aq-chip" :class="{ active: typeFilter === 'article' }" @click="typeFilter = 'article'">文章</div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <div v-else class="table-wrap">
-      <table class="table">
-        <thead><tr><th>标题</th><th>类型</th><th>留资门槛</th><th>下载数</th><th>线索数</th><th>状态</th><th>创建人</th><th></th></tr></thead>
-        <tbody>
-          <tr v-if="assets.length === 0"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无内容资产</td></tr>
-          <tr v-for="a in assets" :key="a.id">
-            <td>
-              {{ a.title }}
-              <div v-if="a.summary" style="font-size:12px;color:var(--text-tertiary);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ a.summary }}</div>
-            </td>
-            <td><span class="badge badge-neutral">{{ typeLabel(a.type) }}</span></td>
-            <td>{{ a.gated ? '需留资' : '免留资' }}</td>
-            <td>{{ a.downloadCount }}</td>
-            <td>{{ a.leadCount }}</td>
-            <td><span class="badge" :class="a.status === 'published' ? 'badge-success' : 'badge-default'">{{ a.status === 'published' ? '已发布' : '草稿' }}</span></td>
-            <td>{{ a.createdBy || '—' }}</td>
-            <td style="white-space:nowrap;">
+    <div v-else>
+      <div class="aq-count">共 {{ assets.length }} 个内容资产</div>
+      <EmptyState v-if="assets.length === 0" icon="✎" title="暂无内容资产"
+        description="创建白皮书/案例/视频等内容资产，开启下载留资自动转线索" />
+      <div v-else class="aq-grid">
+        <div v-for="a in assets" :key="a.id" class="aq-card" :data-tone="cardTone(a.status)">
+          <div class="aq-card-head">
+            <div class="aq-card-title">{{ a.title }}</div>
+            <div class="aq-card-badges">
+              <span class="badge badge-neutral">{{ typeLabel(a.type) }}</span>
+              <span class="badge" :class="a.gated ? 'badge-warning' : 'badge-neutral'">{{ a.gated ? '需留资' : '免留资' }}</span>
+            </div>
+          </div>
+          <div v-if="a.summary" class="aq-card-sub">{{ a.summary }}</div>
+          <div class="aq-card-meta">
+            <div class="aq-meta"><div class="aq-meta-label">下载数</div><div class="aq-meta-value">{{ a.downloadCount }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">线索数</div><div class="aq-meta-value" :class="a.leadCount > 0 ? 'positive' : ''">{{ a.leadCount }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">状态</div><div class="aq-meta-value">{{ a.status === 'published' ? '已发布' : '草稿' }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">创建人</div><div class="aq-meta-value">{{ a.createdBy || '—' }}</div></div>
+          </div>
+          <div class="aq-card-foot">
+            <div class="aq-card-info"></div>
+            <div class="aq-card-actions">
               <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openDownload(a)">模拟留资</button>
               <button class="btn-ghost btn-sm" @click="viewDownloads(a)">留资记录</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openCreateAsset(a)">编辑</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteAsset(a)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 内容弹窗 -->
@@ -144,6 +150,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -173,6 +180,7 @@ const showDownloadModal = ref(false)
 const downloadForm = reactive({ companyName: '', contactName: '', phone: '', email: '', sourceChannel: '官网' })
 
 const typeLabel = (t) => ({ whitepaper: '白皮书', case: '案例', video: '视频', report: '报告', article: '文章' }[t] || t)
+const cardTone = (s) => ({ published: 'success', draft: 'neutral' }[s] || '')
 
 async function load() {
   loading.value = true

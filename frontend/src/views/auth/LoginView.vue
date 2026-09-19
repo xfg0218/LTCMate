@@ -43,7 +43,7 @@
     <main class="lm-panel">
       <div class="lm-card">
         <div class="lm-brand-sm">
-          <div class="lm-logo" aria-hidden="true">M</div>
+          <BrandLogo :size="46" />
           <div>
             <h1 class="lm-title">LTC<span class="lm-title-mate">Mate</span></h1>
             <p class="lm-subtitle">{{ $t('login.subtitle') }}</p>
@@ -95,6 +95,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -137,7 +138,7 @@ async function handleLogin() {
       error.value = '登录失败，请检查用户名和密码'
     } else {
       // 无响应 = 后端不可达（未启动/重启初始化中），不要误导为密码错误
-      error.value = '无法连接后端服务，请确认服务已启动（bash start.sh status）后重试'
+      error.value = '无法连接后端服务，请确认服务已启动（bash ltcmate.sh status）后重试'
     }
   } finally {
     loading.value = false

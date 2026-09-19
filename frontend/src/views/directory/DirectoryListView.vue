@@ -11,57 +11,48 @@
       </template>
     </AcquisitionOverview>
 
-    <div class="customer-filters">
-      <div class="filter-chip" :class="{ active: catFilter === '' }" @click="catFilter = ''">全部</div>
-      <div class="filter-chip" :class="{ active: catFilter === 'association' }" @click="catFilter = 'association'">行业协会</div>
-      <div class="filter-chip" :class="{ active: catFilter === 'government' }" @click="catFilter = 'government'">政府资源</div>
-      <div class="filter-chip" :class="{ active: catFilter === 'report' }" @click="catFilter = 'report'">行业报告</div>
-      <div class="filter-chip" :class="{ active: catFilter === 'other' }" @click="catFilter = 'other'">其他</div>
-    </div>
-
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
 
-    <div v-else class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>名录名称</th>
-            <th>分类</th>
-            <th>来源</th>
-            <th>条目数</th>
-            <th>已转线索</th>
-            <th>创建人</th>
-            <th>创建时间</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="filteredDirs.length === 0">
-            <td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无名录，点击右上角新建</td>
-          </tr>
-          <tr v-for="d in filteredDirs" :key="d.id">
-            <td>
-              <a class="table-link" @click.prevent="openEntries(d)">{{ d.name }}</a>
-              <div v-if="d.description" style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">{{ d.description }}</div>
-            </td>
-            <td><span class="badge badge-neutral">{{ catLabel(d.category) }}</span></td>
-            <td>{{ d.source || '—' }}</td>
-            <td>{{ d.entryCount }}</td>
-            <td>
-              <span v-if="d.convertedCount > 0" class="badge badge-success">{{ d.convertedCount }}</span>
-              <span v-else style="color:var(--text-tertiary)">0</span>
-            </td>
-            <td>{{ d.createdBy || '—' }}</td>
-            <td>{{ d.createdAt }}</td>
-            <td style="white-space:nowrap;">
+    <template v-else>
+      <div class="aq-toolbar">
+        <div class="aq-chip" :class="{ active: catFilter === '' }" @click="catFilter = ''">全部</div>
+        <div class="aq-chip" :class="{ active: catFilter === 'association' }" @click="catFilter = 'association'">行业协会</div>
+        <div class="aq-chip" :class="{ active: catFilter === 'government' }" @click="catFilter = 'government'">政府资源</div>
+        <div class="aq-chip" :class="{ active: catFilter === 'report' }" @click="catFilter = 'report'">行业报告</div>
+        <div class="aq-chip" :class="{ active: catFilter === 'other' }" @click="catFilter = 'other'">其他</div>
+      </div>
+
+      <div class="aq-count">共 {{ filteredDirs.length }} 个名录</div>
+      <EmptyState v-if="filteredDirs.length === 0" icon="▦" title="暂无名录"
+        description="点击右上角「新建名录」创建第一个名录" />
+      <div v-else class="aq-grid">
+        <div v-for="d in filteredDirs" :key="d.id" class="aq-card" :data-tone="catTone(d.category)">
+          <div class="aq-card-head">
+            <div class="aq-card-title"><a @click.prevent="openEntries(d)">{{ d.name }}</a></div>
+            <div class="aq-card-badges">
+              <span class="badge badge-neutral">{{ catLabel(d.category) }}</span>
+              <span v-if="d.convertedCount > 0" class="badge badge-success">已转 {{ d.convertedCount }}</span>
+            </div>
+          </div>
+          <div v-if="d.description" class="aq-card-sub">{{ d.description }}</div>
+          <div class="aq-card-meta">
+            <div class="aq-meta"><div class="aq-meta-label">来源</div><div class="aq-meta-value">{{ d.source || '—' }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">条目数</div><div class="aq-meta-value">{{ d.entryCount }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">已转线索</div><div class="aq-meta-value" :class="{ positive: d.convertedCount > 0 }">{{ d.convertedCount || 0 }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">创建人</div><div class="aq-meta-value">{{ d.createdBy || '—' }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">创建时间</div><div class="aq-meta-value">{{ d.createdAt }}</div></div>
+          </div>
+          <div class="aq-card-foot">
+            <div class="aq-card-info"></div>
+            <div class="aq-card-actions">
               <button class="btn-ghost btn-sm btn-action" @click="openEntries(d)">条目</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openEditDir(d)">编辑</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="handleDeleteDir(d)">✕</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
 
     <!-- 名录新建/编辑 -->
     <Teleport to="body">
@@ -231,6 +222,7 @@
 
 <script setup>
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, computed, onMounted, reactive } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -267,6 +259,7 @@ const showImport = ref(false)
 const importText = ref('')
 
 const catLabel = (c) => ({ association: '行业协会', government: '政府资源', report: '行业报告', other: '其他' }[c] || c)
+const catTone = (c) => ({ association: 'primary', government: 'info', report: 'warning', other: 'neutral' }[c] || 'neutral')
 
 const filteredDirs = computed(() => catFilter.value ? dirs.value.filter(d => d.category === catFilter.value) : dirs.value)
 

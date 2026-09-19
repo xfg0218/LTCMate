@@ -19,14 +19,9 @@ import (
 
 // StartAcquisitionScheduler 启动进程内定时器（延迟 105s，错开营销/CRM/AR/交付/留存）
 func (h *Handler) StartAcquisitionScheduler() {
-	go func() {
-		time.Sleep(105 * time.Second)
+	runSchedulerWithRecovery("Acquisition", 105*time.Second, 1*time.Hour, func() {
 		h.RunAcquisitionJobs(false)
-		ticker := time.NewTicker(1 * time.Hour)
-		for range ticker.C {
-			h.RunAcquisitionJobs(false)
-		}
-	}()
+	})
 }
 
 // RunAcquisitionJobs 执行全部获客定时任务。

@@ -66,13 +66,13 @@ curl -sf http://localhost:8080/health && echo OK
 
 ### 本机开发/演示
 
-无需打包，直接 `bash start.sh start|stop|restart|status|logs`（backend 二进制 + vite 开发服务）。
+无需打包，直接 `bash ltcmate.sh start|stop|restart|status|logs`（backend 二进制 + vite 开发服务）。
 
 ## 3. 环境规划（§5.1）
 
 | 环境 | 用途 | 建议配置 | 数据 |
 |------|------|---------|------|
-| DEV | 开发自测 | 2C4G × 1（start.sh 直跑） | 演示种子 |
+| DEV | 开发自测 | 2C4G × 1（ltcmate.sh 直跑） | 演示种子 |
 | SIT | 集成测试 | 4C8G × 1 + 独立 PG | 测试数据（Playwright E2E 覆盖） |
 | UAT | 用户验收 | 4C8G × 1 | 脱敏生产数据 |
 | STAGING | 预发布 | 同生产 | 生产镜像 |

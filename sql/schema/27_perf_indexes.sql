@@ -1,17 +1,17 @@
 -- ═══════════════════════════════════════════════════════════
--- 20_perf_indexes.sql — 列表查询性能优化（created_at 排序索引缺口）
--- 日期: 2026-09-03
+-- 27_perf_indexes.sql — 列表查询性能优化（created_at 排序索引缺口）
+-- 日期: 2026-09-03（原 sql/20_perf_indexes.sql，2026-09-04 并入 schema/）
 -- 背景:
 --   各模块列表页几乎都按 `ORDER BY created_at DESC` 拉取（后端 ~149 处），
---   但 124 张业务表中仅 7 张对 created_at 建了索引，导致每次列表查询
+--   但 199 张业务表中仅 7 张对 created_at 建了索引，导致每次列表查询
 --   都做全表扫描 + 内存排序，数据量稍大即变慢。
 --   本脚本为高频列表表补齐：
 --     1) created_at 单列索引（覆盖 ORDER BY created_at DESC）
 --     2) (customer_id, created_at) 复合索引（覆盖"按客户过滤 + 按时间排序"详情列表）
 --     3) 工单 (assignee_id/reporter_id, created_at)（覆盖"我的工单"默认列表）
 -- 幂等：全部 IF NOT EXISTS，可重复执行。
--- 用法：
---   PGPASSWORD=*** psql -h <host> -U ltcmate -d ltcmate -f sql/20_perf_indexes.sql
+-- 用法（也可经 00_init.sql 一体执行）：
+--   PGPASSWORD=*** psql -h <host> -U ltcmate -d ltcmate -f sql/schema/27_perf_indexes.sql
 -- ═══════════════════════════════════════════════════════════
 
 -- ── 1. 线索获取 / 线索培育 / 获客（05_lead.sql / 21_marketing.sql / 22_acquisition.sql）──

@@ -1,13 +1,14 @@
 -- ═══════════════════════════════════════════════════════════
--- 19_owner_id_indexes.sql — 模块设计审查报告 P1 修复（owner_id 索引缺口）
--- 日期: 2026-09-02
+-- 26_owner_id_indexes.sql — 模块设计审查报告 P1 修复（owner_id 索引缺口）
+-- 日期: 2026-09-02（原 sql/19_owner_id_indexes.sql，2026-09-04 并入 schema/；
+--       已吸收原 17_review_fixes.sql 中的 16 个同批索引，本文件为全集）
 -- 背景:
 --   "我的负责数据"是 CRM 最高频查询（列表页默认按当前用户过滤），
 --   但 19 张含 owner_id 的表仅 6 张有索引，导致全表扫描。
 --   本脚本补齐剩余 18 张表的 owner_id 索引。
 -- 幂等：全部 IF NOT EXISTS，可重复执行。
--- 用法：
---   PGPASSWORD=*** psql -h <host> -U ltcmate -d ltcmate -f sql/19_owner_id_indexes.sql
+-- 用法（也可经 00_init.sql 一体执行）：
+--   PGPASSWORD=*** psql -h <host> -U ltcmate -d ltcmate -f sql/schema/26_owner_id_indexes.sql
 -- ═══════════════════════════════════════════════════════════
 
 -- 客户域（04_customer.sql）

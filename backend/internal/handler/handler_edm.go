@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -155,7 +154,7 @@ func (h *Handler) SendEdmCampaign(c *gin.Context) {
 		}
 	} else {
 		for _, l := range h.repo.GetLeads(repository.AllScope()) {
-			if l.Email != "" && !strings.Contains(l.Email, "-") && !h.repo.IsUnsubscribed(l.Email) {
+			if l.Email != "" && !h.repo.IsUnsubscribed(l.Email) {
 				if l.Status == "converted" || l.Status == "closed" {
 					continue
 				}

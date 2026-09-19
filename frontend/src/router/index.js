@@ -353,6 +353,12 @@ const routes = [
         meta: { title: '通知中心', perm: 'workbench:view' }
       },
       {
+        path: 'work-reports',
+        name: 'WorkReports',
+        component: () => import('@/views/reports/WorkReportsView.vue'),
+        meta: { title: '日报周报', perm: 'workbench:view' }
+      },
+      {
         path: 'profile',
         name: 'Profile',
         component: () => import('@/views/profile/ProfileSettingsView.vue'),

@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"ltcmate/internal/model"
+	"ltcmate/internal/repository"
 	"ltcmate/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -28,9 +30,7 @@ const maTimeLayout = "2006-01-02 15:04"
 
 // applyLeadScoreChange 评分变更统一入口：写评分+历史 → 重算分级 → 毕业检查 → MQL 检查 → 自动入池培育
 func (h *Handler) applyLeadScoreChange(lead *model.Lead, newScore int, reason string) {
-	if newScore < 0 {
-		newScore = 0
-	}
+	newScore = max(0, min(100, newScore))
 	oldGrade := lead.Grade
 	if newScore != lead.Score {
 		h.repo.UpdateLeadScore(lead.ID, lead.Score, newScore, reason)
@@ -47,10 +47,7 @@ func (h *Handler) applyLeadScoreChange(lead *model.Lead, newScore int, reason st
 // rescoreLead 按规则引擎全量重算：属性分 + 已记录行为分（#22/#47）
 func (h *Handler) rescoreLead(lead *model.Lead, reason string) {
 	attr := h.repo.ComputeLeadAttributeScore(lead)
-	beh := 0
-	for _, b := range h.repo.GetLeadBehaviors(lead.ID) {
-		beh += b.Points
-	}
+	beh := repository.LeadBehaviorScore(h.repo.GetLeadBehaviors(lead.ID))
 	h.applyLeadScoreChange(lead, attr+beh, reason)
 }
 
@@ -807,14 +804,18 @@ func (h *Handler) GetLeadBehaviors(c *gin.Context) {
 
 // recordBehaviorInternal 行为记录统一入口：写事件 → 加分 → 高意向触发提醒 → 行为触发培育
 func (h *Handler) recordBehaviorInternal(lead *model.Lead, behaviorType, detail string) int {
-	points := h.repo.BehaviorPoints(behaviorType)
-	h.repo.CreateLeadBehavior(&model.LeadBehavior{
-		LeadID: lead.ID, Type: behaviorType, Detail: detail, Points: points,
-	})
-	h.repo.TouchLeadInteraction(lead.ID)
-	if points != 0 {
-		h.applyLeadScoreChange(lead, lead.Score+points, "行为加分: "+behaviorType)
+	behavior := &model.LeadBehavior{
+		LeadID: lead.ID, Type: behaviorType, Detail: detail, Points: h.repo.BehaviorPoints(behaviorType),
 	}
+	score, err := h.repo.RecordScoredLeadBehavior(behavior)
+	if err != nil {
+		log.Printf("[MA] record behavior for %s: %v", lead.ID, err)
+		return 0
+	}
+	points := behavior.Points
+	// 评分与历史已在同一事务提交，此处仅运行分级/MQL/培育副作用。
+	lead.Score = score
+	h.applyLeadScoreChange(lead, score, "行为加分: "+behaviorType)
 	// 触发规则（#39）：高意向行为即时通知负责人
 	if (behaviorType == "pricing_view" || behaviorType == "inquiry") && lead.OwnerID != "" {
 		h.notifyUser(lead.OwnerID, "lead", "P1",
@@ -998,8 +999,18 @@ func (h *Handler) AcceptLeadHandoff(c *gin.Context) {
 		response.Fail(c, http.StatusForbidden, "仅接收销售本人可确认")
 		return
 	}
-	h.repo.UpdateLeadHandoff(handoff.ID, map[string]interface{}{"status": "accepted"})
-	h.repo.AssignLead(handoff.LeadID, handoff.ToUserID, handoff.ToUserName)
+	if err := h.repo.Transaction(func(tx *repository.Repository) error {
+		if !tx.AssignLead(handoff.LeadID, handoff.ToUserID, handoff.ToUserName) {
+			return fmt.Errorf("线索已关闭、转化或分配失败")
+		}
+		if !tx.UpdateLeadHandoff(handoff.ID, map[string]interface{}{"status": "accepted"}) {
+			return fmt.Errorf("交接确认失败")
+		}
+		return nil
+	}); err != nil {
+		response.Fail(c, http.StatusConflict, err.Error())
+		return
+	}
 	if lead := h.repo.GetLead(handoff.LeadID); lead != nil {
 		h.repo.UpdateLead(lead.ID, map[string]interface{}{"sql_status": lead.SQLStatus})
 		h.notifyUser(handoff.FromUserID, "nurture", "P2",
