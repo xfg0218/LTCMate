@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useDataStore } from '@/stores/data'
+import { useCommonStore } from '@/stores/common'
 import { useAppStore } from '@/stores/app'
 
 /**
@@ -12,7 +12,7 @@ import { useAppStore } from '@/stores/app'
  *   await act(approval, steps, 'approve' | 'reject', comment)
  */
 export function useApprovalActions() {
-  const dataStore = useDataStore()
+  const commonStore = useCommonStore()
   const appStore = useAppStore()
   const myId = computed(() => appStore.user?.id)
 
@@ -31,11 +31,11 @@ export function useApprovalActions() {
       s => s.status === 'pending' && (s.approverId === myId.value || appStore.isAdmin)
     )
     if (myStep) {
-      return dataStore.actApprovalStep(approval.id, myStep.id, action, comment)
+      return commonStore.actApprovalStep(approval.id, myStep.id, action, comment)
     }
     return action === 'approve'
-      ? dataStore.approveApproval(approval.id, comment)
-      : dataStore.rejectApproval(approval.id, comment)
+      ? commonStore.approveApproval(approval.id, { comment })
+      : commonStore.rejectApproval(approval.id, { comment })
   }
 
   return { canAct, act, myId, isAdmin: computed(() => appStore.isAdmin) }

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -31,14 +32,14 @@ import (
 
 // contractParseFields 合同智能识别结构化结果
 type contractParseFields struct {
-	Name           string `json:"name"`           // 合同名称
-	CustomerName   string `json:"customerName"`   // 客户名称
-	Amount         int    `json:"amount"`         // 金额（元）
-	StartDate      string `json:"startDate"`      // 开始时间
-	EndDate        string `json:"endDate"`        // 结束时间
-	SignDate       string `json:"signDate"`       // 签约时间
-	Signatory      string `json:"signatory"`      // 签约人
-	ServiceContent string `json:"serviceContent"` // 主要服务内容
+	Name           string  `json:"name"`           // 合同名称
+	CustomerName   string  `json:"customerName"`   // 客户名称
+	Amount         float64 `json:"amount"`         // 金额（元，与 Contract.Amount 对齐为 float64，避免 int 截断）
+	StartDate      string  `json:"startDate"`      // 开始时间
+	EndDate        string  `json:"endDate"`        // 结束时间
+	SignDate       string  `json:"signDate"`       // 签约时间
+	Signatory      string  `json:"signatory"`      // 签约人
+	ServiceContent string  `json:"serviceContent"` // 主要服务内容
 }
 
 const contractParseMaxText = 12000 // 送入 LLM 的文本上限（字符）
@@ -253,7 +254,8 @@ func extractContractFieldsByRules(text string) *contractParseFields {
 			if m[2] == "万元" || m[2] == "万" {
 				v *= 10000
 			}
-			f.Amount = int(v)
+			// 保留小数（与 Contract.Amount float64 对齐），避免 int() 截断丢失分位
+			f.Amount = math.Round(v*100) / 100
 		}
 	}
 	if m := reDateRange.FindStringSubmatch(text); m != nil {

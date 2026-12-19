@@ -46,7 +46,7 @@
       <div class="filter-chip" :class="{ active: statusFilter === 'expired' }" @click="statusFilter = 'expired'">{{ $t('contract.status_expired') }}</div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <template v-else>
     <!-- Table -->
@@ -88,67 +88,67 @@
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal">
           <div class="modal-header">
-            <h3>{{ editingId ? '编辑合同' : '新建合同' }}</h3>
+            <h3>{{ editingId ? $t('contract.edit') : $t('contract.create') }}</h3>
             <button class="btn-ghost btn-icon" @click="showModal = false">✕</button>
           </div>
           <div class="modal-body">
             <!-- 合同文档上传与智能识别（仅新建时显示） -->
             <div v-if="!editingId" class="form-group parse-box">
-              <label class="form-label">上传合同文档（自动识别名称/客户/金额/日期/签约人等）</label>
+              <label class="form-label">{{ $t('contract.uploadDocumentHint') }}</label>
               <div class="parse-row">
                 <input type="file" accept=".pdf,.docx,.txt" @change="onFilePick" class="parse-file" />
                 <button class="btn btn-outline" :disabled="!pickedFile || parsing" @click="handleParse">
-                  {{ parsing ? '识别中…' : '智能识别' }}
+                  {{ parsing ? $t('contract.recognizing') : $t('contract.recognize') }}
                 </button>
               </div>
               <div v-if="parseHint" class="parse-hint" :class="{ ok: parseOk }">{{ parseHint }}</div>
             </div>
             <div class="form-group">
-              <label class="form-label">合同名称 *</label>
-              <input class="form-input" v-model="form.name" placeholder="合同名称" />
+              <label class="form-label">{{ $t('contract.name') }} *</label>
+              <input class="form-input" v-model="form.name" :placeholder="$t('contract.name')" />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">客户</label>
+                <label class="form-label">{{ $t('contract.customer') }}</label>
                 <select class="form-input" v-model="form.customerId">
-                  <option value="">请选择客户</option>
+                  <option value="">{{ $t('contract.selectCustomer') }}</option>
                   <option v-for="c in dataStore.customers" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">金额 (元)</label>
-                <input class="form-input" type="number" v-model.number="form.amount" placeholder="金额" />
+                <label class="form-label">{{ $t('contract.amountYuan') }}</label>
+                <input class="form-input" type="number" v-model.number="form.amount" :placeholder="$t('contract.amount')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">开始日期</label>
+                <label class="form-label">{{ $t('contract.startDate') }}</label>
                 <input class="form-input" type="date" v-model="form.startDate" />
               </div>
               <div class="form-group">
-                <label class="form-label">结束日期</label>
+                <label class="form-label">{{ $t('contract.endDate') }}</label>
                 <input class="form-input" type="date" v-model="form.endDate" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">签约时间</label>
+                <label class="form-label">{{ $t('contract.signDate') }}</label>
                 <input class="form-input" type="date" v-model="form.signDate" />
               </div>
               <div class="form-group">
-                <label class="form-label">签约人</label>
-                <input class="form-input" v-model="form.owner" placeholder="签约人/负责人" />
+                <label class="form-label">{{ $t('contract.signatory') }}</label>
+                <input class="form-input" v-model="form.owner" :placeholder="$t('contract.signatoryPlaceholder')" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">主要服务内容</label>
-              <textarea class="form-input" v-model="form.terms" rows="3" placeholder="合同主要服务内容/条款摘要"></textarea>
+              <label class="form-label">{{ $t('contract.serviceContent') }}</label>
+              <textarea class="form-input" v-model="form.terms" rows="3" :placeholder="$t('contract.serviceContentPlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ $t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="handleSubmit" :disabled="!form.name || submitting">
-              {{ submitting ? '...' : '保存' }}
+              {{ submitting ? '...' : $t('common.save') }}
             </button>
           </div>
         </div>
@@ -162,7 +162,9 @@ import { ref, computed, onMounted, reactive } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/stores/app'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 const search = ref('')
@@ -176,19 +178,32 @@ const form = reactive({ name: '', customerId: '', amount: 0, startDate: '', endD
 // ── 合同文档上传与智能识别 ──
 const pickedFile = ref(null)
 const parsing = ref(false)
-const parseHint = ref('')
+const parseState = ref(null)
+const parseHint = computed(() => {
+  const state = parseState.value
+  if (!state) return ''
+  if (state.status === 'parsing') return t('contract.parsingDocument')
+  if (state.status === 'error') return state.error || t('contract.parseFailed')
+  const customerHint = state.customerName
+    ? t(state.matched ? 'contract.customerMatched' : 'contract.customerUnmatched', { name: state.customerName })
+    : ''
+  return t('contract.parseCompleted', {
+    method: t(state.method === 'ai' ? 'contract.aiExtraction' : 'contract.ruleExtraction'),
+    customerHint,
+  })
+})
 const parseOk = ref(false)
 
 function onFilePick(e) {
   pickedFile.value = e.target.files?.[0] || null
-  parseHint.value = ''
+  parseState.value = null
 }
 
 async function handleParse() {
   if (!pickedFile.value) return
   parsing.value = true
   parseOk.value = false
-  parseHint.value = '正在解析合同文档…'
+  parseState.value = { status: 'parsing' }
   try {
     const fd = new FormData()
     fd.append('file', pickedFile.value)
@@ -204,20 +219,15 @@ async function handleParse() {
     if (f.signatory) form.owner = f.signatory
     if (f.serviceContent) form.terms = f.serviceContent
     // 客户匹配（名称互相包含即命中）
-    let custHint = ''
+    let matchedCustomer = null
     if (f.customerName) {
-      const hit = dataStore.customers.find(c => c.name.includes(f.customerName) || f.customerName.includes(c.name))
-      if (hit) {
-        form.customerId = hit.id
-        custHint = `，已匹配客户「${hit.name}」`
-      } else {
-        custHint = `，识别到客户「${f.customerName}」未匹配到客户库，请手动选择`
-      }
+      matchedCustomer = dataStore.customers.find(c => c.name.includes(f.customerName) || f.customerName.includes(c.name))
+      if (matchedCustomer) form.customerId = matchedCustomer.id
     }
     parseOk.value = true
-    parseHint.value = `识别完成（${data.method === 'ai' ? 'AI 提取' : '规则兜底'}），请核对后保存${custHint}`
+    parseState.value = { status: 'done', method: data.method, matched: !!matchedCustomer, customerName: matchedCustomer?.name || f.customerName || '' }
   } catch (e) {
-    parseHint.value = e.response?.data?.message || '合同解析失败'
+    parseState.value = { status: 'error', error: e.response?.data?.message }
   } finally {
     parsing.value = false
   }
@@ -225,7 +235,7 @@ async function handleParse() {
 
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch (e) { toast.error('加载失败') }
+    try { await dataStore.ensure(['contracts', 'customers']) } catch (e) { toast.error(t('contract.loadFailed')) }
   }
   loading.value = false
 })
@@ -255,14 +265,14 @@ function statusBadge(status) {
 }
 
 function formatAmount(val) {
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) return t('contract.tenThousandAmount', { amount: (val / 10000).toFixed(1) })
   return val.toLocaleString()
 }
 
 function resetForm() {
   form.name = ''; form.customerId = ''; form.amount = 0; form.startDate = ''; form.endDate = ''
   form.signDate = ''; form.owner = ''; form.terms = ''
-  pickedFile.value = null; parseHint.value = ''; parseOk.value = false
+  pickedFile.value = null; parseState.value = null; parseOk.value = false
 }
 
 function openCreate() {
@@ -276,7 +286,7 @@ function openEdit(c) {
   form.name = c.name; form.customerId = c.customerId
   form.amount = c.amount; form.startDate = c.startDate || ''; form.endDate = c.endDate || ''
   form.signDate = c.signDate || ''; form.owner = c.owner || ''; form.terms = c.terms || ''
-  pickedFile.value = null; parseHint.value = ''
+  pickedFile.value = null; parseState.value = null
   showModal.value = true
 }
 
@@ -291,10 +301,10 @@ async function handleSubmit() {
     }
     if (editingId.value) {
       await dataStore.updateContract(editingId.value, payload)
-      toast.success('更新成功')
+      toast.success(t('message.updateSuccess'))
     } else {
       const created = await dataStore.createContract(payload)
-      toast.success('创建成功')
+      toast.success(t('message.createSuccess'))
       // 已选合同文档：保存成功后转存为合同附件（失败不影响建单）
       if (created?.id && pickedFile.value) {
         try {
@@ -305,25 +315,25 @@ async function handleSubmit() {
           fd.append('category', 'contract_file')
           await api.post('/attachments/upload', fd)
         } catch (e) {
-          toast.warning('合同已创建，但文档附件上传失败，可在详情页补传')
+          toast.warning(t('contract.attachmentUploadFailed'))
         }
       }
     }
     showModal.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('contract.operationFailed'))
   } finally {
     submitting.value = false
   }
 }
 
 async function handleDelete(c) {
-  if (!confirm(`确定删除合同「${c.name}」？`)) return
+  if (!confirm(t('contract.deleteContractConfirm', { name: c.name }))) return
   try {
     await dataStore.deleteContract(c.id)
-    toast.success('删除成功')
+    toast.success(t('message.deleteSuccess'))
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('contract.deleteFailed'))
   }
 }
 </script>

@@ -3,12 +3,12 @@
     <!-- 一体式指标区:KPI 带 + 培育流水线合并为同一视觉块 -->
     <AcquisitionOverview
       icon="❋"
-      title="培育管理"
-      desc="线索进入 → 自动评分 → 流程培育 → MQL 判定 → 交接销售 → 转化,规则与监控一站收口"
+      :title="$t('nurture.title')"
+      :desc="$t('nurture.pipelineDesc')"
       :stats="nurtureStats"
     >
       <template #extra>
-        <div class="nv-pipeline" aria-label="培育流水线">
+        <div class="nv-pipeline" :aria-label="$t('nurture.pipelineLabel')">
           <template v-for="(step, i) in pipelineSteps" :key="step.label">
             <div class="nv-step" :class="{ 'nv-step-hot': step.value > 0 && step.hot }">
               <div class="nv-step-icon">{{ step.icon }}</div>
@@ -26,28 +26,28 @@
     <!-- 分组 Tab 导航:规则配置 | 运营监控 | 右侧随 Tab 切换的主操作 -->
     <nav class="nv-tabs">
       <div class="nv-tab-group">
-        <span class="nv-tab-title">规则与配置</span>
+        <span class="nv-tab-title">{{ $t('nurture.tabGroupRules') }}</span>
         <div class="nv-segment">
-          <button :class="{ active: tab === 'flows' }" @click="tab = 'flows'">培育流程</button>
-          <button :class="{ active: tab === 'scoreRules' }" @click="tab = 'scoreRules'">评分规则</button>
-          <button :class="{ active: tab === 'assignRules' }" @click="tab = 'assignRules'">分配规则</button>
-          <button :class="{ active: tab === 'config' }" @click="tab = 'config'">全局配置</button>
+          <button :class="{ active: tab === 'flows' }" @click="tab = 'flows'">{{ $t('nurture.tabFlows') }}</button>
+          <button :class="{ active: tab === 'scoreRules' }" @click="tab = 'scoreRules'">{{ $t('nurture.tabScoreRules') }}</button>
+          <button :class="{ active: tab === 'assignRules' }" @click="tab = 'assignRules'">{{ $t('nurture.tabAssignRules') }}</button>
+          <button :class="{ active: tab === 'config' }" @click="tab = 'config'">{{ $t('nurture.tabConfig') }}</button>
         </div>
       </div>
       <div class="nv-tab-group">
-        <span class="nv-tab-title">运营监控</span>
+        <span class="nv-tab-title">{{ $t('nurture.tabGroupMonitor') }}</span>
         <div class="nv-segment">
-          <button :class="{ active: tab === 'funnel' }" @click="tab = 'funnel'; loadFunnel()">培育漏斗</button>
-          <button :class="{ active: tab === 'execs' }" @click="tab = 'execs'; loadExecs()">执行日志</button>
-          <button :class="{ active: tab === 'contents' }" @click="tab = 'contents'; loadContentStats()">内容库</button>
-          <button :class="{ active: tab === 'coldPool' }" @click="tab = 'coldPool'; loadColdPool()">冷池</button>
+          <button :class="{ active: tab === 'funnel' }" @click="tab = 'funnel'; loadFunnel()">{{ $t('nurture.tabFunnel') }}</button>
+          <button :class="{ active: tab === 'execs' }" @click="tab = 'execs'; loadExecs()">{{ $t('nurture.tabExecs') }}</button>
+          <button :class="{ active: tab === 'contents' }" @click="tab = 'contents'; loadContentStats()">{{ $t('nurture.tabContents') }}</button>
+          <button :class="{ active: tab === 'coldPool' }" @click="tab = 'coldPool'; loadColdPool()">{{ $t('nurture.tabColdPool') }}</button>
         </div>
       </div>
       <div class="nv-tabs-actions">
-        <button v-if="tab === 'flows'" class="btn btn-primary" v-perm="'lead:edit'" @click="openFlowEdit(null)">+ 新建培育流程</button>
-        <button v-else-if="tab === 'scoreRules'" class="btn btn-primary" v-perm="'lead:edit'" @click="openScoreRuleEdit(null)">+ 新建规则</button>
-        <button v-else-if="tab === 'assignRules'" class="btn btn-primary" v-perm="'lead:edit'" @click="openAssignRuleEdit(null)">+ 新建规则</button>
-        <button v-else-if="tab === 'contents'" class="btn btn-primary" v-perm="'lead:edit'" @click="openContentEdit(null)">+ 新建内容</button>
+        <button v-if="tab === 'flows'" class="btn btn-primary" v-perm="'lead:edit'" @click="openFlowEdit(null)">{{ $t('nurture.btnNewFlow') }}</button>
+        <button v-else-if="tab === 'scoreRules'" class="btn btn-primary" v-perm="'lead:edit'" @click="openScoreRuleEdit(null)">{{ $t('nurture.btnNewRule') }}</button>
+        <button v-else-if="tab === 'assignRules'" class="btn btn-primary" v-perm="'lead:edit'" @click="openAssignRuleEdit(null)">{{ $t('nurture.btnNewRule') }}</button>
+        <button v-else-if="tab === 'contents'" class="btn btn-primary" v-perm="'lead:edit'" @click="openContentEdit(null)">{{ $t('nurture.btnNewContent') }}</button>
       </div>
     </nav>
 
@@ -55,8 +55,8 @@
     <div v-if="tab === 'flows'">
       <div v-if="flows.length === 0" class="nv-empty">
         <div class="nv-empty-icon">❋</div>
-        <p>暂无培育流程</p>
-        <span>创建流程后，线索将按「触发 → 延时 → 动作」自动推进</span>
+        <p>{{ $t('nurture.emptyFlows') }}</p>
+        <span>{{ $t('nurture.emptyFlowsHint') }}</span>
       </div>
       <div class="nv-flow-cards">
         <article v-for="f in flows" :key="f.id" class="nv-flow-card" :class="{ off: !f.isActive }">
@@ -64,12 +64,12 @@
             <div class="nv-flow-title">
               <strong>{{ f.name }}</strong>
               <span class="badge badge-info">{{ triggerLabel(f.triggerType) }}</span>
-              <span class="badge" :class="f.isActive ? 'badge-success' : 'badge-default'">{{ f.isActive ? '启用' : '停用' }}</span>
+              <span class="badge" :class="f.isActive ? 'badge-success' : 'badge-default'">{{ f.isActive ? $t('nurture.enable') : $t('nurture.disable') }}</span>
             </div>
             <div class="nv-flow-actions">
-              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openEnroll(f)">纳入线索</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openFlowEdit(f)">编辑</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="toggleFlow(f)">{{ f.isActive ? '停用' : '启用' }}</button>
+              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="openEnroll(f)">{{ $t('nurture.enrollLead') }}</button>
+              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openFlowEdit(f)">{{ $t('common.edit') }}</button>
+              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="toggleFlow(f)">{{ f.isActive ? $t('nurture.disable') : $t('nurture.enable') }}</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteFlow(f)">✕</button>
             </div>
           </header>
@@ -77,12 +77,12 @@
           <div class="nv-flow-steps">
             <template v-for="(s, i) in (f.stepsParsed || [])" :key="i">
               <span class="nv-flow-step">
-                <em class="nv-step-delay">+{{ s.delay_days }}天</em>
+                <em class="nv-step-delay">+{{ s.delay_days }}{{ $t('nurture.daysSuffix') }}</em>
                 <b>{{ actionLabel(s.action) }}</b>
               </span>
               <span v-if="i < (f.stepsParsed || []).length - 1" class="nv-step-arrow">→</span>
             </template>
-            <span v-if="!(f.stepsParsed || []).length" class="nv-flow-step"><b>未配置步骤</b></span>
+            <span v-if="!(f.stepsParsed || []).length" class="nv-flow-step"><b>{{ $t('nurture.noSteps') }}</b></span>
           </div>
         </article>
       </div>
@@ -90,17 +90,17 @@
 
     <!-- ── 评分规则：按类型分组 + 分值权重条 ── -->
     <div v-if="tab === 'scoreRules'">
-      <p class="nv-section-hint">属性分 + 行为分叠加，达到 MQL 阈值自动判定（全局配置可调）</p>
+      <p class="nv-section-hint">{{ $t('nurture.scoreHintText') }}</p>
       <div v-if="scoreRules.length === 0" class="nv-empty">
         <div class="nv-empty-icon">⚖</div>
-        <p>暂无评分规则</p>
-        <span>规则决定线索热度，是分级与 MQL 判定的依据</span>
+        <p>{{ $t('nurture.emptyScoreRules') }}</p>
+        <span>{{ $t('nurture.emptyScoreRulesHint') }}</span>
       </div>
       <div v-for="kind in ['attribute', 'behavior']" :key="kind" class="nv-rule-group">
         <h3 class="nv-rule-group-title">
           <span class="nv-rule-kind-dot" :class="kind"></span>
-          {{ kind === 'attribute' ? '属性规则' : '行为规则' }}
-          <em>{{ scoreRules.filter(r => r.kind === kind).length }} 条</em>
+          {{ kind === 'attribute' ? $t('nurture.attrRuleLabel') : $t('nurture.behaviorRuleLabel') }}
+          <em>{{ $t('nurture.ruleCountUnit', { count: scoreRules.filter(r => r.kind === kind).length }) }}</em>
         </h3>
         <div class="nv-rule-cards">
           <article v-for="r in scoreRules.filter(x => x.kind === kind)" :key="r.id" class="nv-rule-card" :class="{ off: !r.isActive }">
@@ -112,12 +112,12 @@
             <p class="nv-rule-meta">
               <code>{{ r.field }}</code>
               <span v-if="kind === 'attribute'">{{ opLabel(r.op) }} {{ r.value || '' }}</span>
-              <span v-else>行为事件触发</span>
+              <span v-else>{{ $t('nurture.behaviorEventText') }}</span>
             </p>
             <footer>
-              <span class="badge" :class="r.isActive ? 'badge-success' : 'badge-default'">{{ r.isActive ? '启用' : '停用' }}</span>
+              <span class="badge" :class="r.isActive ? 'badge-success' : 'badge-default'">{{ r.isActive ? $t('nurture.enable') : $t('nurture.disable') }}</span>
               <span class="nv-rule-actions">
-                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openScoreRuleEdit(r)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openScoreRuleEdit(r)">{{ $t('common.edit') }}</button>
                 <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteScoreRule(r)">✕</button>
               </span>
             </footer>
@@ -130,18 +130,18 @@
     <div v-if="tab === 'assignRules'">
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>规则名称</th><th>方式</th><th>匹配条件</th><th>候选销售</th><th>优先级</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('nurture.ruleName') }}</th><th>{{ $t('nurture.assignMethod') }}</th><th>{{ $t('nurture.matchCondition') }}</th><th>{{ $t('nurture.candidateSales') }}</th><th>{{ $t('nurture.priority') }}</th><th>{{ $t('common.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="assignRules.length === 0"><td colspan="7" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无分配规则（未配置时新线索进公海池）</td></tr>
+            <tr v-if="assignRules.length === 0"><td colspan="7" style="text-align:center;padding:32px;color:var(--text-tertiary)">{{ $t('nurture.emptyAssignText') }}</td></tr>
             <tr v-for="r in assignRules" :key="r.id">
               <td>{{ r.name }}</td>
               <td><span class="badge badge-info">{{ assignTypeLabel(r.type) }}</span></td>
               <td style="font-size:13px;">{{ matchDesc(r) }}</td>
               <td style="font-size:13px;">{{ userNames(r.userIds) }}</td>
               <td>{{ r.priority }}</td>
-              <td><span class="badge" :class="r.isActive ? 'badge-success' : 'badge-default'">{{ r.isActive ? '启用' : '停用' }}</span></td>
+              <td><span class="badge" :class="r.isActive ? 'badge-success' : 'badge-default'">{{ r.isActive ? $t('nurture.enable') : $t('nurture.disable') }}</span></td>
               <td style="white-space:nowrap;">
-                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openAssignRuleEdit(r)">编辑</button>
+                <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openAssignRuleEdit(r)">{{ $t('common.edit') }}</button>
                 <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteAssignRule(r)">✕</button>
               </td>
             </tr>
@@ -155,75 +155,75 @@
       <div class="card" style="padding:20px;">
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">每人每日公海领取上限（条）</label>
+            <label class="form-label">{{ $t('nurture.claimDailyLimitLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.claimDailyLimit" />
           </div>
           <div class="form-group">
-            <label class="form-label">未跟进自动回收天数</label>
+            <label class="form-label">{{ $t('nurture.reclaimDaysLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.reclaimDays" />
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">评分衰减：无互动天数</label>
+            <label class="form-label">{{ $t('nurture.decayDaysLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayDays" />
           </div>
           <div class="form-group">
-            <label class="form-label">衰减比例（%）</label>
+            <label class="form-label">{{ $t('nurture.decayPercentLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayPercent" />
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">二级衰减：无互动天数</label>
+            <label class="form-label">{{ $t('nurture.decayL2DaysLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayL2Days" />
           </div>
           <div class="form-group">
-            <label class="form-label">二级衰减比例（%）</label>
+            <label class="form-label">{{ $t('nurture.decayL2PercentLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayL2Percent" />
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">三级衰减：无互动天数</label>
+            <label class="form-label">{{ $t('nurture.decayL3DaysLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayL3Days" />
           </div>
           <div class="form-group">
-            <label class="form-label">三级衰减比例（%）</label>
+            <label class="form-label">{{ $t('nurture.decayL3PercentLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.decayL3Percent" />
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">三级衰减后转入冷池</label>
+            <label class="form-label">{{ $t('nurture.coldPoolTransferLabel') }}</label>
             <select class="form-input" v-model="cfg.coldPoolEnabled">
-              <option :value="true">启用</option>
-              <option :value="false">停用</option>
+              <option :value="true">{{ $t('nurture.enable') }}</option>
+              <option :value="false">{{ $t('nurture.disable') }}</option>
             </select>
           </div>
           <div class="form-group"></div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">MQL 判定分数线</label>
+            <label class="form-label">{{ $t('nurture.mqlScoreLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.mqlScore" />
           </div>
           <div class="form-group">
-            <label class="form-label">培育毕业分数线</label>
+            <label class="form-label">{{ $t('nurture.graduateScoreLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.graduateScore" />
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">热线索分数线（hot）</label>
+            <label class="form-label">{{ $t('nurture.hotScoreLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.hotScore" />
           </div>
           <div class="form-group">
-            <label class="form-label">温线索分数线（warm）</label>
+            <label class="form-label">{{ $t('nurture.warmScoreLabel') }}</label>
             <input class="form-input" type="number" v-model.number="cfg.warmScore" />
           </div>
         </div>
-        <button class="btn btn-primary" v-perm="'lead:edit'" @click="saveCfg">保存配置</button>
+        <button class="btn btn-primary" v-perm="'lead:edit'" @click="saveCfg">{{ $t('nurture.saveConfig') }}</button>
       </div>
     </div>
 
@@ -251,9 +251,9 @@
 
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>渠道（二级来源）</th><th>投入成本</th><th>线索数</th><th>转化数</th><th>CAC（获客成本）</th></tr></thead>
+          <thead><tr><th>{{ $t('nurture.channelSource') }}</th><th>{{ $t('nurture.costInvested') }}</th><th>{{ $t('nurture.leadCountCol') }}</th><th>{{ $t('nurture.conversionCount') }}</th><th>{{ $t('nurture.cac') }}</th></tr></thead>
           <tbody>
-            <tr v-if="!(funnel.channelCosts || []).length"><td colspan="5" style="text-align:center;padding:20px;color:var(--text-tertiary)">暂无活动成本数据（在活动管理中录入实际成本）</td></tr>
+            <tr v-if="!(funnel.channelCosts || []).length"><td colspan="5" style="text-align:center;padding:20px;color:var(--text-tertiary)">{{ $t('nurture.noCostText') }}</td></tr>
             <tr v-for="row in funnel.channelCosts || []" :key="row.channel">
               <td>{{ row.channel }}</td>
               <td>¥{{ Number(row.cost).toLocaleString() }}</td>
@@ -270,8 +270,8 @@
     <div v-if="tab === 'execs'">
       <div v-if="execs.length === 0" class="nv-empty">
         <div class="nv-empty-icon">▤</div>
-        <p>暂无执行记录</p>
-        <span>线索纳入培育流程后，每一步动作的执行都会记录在此</span>
+        <p>{{ $t('nurture.emptyExecs') }}</p>
+        <span>{{ $t('nurture.emptyExecsHint') }}</span>
       </div>
       <ol v-else class="nv-timeline">
         <li v-for="e in execs" :key="e.id" class="nv-tl-item">
@@ -279,10 +279,10 @@
           <div class="nv-tl-card">
             <header>
               <router-link :to="`/leads/${e.leadId}`" class="table-link">{{ e.leadCompany || e.leadId }}</router-link>
-              <span class="nv-tl-flow">{{ e.flowName }} · 步骤 {{ e.stepIndex + 1 }}</span>
+              <span class="nv-tl-flow">{{ e.flowName }} · {{ $t('nurture.stepText', { index: e.stepIndex + 1 }) }}</span>
               <span class="badge" :class="execBadge(e.status)">{{ execLabel(e.status) }}</span>
               <span class="nv-tl-time">{{ e.nextActionAt || '' }}</span>
-              <button v-if="e.status === 'scheduled'" class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="runExec(e)">立即执行</button>
+              <button v-if="e.status === 'scheduled'" class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="runExec(e)">{{ $t('nurture.runNowBtn') }}</button>
             </header>
             <div v-if="parseLog(e.log).length" class="nv-tl-log">
               <div v-for="(line, i) in parseLog(e.log).slice(-3)" :key="i">{{ line }}</div>
@@ -295,41 +295,41 @@
     <!-- ── 培育内容库（#34）── -->
     <div v-if="tab === 'contents'">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;">
-        <div class="stat-card"><div class="stat-num">{{ contentStats.contentCount ?? '—' }}</div><div class="stat-label">内容总数</div></div>
-        <div class="stat-card"><div class="stat-num">{{ contentStats.totalSend ?? 0 }}</div><div class="stat-label">累计发送</div></div>
-        <div class="stat-card"><div class="stat-num">{{ contentStats.totalOpen ?? 0 }}</div><div class="stat-label">累计打开</div></div>
-        <div class="stat-card"><div class="stat-num">{{ contentStats.openRate ?? 0 }}%</div><div class="stat-label">打开率</div></div>
-        <div class="stat-card"><div class="stat-num">{{ contentStats.totalLead ?? 0 }}</div><div class="stat-label">带来线索</div></div>
+        <div class="stat-card"><div class="stat-num">{{ contentStats.contentCount ?? '—' }}</div><div class="stat-label">{{ $t('nurture.contentTotalLabel') }}</div></div>
+        <div class="stat-card"><div class="stat-num">{{ contentStats.totalSend ?? 0 }}</div><div class="stat-label">{{ $t('nurture.totalSendLabel') }}</div></div>
+        <div class="stat-card"><div class="stat-num">{{ contentStats.totalOpen ?? 0 }}</div><div class="stat-label">{{ $t('nurture.totalOpenLabel') }}</div></div>
+        <div class="stat-card"><div class="stat-num">{{ contentStats.openRate ?? 0 }}%</div><div class="stat-label">{{ $t('nurture.openRateLabel') }}</div></div>
+        <div class="stat-card"><div class="stat-num">{{ contentStats.totalLead ?? 0 }}</div><div class="stat-label">{{ $t('nurture.bringLeadsLabel') }}</div></div>
       </div>
       <div class="customer-filters" style="margin-bottom:12px;">
-        <div class="filter-chip" :class="{ active: contentStage === '' }" @click="contentStage = ''; loadContents()">全部</div>
-        <div class="filter-chip" :class="{ active: contentStage === 'awareness' }" @click="contentStage = 'awareness'; loadContents()">认知</div>
-        <div class="filter-chip" :class="{ active: contentStage === 'consideration' }" @click="contentStage = 'consideration'; loadContents()">考虑</div>
-        <div class="filter-chip" :class="{ active: contentStage === 'decision' }" @click="contentStage = 'decision'; loadContents()">决策</div>
+        <div class="filter-chip" :class="{ active: contentStage === '' }" @click="contentStage = ''; loadContents()">{{ $t('nurture.allFilter') }}</div>
+        <div class="filter-chip" :class="{ active: contentStage === 'awareness' }" @click="contentStage = 'awareness'; loadContents()">{{ $t('nurture.stageAwareness') }}</div>
+        <div class="filter-chip" :class="{ active: contentStage === 'consideration' }" @click="contentStage = 'consideration'; loadContents()">{{ $t('nurture.stageConsideration') }}</div>
+        <div class="filter-chip" :class="{ active: contentStage === 'decision' }" @click="contentStage = 'decision'; loadContents()">{{ $t('nurture.stageDecision') }}</div>
         <div style="flex:1"></div>
-        <button class="btn btn-outline btn-sm" v-perm="'lead:edit'" @click="simulateNurtureOpens">模拟打开 ×3</button>
+        <button class="btn btn-outline btn-sm" v-perm="'lead:edit'" @click="simulateNurtureOpens">{{ $t('nurture.simulateOpensBtn') }}</button>
       </div>
       <div v-if="contents.length === 0" class="nv-empty">
         <div class="nv-empty-icon">✎</div>
-        <p>暂无培育内容</p>
-        <span>按「认知 → 考虑 → 决策」三阶段准备内容，培育动作会自动触达</span>
+        <p>{{ $t('nurture.emptyContents') }}</p>
+        <span>{{ $t('nurture.emptyContentsHint') }}</span>
       </div>
       <div v-else class="nv-content-grid">
         <article v-for="n in contents" :key="n.id" class="nv-content-card" :class="{ off: !n.isActive }">
           <header>
             <span class="nv-content-stage" :class="n.stage">{{ stageLabel(n.stage) }}</span>
-            <span class="badge" :class="n.isActive ? 'badge-success' : 'badge-default'">{{ n.isActive ? '启用' : '停用' }}</span>
+            <span class="badge" :class="n.isActive ? 'badge-success' : 'badge-default'">{{ n.isActive ? $t('nurture.enable') : $t('nurture.disable') }}</span>
           </header>
           <strong class="nv-content-title">{{ n.title }}</strong>
-          <p class="nv-content-excerpt">{{ (n.content || '').slice(0, 56) || '暂无文案摘要' }}</p>
+          <p class="nv-content-excerpt">{{ (n.content || '').slice(0, 56) || $t('nurture.noSummary') }}</p>
           <div class="nv-content-stats">
-            <span><b>{{ n.sendCount || 0 }}</b>发送</span>
-            <span><b>{{ n.openCount || 0 }}</b>打开</span>
-            <span><b>{{ n.leadCount || 0 }}</b>留资</span>
+            <span><b>{{ n.sendCount || 0 }}</b>{{ $t('nurture.sendUnit') }}</span>
+            <span><b>{{ n.openCount || 0 }}</b>{{ $t('nurture.openUnit') }}</span>
+            <span><b>{{ n.leadCount || 0 }}</b>{{ $t('nurture.leadUnit') }}</span>
             <span class="nv-content-channel">{{ channelLabel(n.channel) }}</span>
           </div>
           <footer>
-            <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openContentEdit(n)">编辑</button>
+            <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openContentEdit(n)">{{ $t('common.edit') }}</button>
             <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="deleteContent(n)">✕</button>
           </footer>
         </article>
@@ -338,20 +338,20 @@
 
     <!-- ── 冷池（#48）── -->
     <div v-if="tab === 'coldPool'">
-      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">连续 90 天无互动并完成三级衰减的线索自动转入冷池；激活后重置衰减档位并通知负责人。</p>
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">{{ $t('nurture.coldPoolDescText') }}</p>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>公司</th><th>联系人</th><th>负责人</th><th>评分</th><th>进入冷池时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('nurture.companyCol') }}</th><th>{{ $t('nurture.contactCol') }}</th><th>{{ $t('nurture.ownerCol') }}</th><th>{{ $t('nurture.scoreColLabel') }}</th><th>{{ $t('nurture.coldPoolTimeCol') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="coldLeads.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">冷池暂无线索</td></tr>
+            <tr v-if="coldLeads.length === 0"><td colspan="6" style="text-align:center;padding:32px;color:var(--text-tertiary)">{{ $t('nurture.coldPoolEmptyText') }}</td></tr>
             <tr v-for="l in coldLeads" :key="l.id">
               <td><router-link :to="`/leads/${l.id}`" class="table-link">{{ l.companyName }}</router-link></td>
               <td>{{ l.contactName || '—' }}</td>
-              <td>{{ l.owner || '公海' }}</td>
+              <td>{{ l.owner || $t('nurture.publicPoolLabel') }}</td>
               <td>{{ l.score }}</td>
               <td style="font-size:13px;">{{ l.coldAt || '—' }}</td>
               <td>
-                <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="reviveLead(l)">激活</button>
+                <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="reviveLead(l)">{{ $t('nurture.activateBtn') }}</button>
               </td>
             </tr>
           </tbody>
@@ -364,42 +364,42 @@
       <div v-if="showFlowEdit" class="modal-overlay" @click.self="showFlowEdit = false">
         <div class="modal nf-modal">
           <div class="modal-header">
-            <h3>{{ flowForm.id ? '编辑培育流程' : '新建培育流程' }}</h3>
+            <h3>{{ flowForm.id ? $t('nurture.editFlow') : $t('nurture.newFlow') }}</h3>
             <button class="btn-ghost btn-icon" @click="showFlowEdit = false">✕</button>
           </div>
 
           <!-- 实时旅程预览:所见即所得 -->
           <div class="nf-preview">
-            <span class="nf-preview-label">旅程预览</span>
+            <span class="nf-preview-label">{{ $t('nurture.journeyPreviewLabel') }}</span>
             <div class="nf-preview-track">
               <span class="nf-preview-trigger">{{ triggerLabel(flowForm.triggerType) }}</span>
               <template v-for="(s, i) in steps" :key="i">
                 <span class="nf-preview-arrow">→</span>
-                <span class="nf-preview-step">+{{ s.delay_days }}天 {{ actionLabel(s.action) }}</span>
+                <span class="nf-preview-step">+{{ s.delay_days }}{{ $t('nurture.daysSuffix') }} {{ actionLabel(s.action) }}</span>
               </template>
-              <span v-if="!steps.length" class="nf-preview-step dim">尚未添加步骤</span>
+              <span v-if="!steps.length" class="nf-preview-step dim">{{ $t('nurture.noStepsAddedText') }}</span>
             </div>
           </div>
 
           <div class="modal-body">
             <!-- ① 基本信息 -->
             <section class="nf-section">
-              <h4 class="nf-section-title">基本信息</h4>
+              <h4 class="nf-section-title">{{ $t('nurture.basicInfo') }}</h4>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">流程名称 *</label>
-                  <input class="form-input" v-model="flowForm.name" placeholder="如：温线索标准培育" />
+                  <label class="form-label">{{ $t('nurture.flowNameRequired') }}</label>
+                  <input class="form-input" v-model="flowForm.name" :placeholder="$t('nurture.flowNamePlaceholder')" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">描述</label>
-                  <input class="form-input" v-model="flowForm.description" placeholder="一句话说明流程意图（可选）" />
+                  <label class="form-label">{{ $t('nurture.desc') }}</label>
+                  <input class="form-input" v-model="flowForm.description" :placeholder="$t('nurture.descPlaceholder')" />
                 </div>
               </div>
             </section>
 
             <!-- ② 触发条件:卡片式选择 -->
             <section class="nf-section">
-              <h4 class="nf-section-title">触发条件 <em>线索何时进入本流程</em></h4>
+              <h4 class="nf-section-title">{{ $t('nurture.triggerConditionTitle') }} <em>{{ $t('nurture.triggerHintText') }}</em></h4>
               <div class="nf-trigger-grid">
                 <button v-for="tr in triggerOptions" :key="tr.value" type="button" class="nf-trigger-card"
                   :class="{ active: flowForm.triggerType === tr.value }" @click="flowForm.triggerType = tr.value">
@@ -410,23 +410,23 @@
               </div>
               <!-- 触发参数:跟随所选卡片 -->
               <div v-if="flowForm.triggerType === 'score'" class="nf-trigger-cfg">
-                <label class="form-label">评分区间</label>
+                <label class="form-label">{{ $t('nurture.scoreRangeLabel') }}</label>
                 <div class="nf-cfg-inline">
-                  <input class="form-input" type="number" v-model.number="triggerCfg.min_score" placeholder="最低分" />
+                  <input class="form-input" type="number" v-model.number="triggerCfg.min_score" :placeholder="$t('nurture.minScorePlaceholder')" />
                   <span class="nf-cfg-sep">—</span>
-                  <input class="form-input" type="number" v-model.number="triggerCfg.max_score" placeholder="最高分（0=不限）" />
+                  <input class="form-input" type="number" v-model.number="triggerCfg.max_score" :placeholder="$t('nurture.maxScorePlaceholder')" />
                 </div>
               </div>
               <div v-else-if="flowForm.triggerType === 'behavior'" class="nf-trigger-cfg">
-                <label class="form-label">触发行为</label>
+                <label class="form-label">{{ $t('nurture.triggerBehaviorLabel') }}</label>
                 <select class="form-input" v-model="triggerCfg.behavior">
-                  <option value="page_view">浏览官网</option>
-                  <option value="pricing_view">浏览定价页</option>
-                  <option value="download">下载资料</option>
-                  <option value="event_attend">参加活动</option>
-                  <option value="inquiry">主动咨询</option>
-                  <option value="email_open">打开邮件</option>
-                  <option value="email_click">点击邮件链接</option>
+                  <option value="page_view">{{ $t('nurture.behaviorPageViewText') }}</option>
+                  <option value="pricing_view">{{ $t('nurture.behaviorPricingViewText') }}</option>
+                  <option value="download">{{ $t('nurture.behaviorDownloadText') }}</option>
+                  <option value="event_attend">{{ $t('nurture.behaviorEventAttendText') }}</option>
+                  <option value="inquiry">{{ $t('nurture.behaviorInquiryText') }}</option>
+                  <option value="email_open">{{ $t('nurture.behaviorEmailOpenText') }}</option>
+                  <option value="email_click">{{ $t('nurture.behaviorEmailClickText') }}</option>
                 </select>
               </div>
             </section>
@@ -434,69 +434,69 @@
             <!-- ③ 动作步骤:时间线编辑器 -->
             <section class="nf-section">
               <h4 class="nf-section-title">
-                动作步骤
-                <em>按时间顺序自动执行</em>
-                <button class="btn btn-outline btn-sm nf-add-step" type="button" @click="steps.push({ delay_days: 1, action: 'notify', config: {} })">+ 添加步骤</button>
+                {{ $t('nurture.actionStepsTitle') }}
+                <em>{{ $t('nurture.actionStepsHintText') }}</em>
+                <button class="btn btn-outline btn-sm nf-add-step" type="button" @click="steps.push({ delay_days: 1, action: 'notify', config: {} })">{{ $t('nurture.addStepBtn') }}</button>
               </h4>
               <ol v-if="steps.length" class="nf-steps">
                 <li v-for="(s, i) in steps" :key="i" class="nf-step">
                   <div class="nf-step-rail">
-                    <span class="nf-step-day">+{{ s.delay_days }}天</span>
+                    <span class="nf-step-day">+{{ s.delay_days }}{{ $t('nurture.daysSuffix') }}</span>
                     <span class="nf-step-line" v-if="i < steps.length - 1"></span>
                   </div>
                   <div class="nf-step-card">
                     <header class="nf-step-head">
                       <select class="form-input nf-step-action" v-model="s.action">
-                        <option value="notify">站内通知</option>
-                        <option value="todo">生成待办</option>
-                        <option value="score">评分调整</option>
-                        <option value="assign">转派</option>
-                        <option value="status">状态变更</option>
-                        <option value="send">消息触达</option>
-                        <option value="call">电话外呼</option>
-                        <option value="graduate">毕业</option>
+                        <option value="notify">{{ $t('nurture.actionNotify') }}</option>
+                        <option value="todo">{{ $t('nurture.actionTodo') }}</option>
+                        <option value="score">{{ $t('nurture.actionScore') }}</option>
+                        <option value="assign">{{ $t('nurture.actionAssign') }}</option>
+                        <option value="status">{{ $t('nurture.actionStatus') }}</option>
+                        <option value="send">{{ $t('nurture.actionSend') }}</option>
+                        <option value="call">{{ $t('nurture.actionCall') }}</option>
+                        <option value="graduate">{{ $t('nurture.actionGraduate') }}</option>
                       </select>
                       <label class="nf-step-delay">
-                        触发后
+                        {{ $t('nurture.afterTriggerLabel') }}
                         <input type="number" class="form-input" v-model.number="s.delay_days" min="0" />
-                        天执行
+                        {{ $t('nurture.daysExecuteLabel') }}
                       </label>
                       <button class="btn-ghost btn-sm nf-step-del" type="button" @click="steps.splice(i, 1)" :disabled="steps.length <= 1">✕</button>
                     </header>
                     <div class="nf-step-cfg">
-                      <input class="form-input" v-if="s.action === 'notify'" v-model="s.config.content" placeholder="通知内容" />
+                      <input class="form-input" v-if="s.action === 'notify'" v-model="s.config.content" :placeholder="$t('nurture.notifyPlaceholder')" />
                       <div v-else-if="s.action === 'send'" class="nf-cfg-inline">
                         <select class="form-input" style="flex:0 0 90px;" v-model="s.config.channel">
-                          <option value="sms">短信</option><option value="email">邮件</option><option value="wechat">微信</option>
+                          <option value="sms">{{ $t('nurture.sms') }}</option><option value="email">{{ $t('nurture.email') }}</option><option value="wechat">{{ $t('nurture.wechat') }}</option>
                         </select>
                         <select class="form-input" style="flex:0 0 170px;" v-model="s.config.contentId">
-                          <option value="">内容库：不使用</option>
+                          <option value="">{{ $t('nurture.contentLibNone') }}</option>
                           <option v-for="n in activeContents" :key="n.id" :value="n.id">[{{ stageLabel(n.stage) }}] {{ n.title }}</option>
                         </select>
-                        <input class="form-input" v-model="s.config.content" placeholder="触达文案（空=内容库/默认）" />
+                        <input class="form-input" v-model="s.config.content" :placeholder="$t('nurture.reachCopyPlaceholder2')" />
                       </div>
-                      <input class="form-input" v-else-if="s.action === 'call'" v-model="s.config.taskName" placeholder="外呼任务名（空=SDR电话培育-公司名）" />
-                      <input class="form-input" v-else-if="s.action === 'todo'" v-model="s.config.text" placeholder="待办内容" />
-                      <input class="form-input" v-else-if="s.action === 'score'" type="number" v-model.number="s.config.points" placeholder="分值（可负）" />
-                      <input class="form-input" v-else-if="s.action === 'status'" v-model="s.config.status" placeholder="new/assigned/following" />
-                      <input class="form-input" v-else-if="s.action === 'assign'" v-model="s.config.userId" placeholder="转派用户ID（空=按规则）" />
-                      <div v-else class="nf-cfg-none">此动作无需参数</div>
+                      <input class="form-input" v-else-if="s.action === 'call'" v-model="s.config.taskName" :placeholder="$t('nurture.callTaskPlaceholder')" />
+                      <input class="form-input" v-else-if="s.action === 'todo'" v-model="s.config.text" :placeholder="$t('nurture.todoPlaceholder')" />
+                      <input class="form-input" v-else-if="s.action === 'score'" type="number" v-model.number="s.config.points" :placeholder="$t('nurture.scorePointsPlaceholder')" />
+                      <input class="form-input" v-else-if="s.action === 'status'" v-model="s.config.status" :placeholder="$t('nurture.statusPlaceholder')" />
+                      <input class="form-input" v-else-if="s.action === 'assign'" v-model="s.config.userId" :placeholder="$t('nurture.assignUserPlaceholder')" />
+                      <div v-else class="nf-cfg-none">{{ $t('nurture.noParamsText') }}</div>
                     </div>
                   </div>
                 </li>
               </ol>
               <div v-else class="nf-empty" style="padding:24px">
-                <p>暂无步骤</p>
-                <span>至少添加一个动作,线索纳入后将按设定天数自动执行</span>
+                <p>{{ $t('nurture.emptyStepsTitle') }}</p>
+                <span>{{ $t('nurture.emptyStepsHintText') }}</span>
               </div>
             </section>
           </div>
 
           <div class="modal-footer">
-            <span class="nf-footer-hint">{{ steps.length }} 个步骤 · 总跨度 {{ totalDays }} 天</span>
+            <span class="nf-footer-hint">{{ $t('nurture.stepsCountFooter', { count: steps.length, days: totalDays }) }}</span>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-outline" @click="showFlowEdit = false">取消</button>
-              <button class="btn btn-primary" @click="saveFlow" :disabled="!flowForm.name || !steps.length">保存流程</button>
+              <button class="btn btn-outline" @click="showFlowEdit = false">{{ $t('common.cancel') }}</button>
+              <button class="btn btn-primary" @click="saveFlow" :disabled="!flowForm.name || !steps.length">{{ $t('nurture.saveFlowBtn') }}</button>
             </div>
           </div>
         </div>
@@ -508,69 +508,69 @@
       <div v-if="showScoreRule" class="modal-overlay" @click.self="showScoreRule = false">
         <div class="modal" style="width:480px;">
           <div class="modal-header">
-            <h3>{{ scoreRuleForm.id ? '编辑评分规则' : '新建评分规则' }}</h3>
+            <h3>{{ scoreRuleForm.id ? $t('nurture.editScoreRule') : $t('nurture.newScoreRule') }}</h3>
             <button class="btn-ghost btn-icon" @click="showScoreRule = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">规则名称 *</label>
+                <label class="form-label">{{ $t('nurture.ruleNameRequiredLabel') }}</label>
                 <input class="form-input" v-model="scoreRuleForm.name" />
               </div>
               <div class="form-group">
-                <label class="form-label">类型</label>
+                <label class="form-label">{{ $t('nurture.typeLabel') }}</label>
                 <select class="form-input" v-model="scoreRuleForm.kind">
-                  <option value="attribute">属性规则</option>
-                  <option value="behavior">行为规则</option>
+                  <option value="attribute">{{ $t('nurture.attrRuleLabel') }}</option>
+                  <option value="behavior">{{ $t('nurture.behaviorRuleLabel') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row" v-if="scoreRuleForm.kind === 'attribute'">
               <div class="form-group">
-                <label class="form-label">线索字段</label>
+                <label class="form-label">{{ $t('nurture.fieldLabel') }}</label>
                 <select class="form-input" v-model="scoreRuleForm.field">
-                  <option value="industry">行业</option>
-                  <option value="scale">规模</option>
-                  <option value="region">区域</option>
-                  <option value="demand">需求描述</option>
-                  <option value="validated">已验证</option>
+                  <option value="industry">{{ $t('nurture.fieldIndustry') }}</option>
+                  <option value="scale">{{ $t('nurture.fieldScaleLabel') }}</option>
+                  <option value="region">{{ $t('nurture.fieldRegion') }}</option>
+                  <option value="demand">{{ $t('nurture.fieldDemandLabel') }}</option>
+                  <option value="validated">{{ $t('nurture.fieldValidatedLabel') }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">匹配方式</label>
+                <label class="form-label">{{ $t('nurture.matchMethodLabel') }}</label>
                 <select class="form-input" v-model="scoreRuleForm.op">
-                  <option value="not_empty">非空</option>
-                  <option value="eq">等于</option>
-                  <option value="contains">包含</option>
+                  <option value="not_empty">{{ $t('nurture.opNotEmpty') }}</option>
+                  <option value="eq">{{ $t('nurture.opEq') }}</option>
+                  <option value="contains">{{ $t('nurture.opContains') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group" v-if="scoreRuleForm.kind === 'behavior'">
-              <label class="form-label">行为类型</label>
+              <label class="form-label">{{ $t('nurture.behaviorTypeLabel') }}</label>
               <select class="form-input" v-model="scoreRuleForm.field">
-                <option value="page_view">浏览官网</option>
-                <option value="pricing_view">浏览定价页</option>
-                <option value="download">下载资料</option>
-                <option value="event_attend">参加活动</option>
-                <option value="inquiry">主动咨询</option>
-                <option value="email_open">打开邮件</option>
-                <option value="email_click">点击邮件链接</option>
+                <option value="page_view">{{ $t('nurture.behaviorPageViewText') }}</option>
+                <option value="pricing_view">{{ $t('nurture.behaviorPricingViewText') }}</option>
+                <option value="download">{{ $t('nurture.behaviorDownloadText') }}</option>
+                <option value="event_attend">{{ $t('nurture.behaviorEventAttendText') }}</option>
+                <option value="inquiry">{{ $t('nurture.behaviorInquiryText') }}</option>
+                <option value="email_open">{{ $t('nurture.behaviorEmailOpenText') }}</option>
+                <option value="email_click">{{ $t('nurture.behaviorEmailClickText') }}</option>
               </select>
             </div>
             <div class="form-row" v-if="scoreRuleForm.kind === 'attribute' && scoreRuleForm.op !== 'not_empty'">
               <div class="form-group">
-                <label class="form-label">匹配值</label>
+                <label class="form-label">{{ $t('nurture.matchValueLabel') }}</label>
                 <input class="form-input" v-model="scoreRuleForm.value" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">分值</label>
+              <label class="form-label">{{ $t('nurture.scoreValueLabel') }}</label>
               <input class="form-input" type="number" v-model.number="scoreRuleForm.score" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showScoreRule = false">取消</button>
-            <button class="btn btn-primary" @click="saveScoreRule" :disabled="!scoreRuleForm.name || !scoreRuleForm.field">保存</button>
+            <button class="btn btn-outline" @click="showScoreRule = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="saveScoreRule" :disabled="!scoreRuleForm.name || !scoreRuleForm.field">{{ $t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -581,45 +581,45 @@
       <div v-if="showAssignRule" class="modal-overlay" @click.self="showAssignRule = false">
         <div class="modal" style="width:520px;">
           <div class="modal-header">
-            <h3>{{ assignRuleForm.id ? '编辑分配规则' : '新建分配规则' }}</h3>
+            <h3>{{ assignRuleForm.id ? $t('nurture.editAssignRule') : $t('nurture.newAssignRule') }}</h3>
             <button class="btn-ghost btn-icon" @click="showAssignRule = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">规则名称 *</label>
+                <label class="form-label">{{ $t('nurture.ruleNameRequiredLabel') }}</label>
                 <input class="form-input" v-model="assignRuleForm.name" />
               </div>
               <div class="form-group">
-                <label class="form-label">分配方式</label>
+                <label class="form-label">{{ $t('nurture.assignTypeLabel2') }}</label>
                 <select class="form-input" v-model="assignRuleForm.type">
-                  <option value="round_robin">轮询</option>
-                  <option value="load">按负载</option>
-                  <option value="region">按区域</option>
-                  <option value="industry">按行业</option>
+                  <option value="round_robin">{{ $t('nurture.assignRoundRobin') }}</option>
+                  <option value="load">{{ $t('nurture.assignLoad') }}</option>
+                  <option value="region">{{ $t('nurture.assignRegion') }}</option>
+                  <option value="industry">{{ $t('nurture.assignIndustry') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row" v-if="assignRuleForm.type === 'region' || assignRuleForm.type === 'industry'">
               <div class="form-group">
-                <label class="form-label">匹配值（线索{{ assignRuleForm.type === 'region' ? '区域' : '行业' }}包含）</label>
-                <input class="form-input" v-model="assignMatch.value" placeholder="如：华东 / 制造" />
+                <label class="form-label">{{ $t('nurture.matchValueIncludeLabel', { field: assignRuleForm.type === 'region' ? $t('nurture.fieldRegion') : $t('nurture.fieldIndustry') }) }}</label>
+                <input class="form-input" v-model="assignMatch.value" :placeholder="$t('nurture.matchValuePlaceholder')" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">候选销售（多选）</label>
+              <label class="form-label">{{ $t('nurture.candidateSalesLabel') }}</label>
               <select class="form-input" multiple size="5" v-model="assignRuleForm.selectedUsers">
                 <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}（{{ u.username }}）</option>
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">优先级（数字越小越先匹配）</label>
+              <label class="form-label">{{ $t('nurture.priorityHintLabel') }}</label>
               <input class="form-input" type="number" v-model.number="assignRuleForm.priority" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showAssignRule = false">取消</button>
-            <button class="btn btn-primary" @click="saveAssignRule" :disabled="!assignRuleForm.name || !assignRuleForm.selectedUsers.length">保存</button>
+            <button class="btn btn-outline" @click="showAssignRule = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="saveAssignRule" :disabled="!assignRuleForm.name || !assignRuleForm.selectedUsers.length">{{ $t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -630,21 +630,21 @@
       <div v-if="showEnroll" class="modal-overlay" @click.self="showEnroll = false">
         <div class="modal" style="width:420px;">
           <div class="modal-header">
-            <h3>纳入培育：{{ enrollFlow?.name }}</h3>
+            <h3>{{ $t('nurture.enrollTitle', { name: enrollFlow?.name }) }}</h3>
             <button class="btn-ghost btn-icon" @click="showEnroll = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label">选择线索（未转化、未在培育中）</label>
+              <label class="form-label">{{ $t('nurture.selectLeadLabel') }}</label>
               <select class="form-input" v-model="enrollLeadId">
-                <option value="">请选择</option>
-                <option v-for="l in enrollableLeads" :key="l.id" :value="l.id">{{ l.companyName }}（评分 {{ l.score }}）</option>
+                <option value="">{{ $t('nurture.pleaseSelect') }}</option>
+                <option v-for="l in enrollableLeads" :key="l.id" :value="l.id">{{ l.companyName }}({{ $t('nurture.leadScoreDisplay', { score: l.score }) }})</option>
               </select>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showEnroll = false">取消</button>
-            <button class="btn btn-primary" @click="doEnroll" :disabled="!enrollLeadId">确认纳入</button>
+            <button class="btn btn-outline" @click="showEnroll = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="doEnroll" :disabled="!enrollLeadId">{{ $t('nurture.confirmEnrollBtn') }}</button>
           </div>
         </div>
       </div>
@@ -655,58 +655,58 @@
       <div v-if="showContentEdit" class="modal-overlay" @click.self="showContentEdit = false">
         <div class="modal" style="width:560px;">
           <div class="modal-header">
-            <h3>{{ contentForm.id ? '编辑培育内容' : '新建培育内容' }}</h3>
+            <h3>{{ contentForm.id ? $t('nurture.editContent') : $t('nurture.newContent') }}</h3>
             <button class="btn-ghost btn-icon" @click="showContentEdit = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label">标题 *</label>
-              <input class="form-input" v-model="contentForm.title" placeholder="如：制造业数字化转型白皮书" />
+              <label class="form-label">{{ $t('nurture.titleRequiredLabel') }}</label>
+              <input class="form-input" v-model="contentForm.title" :placeholder="$t('nurture.titlePlaceholder')" />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">培育阶段</label>
+                <label class="form-label">{{ $t('nurture.nurtureStageLabel') }}</label>
                 <select class="form-input" v-model="contentForm.stage">
-                  <option value="awareness">认知</option>
-                  <option value="consideration">考虑</option>
-                  <option value="decision">决策</option>
+                  <option value="awareness">{{ $t('nurture.stageAwareness') }}</option>
+                  <option value="consideration">{{ $t('nurture.stageConsideration') }}</option>
+                  <option value="decision">{{ $t('nurture.stageDecision') }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">适用渠道</label>
+                <label class="form-label">{{ $t('nurture.applyChannelLabel') }}</label>
                 <select class="form-input" v-model="contentForm.channel">
-                  <option value="all">全渠道</option>
-                  <option value="sms">短信</option>
-                  <option value="email">邮件</option>
-                  <option value="wechat">微信</option>
+                  <option value="all">{{ $t('nurture.channelAll') }}</option>
+                  <option value="sms">{{ $t('nurture.channelSms') }}</option>
+                  <option value="email">{{ $t('nurture.channelEmail') }}</option>
+                  <option value="wechat">{{ $t('nurture.channelWechat') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">触达文案</label>
-              <textarea class="form-input" rows="4" v-model="contentForm.content" placeholder="培育 send 步骤选用本内容时以此文案发送"></textarea>
+              <label class="form-label">{{ $t('nurture.reachCopyContentLabel') }}</label>
+              <textarea class="form-input" rows="4" v-model="contentForm.content" :placeholder="$t('nurture.reachCopyContentPlaceholder')"></textarea>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">内容链接</label>
+                <label class="form-label">{{ $t('nurture.contentLinkLabel') }}</label>
                 <input class="form-input" v-model="contentForm.url" placeholder="https://..." />
               </div>
               <div class="form-group">
-                <label class="form-label">状态</label>
+                <label class="form-label">{{ $t('nurture.stateLabel') }}</label>
                 <select class="form-input" v-model="contentForm.isActive">
-                  <option :value="true">启用</option>
-                  <option :value="false">停用</option>
+                  <option :value="true">{{ $t('nurture.enable') }}</option>
+                  <option :value="false">{{ $t('nurture.disable') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">备注</label>
+              <label class="form-label">{{ $t('nurture.notesLabel') }}</label>
               <input class="form-input" v-model="contentForm.notes" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showContentEdit = false">取消</button>
-            <button class="btn btn-primary" @click="saveContent" :disabled="!contentForm.title">保存</button>
+            <button class="btn btn-outline" @click="showContentEdit = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="saveContent" :disabled="!contentForm.title">{{ $t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -716,10 +716,12 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
 
+const { t } = useI18n()
 const toast = useToast()
 const tab = ref('flows')
 const flows = ref([])
@@ -752,35 +754,35 @@ const coldLeads = ref([])
 const showContentEdit = ref(false)
 const contentForm = reactive({})
 
-const triggerLabel = (t) => ({ grade_warm: '分级变温', grade_cold: '分级变冷', score: '评分区间', behavior: '行为触发', manual: '手动' }[t] || t)
-const actionLabel = (a) => ({ notify: '站内通知', todo: '生成待办', score: '评分调整', assign: '转派', status: '状态变更', send: '消息触达', call: '电话外呼', graduate: '毕业' }[a] || a)
+const triggerLabel = (v) => ({ grade_warm: t('nurture.triggerGradeWarm'), grade_cold: t('nurture.triggerGradeCold'), score: t('nurture.triggerScore'), behavior: t('nurture.triggerBehavior'), manual: t('nurture.triggerManual') }[v] || v)
+const actionLabel = (a) => ({ notify: t('nurture.actionNotifyLabel'), todo: t('nurture.actionTodoLabel'), score: t('nurture.actionScoreLabel'), assign: t('nurture.actionAssignLabel'), status: t('nurture.actionStatusLabel'), send: t('nurture.actionSendLabel'), call: t('nurture.actionCallLabel'), graduate: t('nurture.actionGraduateLabel') }[a] || a)
 
 // 触发条件卡片选项(新建/编辑流程弹窗)
 const triggerOptions = [
-  { value: 'grade_warm', icon: '🔥', name: '分级变温', desc: '线索热度升为温线索时进入' },
-  { value: 'grade_cold', icon: '❄', name: '分级变冷', desc: '线索热度降为冷线索时进入' },
-  { value: 'score', icon: '⚖', name: '评分区间', desc: '评分达到设定区间时进入' },
-  { value: 'behavior', icon: '⚡', name: '行为触发', desc: '发生指定行为(下载/咨询等)时进入' },
-  { value: 'manual', icon: '✋', name: '仅手动纳入', desc: '不自动触发,由销售手动加入' },
+  { value: 'grade_warm', icon: '🔥', name: t('nurture.triggerGradeWarm'), desc: t('nurture.triggerOptWarmDesc') },
+  { value: 'grade_cold', icon: '❄', name: t('nurture.triggerGradeCold'), desc: t('nurture.triggerOptColdDesc') },
+  { value: 'score', icon: '⚖', name: t('nurture.triggerScore'), desc: t('nurture.triggerOptScoreDesc') },
+  { value: 'behavior', icon: '⚡', name: t('nurture.triggerBehavior'), desc: t('nurture.triggerOptBehaviorDesc') },
+  { value: 'manual', icon: '✋', name: t('nurture.triggerManual'), desc: t('nurture.triggerOptManualDesc') },
 ]
 // 步骤总时间跨度(最后一个非负天数)
 const totalDays = computed(() => steps.value.length ? Math.max(...steps.value.map(s => Number(s.delay_days) || 0)) : 0)
-const stageLabel = (s) => ({ awareness: '认知', consideration: '考虑', decision: '决策' }[s] || s)
-const channelLabel = (c) => ({ sms: '短信', email: '邮件', wechat: '微信', all: '全渠道' }[c] || c)
-const opLabel = (op) => ({ not_empty: '非空', eq: '等于', contains: '包含' }[op] || op)
-const assignTypeLabel = (t) => ({ round_robin: '轮询', load: '按负载', region: '按区域', industry: '按行业' }[t] || t)
-const execLabel = (s) => ({ scheduled: '进行中', completed: '已完成', graduated: '已毕业', cancelled: '已取消' }[s] || s)
+const stageLabel = (s) => ({ awareness: t('nurture.stageAwarenessLabel'), consideration: t('nurture.stageConsiderationLabel'), decision: t('nurture.stageDecisionLabel') }[s] || s)
+const channelLabel = (c) => ({ sms: t('nurture.channelSms'), email: t('nurture.channelEmail'), wechat: t('nurture.channelWechat'), all: t('nurture.channelAll') }[c] || c)
+const opLabel = (op) => ({ not_empty: t('nurture.opNotEmptyLabel'), eq: t('nurture.opEqLabel'), contains: t('nurture.opContainsLabel') }[op] || op)
+const assignTypeLabel = (v) => ({ round_robin: t('nurture.assignRoundRobin'), load: t('nurture.assignLoad'), region: t('nurture.assignRegion'), industry: t('nurture.assignIndustry') }[v] || v)
+const execLabel = (s) => ({ scheduled: t('nurture.execScheduled'), completed: t('nurture.execCompleted'), graduated: t('nurture.execGraduated'), cancelled: t('nurture.execCancelled') }[s] || s)
 const execBadge = (s) => ({ scheduled: 'badge-info', completed: 'badge-success', graduated: 'badge-success', cancelled: 'badge-default' }[s] || 'badge-default')
 
 const funnelCards = computed(() => {
   const f = funnel.value
   return [
-    { label: '线索总数', value: f.totalLeads ?? '—' },
-    { label: 'MQL', value: f.mqlCount ?? '—' },
-    { label: 'SQL', value: f.sqlCount ?? '—' },
-    { label: '已转化', value: f.convertedCount ?? '—' },
-    { label: '平均培育周期(天)', value: f.avgCycleDays ?? '—' },
-    { label: '平均响应(分钟)', value: f.avgResponseMinutes ?? '—' }
+    { label: t('nurture.funnelTotalLeads'), value: f.totalLeads ?? '—' },
+    { label: t('nurture.funnelMql'), value: f.mqlCount ?? '—' },
+    { label: t('nurture.funnelSql'), value: f.sqlCount ?? '—' },
+    { label: t('nurture.funnelConverted'), value: f.convertedCount ?? '—' },
+    { label: t('nurture.funnelAvgCycle'), value: f.avgCycleDays ?? '—' },
+    { label: t('nurture.funnelAvgResponse'), value: f.avgResponseMinutes ?? '—' }
   ]
 })
 
@@ -799,10 +801,10 @@ const funnelStages = computed(() => {
   const conv = Number(f.convertedCount) || 0
   const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—')
   return [
-    { label: '线索进入', value: total, cls: 's1', rate: '100%' },
-    { label: 'MQL 判定', value: mql, cls: 's2', rate: pct(mql, total) },
-    { label: '交接 SQL', value: sql, cls: 's3', rate: pct(sql, mql) },
-    { label: '转化客户', value: conv, cls: 's4', rate: pct(conv, sql) },
+    { label: t('nurture.funnelStageEntry'), value: total, cls: 's1', rate: '100%' },
+    { label: t('nurture.funnelStageMql'), value: mql, cls: 's2', rate: pct(mql, total) },
+    { label: t('nurture.funnelStageSql'), value: sql, cls: 's3', rate: pct(sql, mql) },
+    { label: t('nurture.funnelStageConvert'), value: conv, cls: 's4', rate: pct(conv, sql) },
   ]
 })
 const funnelWidth = (v) => {
@@ -816,10 +818,10 @@ const nurtureStats = computed(() => {
   const inNurture = execs.value.filter(e => e.status === 'scheduled').length
   const mqlRate = f.totalLeads ? Math.round((f.mqlCount || 0) / f.totalLeads * 100) : null
   return [
-    { label: '在用培育流程', value: flows.value.filter(x => x.active !== false).length, hint: `评分规则 ${scoreRules.value.length} · 分配规则 ${assignRules.value.length}`, tone: 'primary' },
-    { label: '培育进行中', value: inNurture || '—', hint: '执行日志中待执行动作' },
-    { label: 'MQL 产出', value: f.mqlCount ?? '—', hint: mqlRate !== null ? `线索→MQL ${mqlRate}%` : '打开培育漏斗查看全链路', hintTone: (mqlRate ?? 0) >= 15 ? 'up' : '', tone: 'accent' },
-    { label: '冷池积压', value: coldLeads.value.length || 0, hint: coldLeads.value.length ? '建议激活或回收' : '无衰减线索', tone: coldLeads.value.length > 0 ? 'danger' : '' },
+    { label: t('nurture.statActiveFlows'), value: flows.value.filter(x => x.active !== false).length, hint: `${t('nurture.scoreRuleCount', { count: scoreRules.value.length })} · ${t('nurture.assignRuleCount', { count: assignRules.value.length })}`, tone: 'primary' },
+    { label: t('nurture.nurtureInProgress'), value: inNurture || '—', hint: t('nurture.inProgressHint') },
+    { label: t('nurture.mqlOutput'), value: f.mqlCount ?? '—', hint: mqlRate !== null ? t('nurture.leadToMql', { rate: mqlRate }) : t('nurture.viewFunnelHint'), hintTone: (mqlRate ?? 0) >= 15 ? 'up' : '', tone: 'accent' },
+    { label: t('nurture.coldPoolBacklog'), value: coldLeads.value.length || 0, hint: coldLeads.value.length ? t('nurture.suggestActivate') : t('nurture.noDecayLeads'), tone: coldLeads.value.length > 0 ? 'danger' : '' },
   ]
 })
 
@@ -827,12 +829,12 @@ const nurtureStats = computed(() => {
 const pipelineSteps = computed(() => {
   const f = funnel.value
   return [
-    { icon: '◎', label: '线索进入', value: f.totalLeads ?? leads.value.length, hot: false },
-    { icon: '⚖', label: '自动评分', value: scoreRules.value.length ? `${scoreRules.value.length} 规则` : '—', hot: false },
-    { icon: '❋', label: '流程培育', value: execs.value.filter(e => e.status === 'scheduled').length || (flows.value.length ? `${flows.value.length} 流程` : '—'), hot: true },
-    { icon: '✓', label: 'MQL 判定', value: f.mqlCount, hot: true },
-    { icon: '⇄', label: '交接销售', value: f.sqlCount, hot: false },
-    { icon: '★', label: '转化客户', value: f.convertedCount, hot: false },
+    { icon: '◎', label: t('nurture.pipelineEntry'), value: f.totalLeads ?? leads.value.length, hot: false },
+    { icon: '⚖', label: t('nurture.pipelineAutoScore'), value: scoreRules.value.length ? t('nurture.pipelineRules', { count: scoreRules.value.length }) : '—', hot: false },
+    { icon: '❋', label: t('nurture.pipelineNurture'), value: execs.value.filter(e => e.status === 'scheduled').length || (flows.value.length ? t('nurture.pipelineFlows', { count: flows.value.length }) : '—'), hot: true },
+    { icon: '✓', label: t('nurture.pipelineMql'), value: f.mqlCount, hot: true },
+    { icon: '⇄', label: t('nurture.pipelineHandover'), value: f.sqlCount, hot: false },
+    { icon: '★', label: t('nurture.pipelineConvert'), value: f.convertedCount, hot: false },
   ]
 })
 
@@ -849,15 +851,16 @@ const userNames = (idsJson) => {
   let ids = []
   try { ids = JSON.parse(idsJson || '[]') } catch { return '—' }
   const names = ids.map((id) => users.value.find((u) => u.id === id)?.name || id)
-  return names.join('、') || '—'
+  return names.join(', ') || '—'
 }
 
 const matchDesc = (r) => {
-  if (r.type === 'round_robin') return '无条件（兜底轮询）'
-  if (r.type === 'load') return '无条件（兜底负载）'
+  if (r.type === 'round_robin') return t('nurture.matchUnconditionalRound')
+  if (r.type === 'load') return t('nurture.matchUnconditionalLoad')
   try {
     const mc = JSON.parse(r.matchConfig || '{}')
-    return `${r.type === 'region' ? '区域' : '行业'}包含「${mc.value || ''}」`
+    const fieldName = r.type === 'region' ? t('nurture.fieldRegion') : t('nurture.fieldIndustry')
+    return t('nurture.matchInclude', { field: fieldName, value: mc.value || '' })
   } catch { return '—' }
 }
 
@@ -918,11 +921,11 @@ async function saveFlow() {
   try {
     if (flowForm.id) await api.put(`/nurture-flows/${flowForm.id}`, body)
     else await api.post('/nurture-flows', body)
-    toast.success('已保存')
+    toast.success(t('nurture.saved'))
     showFlowEdit.value = false
     await loadFlows()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('nurture.saveFailed'))
   }
 }
 
@@ -931,9 +934,9 @@ async function toggleFlow(f) {
   await loadFlows()
 }
 async function deleteFlow(f) {
-  if (!confirm(`确认删除流程「${f.name}」？`)) return
+  if (!confirm(t('nurture.confirmDeleteFlow', { name: f.name }))) return
   await api.delete(`/nurture-flows/${f.id}`)
-  toast.success('已删除')
+  toast.success(t('nurture.deleted'))
   await loadFlows()
 }
 function openEnroll(f) {
@@ -944,10 +947,10 @@ function openEnroll(f) {
 async function doEnroll() {
   try {
     await api.post(`/nurture-flows/${enrollFlow.value.id}/enroll`, { leadId: enrollLeadId.value })
-    toast.success('已纳入培育')
+    toast.success(t('nurture.enrolled'))
     showEnroll.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '纳入失败')
+    toast.error(e.response?.data?.message || t('nurture.enrollFailed'))
   }
 }
 
@@ -961,15 +964,15 @@ async function saveScoreRule() {
   try {
     if (scoreRuleForm.id) await api.put(`/lead-score-rules/${scoreRuleForm.id}`, scoreRuleForm)
     else await api.post('/lead-score-rules', scoreRuleForm)
-    toast.success('已保存')
+    toast.success(t('nurture.saved'))
     showScoreRule.value = false
     await loadScoreRules()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('nurture.saveFailed'))
   }
 }
 async function deleteScoreRule(r) {
-  if (!confirm(`确认删除规则「${r.name}」？`)) return
+  if (!confirm(t('nurture.confirmDeleteRule', { name: r.name }))) return
   await api.delete(`/lead-score-rules/${r.id}`)
   await loadScoreRules()
 }
@@ -1001,15 +1004,15 @@ async function saveAssignRule() {
   try {
     if (assignRuleForm.id) await api.put(`/lead-assign-rules/${assignRuleForm.id}`, body)
     else await api.post('/lead-assign-rules', body)
-    toast.success('已保存')
+    toast.success(t('nurture.saved'))
     showAssignRule.value = false
     await loadAssignRules()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('nurture.saveFailed'))
   }
 }
 async function deleteAssignRule(r) {
-  if (!confirm(`确认删除规则「${r.name}」？`)) return
+  if (!confirm(t('nurture.confirmDeleteRule', { name: r.name }))) return
   await api.delete(`/lead-assign-rules/${r.id}`)
   await loadAssignRules()
 }
@@ -1017,16 +1020,16 @@ async function deleteAssignRule(r) {
 // ── 配置 / 执行 ──
 async function saveCfg() {
   await api.put('/ma-config', { ...cfg })
-  toast.success('配置已保存')
+  toast.success(t('nurture.configSaved'))
   await loadCfg()
 }
 async function runExec(e) {
   try {
     await api.post(`/nurture-executions/${e.id}/run`)
-    toast.success('已执行当前步骤')
+    toast.success(t('nurture.executed'))
     await loadExecs()
   } catch (err) {
-    toast.error(err.response?.data?.message || '执行失败')
+    toast.error(err.response?.data?.message || t('nurture.execFailed'))
   }
 }
 
@@ -1049,22 +1052,22 @@ async function saveContent() {
   try {
     if (contentForm.id) await api.put(`/nurture-contents/${contentForm.id}`, { ...contentForm })
     else await api.post('/nurture-contents', { ...contentForm })
-    toast.success('已保存')
+    toast.success(t('nurture.saved'))
     showContentEdit.value = false
     await loadContentStats()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('nurture.saveFailed'))
   }
 }
 async function deleteContent(n) {
-  if (!confirm(`确认删除内容「${n.title}」？`)) return
+  if (!confirm(t('nurture.confirmDeleteContent', { name: n.title }))) return
   await api.delete(`/nurture-contents/${n.id}`)
-  toast.success('已删除')
+  toast.success(t('nurture.deleted'))
   await loadContentStats()
 }
 async function simulateNurtureOpens() {
   const res = await api.post('/message-deliveries/simulate-opens', { resourceType: 'nurture_execution', count: 3 })
-  toast.success(`已模拟打开 ${res.data?.data?.opened ?? 0} 条`)
+  toast.success(t('nurture.simulatedOpens', { count: res.data?.data?.opened ?? 0 }))
   await loadContentStats()
 }
 
@@ -1076,10 +1079,10 @@ async function loadColdPool() {
 async function reviveLead(l) {
   try {
     await api.post(`/cold-pool/${l.id}/revive`)
-    toast.success(`线索「${l.companyName}」已激活`)
+    toast.success(t('nurture.leadActivated', { name: l.companyName }))
     await loadColdPool()
   } catch (e) {
-    toast.error(e.response?.data?.message || '激活失败')
+    toast.error(e.response?.data?.message || t('nurture.activateFailed'))
   }
 }
 

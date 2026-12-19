@@ -1,14 +1,5 @@
 <div align="center">
 
-```
- ██╗      ██████ ███████ ██     ██╗██╗  ██╗███████╗██████╗  ██████╗ ███╗   ███╗
- ██║     ██╔════ ██╔════ ██║    ██║██║ ██╔╝██╔════╝██╔══██╗██╔═══██╗████╗ ████║
- ██║     ██║     █████╗  ██║ █╗ ██║█████╔╝ █████╗  ██████╔╝██║   ██║██╔████╔██║
- ██║     ██║     ██╔══╝  ██║███╗██║██╔═██╗ ██╔══╝  ██╔══██╗██║   ██║██║╚██╔╝██║
- ███████╗╚██████╗███████╗╚███╔███╝██║  ██╗███████╗██║  ██║╚██████╔╝██║ ╚═╝ ██║
- ╚══════╝ ╚═════╝╚══════╝ ╚══╝╚══╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚═╝     ╚═╝
-```
-
 # LTCMate
 
 ### Leads to Cash 一体化平台 · 线索到现金全链路管理
@@ -16,13 +7,12 @@
 **Vue 3 + Vite** × **Golang + Gin** · 全栈 SPA · 12 阶段全生命周期闭环
 
 ```
- 线索获取 ─▶ 培育 ─▶ 客户开发 ─▶ 商机 ─▶ 售前 ─▶ 报价 ─▶ 招投标 ─▶ 合同 ─▶ 订单回款 ─▶ 交付 ─▶ 客户成功 ─▶ 续约 ─┐
- └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ 线索获取 ─▶ 培育 ─▶ 客户开发 ─▶ 商机 ─▶ 售前 ─▶ 报价 ─▶ 招投标 ─▶ 合同 ─▶ 订单回款 ─▶ 交付 ─▶ 客户成功 ─▶ 续约
 ```
 
 | 单进程交付 | Go 二进制同时提供 API 与前端静态托管，水平扩容只需多实例 + 负载均衡 |
 |:---:|---|
-| **数据规模** | **PostgreSQL 199 张表 · 23 业务域 schema 分片 · API 1000+ 路由** |
+| **数据规模** | **PostgreSQL 201 张表 · 最终态 DDL + 幂等 seed · API 1000+ 路由** |
 
 </div>
 
@@ -70,8 +60,8 @@ LTC 线索到现金全生命周期流程图（12 阶段）                      
 
 ### 后端
 - **Golang 1.25** + Gin Framework
-- **GORM** — ORM（AutoMigrate 与 SQL 分片共存，两者兼容）
-- **PostgreSQL 17/18.x** — 生产级关系数据库（199 张表，按业务域拆分 23 个 schema 分片）
+- **GORM** — ORM（AutoMigrate 与最终态 SQL schema 共存）
+- **PostgreSQL 17/18.x** — 生产级关系数据库（201 张当前有效表，DDL 与初始化数据分离）
 - **golang-jwt/v5** — 无状态认证 + 细粒度权限中间件（`resource:action`），JWT 密钥强制外置注入
 - **bcrypt** — 密码哈希 + 失败分级锁定 + TOTP 双因子
 - **AES** — 敏感字段级加密
@@ -83,7 +73,7 @@ LTC 线索到现金全生命周期流程图（12 阶段）                      
 
 ```
 LTCMate/
-├── ltcmate.sh                    # 一键启停控制脚本 (start/stop/restart/status/logs)
+├── ltcmate.sh                    # 构建前端与 ltcmate，并转发启停/初始化命令
 ├── frontend/                     # Vue 3 SPA
 │   ├── e2e/                      # Playwright E2E（auth / navigation / ltc-flow）
 │   ├── playwright.config.js
@@ -99,7 +89,7 @@ LTCMate/
 │       ├── utils/                # 工具函数
 │       └── views/                # 30+ 业务模块视图（见下方功能模块）
 ├── backend/                      # Golang API（module: ltcmate）
-│   ├── cmd/server/main.go        # 入口：静态托管 + 就绪探针 + 优雅启动
+│   ├── cmd/server/               # CLI + 静态托管 + 就绪探针 + 优雅启动
 │   ├── internal/
 │   │   ├── ai/                   # AI 能力（L1 规则降级 + L2 LLM 增强 + AITask 审计）
 │   │   ├── auth/                 # JWT / TOTP / 权限
@@ -112,11 +102,11 @@ LTCMate/
 │   │   └── service/              # 业务服务层
 │   └── pkg/
 ├── sql/
-│   └── schema/                   # 00_init 主入口 + 01~23 业务域分片 + 24~28 审查修复/索引/授权补丁 + 98_seed + 99_drop
-├── scripts/                      # package.sh 出包 / backup_db.sh / restore_db.sh / 菜单巡检修复
+│   └── schema/                   # 00_schema.sql 最终态 DDL + 01_seed.sql 幂等初始化数据
+├── scripts/                      # package.sh 出包 + i18n 检查/扫描、engineering、E2E 隔离等工程脚本
 ├── deploy/                       # systemd 单元 / env 配置（凭证唯一来源）/ 部署手册
-├── docs/                         # 项目文档
-└── dist-release/                 # 发布包输出（package.sh 产物）
+├── docs/                         # 审计报告 / 生命周期设计 / 重构方案 / 实现计划（入口见 docs/README.md）
+└── dist-release/                 # package.sh 产物输出目录（构建时生成，已 gitignore）
 ```
 
 ---
@@ -137,12 +127,12 @@ LTCMate/
 | **营销自动化** | 活动管理、EDM 邮件营销、内容营销、外呼管理、招标监控、竞品情报、线索评分规则/分配规则、行为轨迹（behaviors）与评分历史 |
 | **客户管理** | 列表/详情、联系人、跟进、客户画像、客户关怀、客户运营、自动化规则、**工商信息自动补全**（字典优先 + 名称规则推导，L1 不编造数据） |
 | **商机管理** | 看板拖拽、五阶段流转、详情 **18 Tab**（概览/BANT/评分/价值/竞品/作战图/协作/历史/跟进/任务/资源/需求/报价/售前/成本/谈判/预测/关单）、评审会、商机分析 |
-| **售前管理** | 售前任务与工时、甘特图面板、调研（Survey）面板、售前效率分析 |
+| **售前管理** | 售前任务、甘特图面板、调研（Survey）面板、售前效率分析 |
 | **报价管理 (CPQ)** | 报价列表（搜索/筛选/状态）、详情 4 Tab（明细/版本历史/成本估算/谈判记录） |
 | **招投标管理** | 招标项目/文档/评审/保证金/开标记录、竞品、AI 招标解读、**资质证件管理**（CRUD+到期预警+90/60/30 天分级提醒） |
 | **合同管理** | 状态流转（草稿→审批→签署→完成）、付款计划、评审/变更/义务、合同解析、**规则版审查**（11 条规则输出风险等级与逐条结论） |
 | **订单与回款** | 签署自动生成订单、开票状态机、回款核销、账龄分析（趋势/客户维度/坏账建议）、发票应收台账搜索、回款提醒分级（14/7/3/0 天+逾期催收）、催收跟踪 UI |
-| **项目交付** | 项目/成员/里程碑/任务/交付物/验收、WBS 与依赖、风险/问题/变更、质量与成本（测试/缺陷/部署/培训/EVM/阶段门/CCB）、周报月报与会议 |
+| **项目交付** | 项目/成员/里程碑/任务/交付物/验收、WBS 与依赖、风险/问题/变更、**阶段门 G0–G4 状态机**（受控推进 + 产物校验 + 整改行动项）、基线版本、系统健康度、**项目模板一键实例化**、**5 分钟周更新四问表**（本周完成自动汇总，PM 只填下周承诺/风险阻塞/需谁决策）、EVM 挣值只读分析、周报月报与会议 |
 | **审批管理** | **多级审批工作流引擎**：流程定义匹配、条件分支（金额/折扣阈值）、会签/任签/顺序、委托规则 + 手动委托、多级进度时间线、审批超时分级升级 + 自动驳回 |
 | **售后支持** | 工单管理、SLA 配置管理 UI、SLA 仪表盘、满意度、运维日志、服务报告 |
 | **续约增购** | 续约/增购/交叉销售/客户扩展/钱包份额、续约统计增强（趋势+分级+流失原因） |
@@ -177,18 +167,19 @@ LTCMate/
 
 ## 快速开始
 
-### 一键启动
+### 构建与启动
 
 ```bash
-bash ltcmate.sh start      # 启动（后台运行），端口被占用则先停掉占用者
-bash ltcmate.sh stop       # 停止运行中的进程
-bash ltcmate.sh restart    # 重启
-bash ltcmate.sh status     # 查看运行状态
-bash ltcmate.sh logs       # 查看最近日志
+bash ltcmate.sh build                         # 构建 frontend/dist 和根目录 ltcmate
+bash ltcmate.sh start --env deploy/ltcmate.env # 构建后在后台启动
+bash ltcmate.sh stop                          # 优雅停止
+bash ltcmate.sh restart --env deploy/ltcmate.env
+bash ltcmate.sh status                        # 查看运行状态
+bash ltcmate.sh logs                          # 查看最近 50 行日志
+bash ltcmate.sh help
 ```
 
-> 启动脚本从 `deploy/ltcmate.env` 加载数据库等环境配置（P0 凭证治理：源码不再内置凭证）。
-> **JWT 签名密钥必须经 `LTC_JWT_SECRET` 环境变量注入**，未设置时服务拒绝启动。
+`start` 和 `restart` 会先重新构建；其他命令在二进制不存在时自动构建。也可直接执行 `./ltcmate` 的同名命令。未指定 `--env` 时，二进制依次探测同目录的 `ltcmate.env` 和 `deploy/ltcmate.env`；已存在的进程环境变量优先于文件配置。**`LTC_JWT_SECRET` 必须外置注入**，未设置时服务拒绝启动。
 
 ### 手动启动
 
@@ -197,7 +188,7 @@ bash ltcmate.sh logs       # 查看最近日志
 cd frontend && npm install && npm run dev
 
 # 后端 → http://localhost:8080（API + 静态文件 SPA 模式）
-cd backend && go mod tidy && go run cmd/server/main.go
+cd backend && go mod tidy && go run ./cmd/server serve --env ../deploy/ltcmate.env
 ```
 
 ### 数据库
@@ -209,17 +200,19 @@ cd backend && go mod tidy && go run cmd/server/main.go
 CREATE ROLE ltcmate WITH LOGIN PASSWORD 'Abcd123456' CREATEDB;
 CREATE DATABASE ltcmate OWNER ltcmate;
 
-# 完整初始化（DDL + 种子数据一体，00_init 依次 include 各分片）
-psql -h 127.0.0.1 -U ltcmate -d ltcmate -f sql/schema/00_init.sql
+# 空库初始化：只接受 sql/schema 下显式指定的 .sql 文件名，并按参数顺序执行
+./ltcmate init --env deploy/ltcmate.env 00_schema.sql 01_seed.sql
 
-# 以本地库启动服务
-DB_HOST=127.0.0.1 go run ./cmd/server
+# 也可直接使用 psql
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U ltcmate -d ltcmate -f sql/schema/00_schema.sql
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U ltcmate -d ltcmate -f sql/schema/01_seed.sql
 ```
 
-> - schema 共 199 张表，按业务域拆分为 23 个分片（01_platform ~ 23_archive_merge），24~28 为审查修复/索引/授权补丁（见 `sql/schema/` 与 `sql/README.md`）
-> - 所有语句均为 `IF NOT EXISTS`，可重复执行；应用启动时 GORM AutoMigrate 会补齐新增列，两者兼容
+> - schema 共 201 张当前有效表；`00_schema.sql` 是唯一结构来源，已合并字段最终类型、默认值、约束、索引与 COMMENT
+> - `00_schema.sql` 仅用于空库初始化；`01_seed.sql` 可重复执行，用于菜单、角色、权限、用户、组织、系统配置和演示数据对齐
+> - 推荐使用 `ltcmate init` 显式指定执行文件；该命令拒绝路径和非 `.sql` 文件名，避免越出 `sql/schema/`
+> - 应用启动时也可设置 `INIT_SQL=1`，按相同顺序执行两个文件
 > - 服务启动采用**后台就绪探针**：数据库初始化期间 `/health` 返回 `starting`，页面立即可用
-> - 存量老库（菜单/角色停留在早期版本）重新执行 `sql/schema/00_init.sql` 即可整体对齐（全部幂等：缺表/缺列/缺索引补齐，角色菜单授权刷新）
 
 ### 演示登录
 
@@ -255,6 +248,17 @@ npm run test:report     # 查看报告
 - `e2e/ltc-flow.spec.cjs` — 业务主流程
 - 测试概览见 `frontend/e2e/overview.md`
 
+### 测试（Go 后端单测）
+
+```bash
+cd backend
+export PATH="$(pg_config --bindir):$PATH"   # testdb 会拉起临时 PostgreSQL
+go test ./...
+```
+
+- `internal/testdb` 为每个测试自动起停隔离的临时 PostgreSQL，绝不连接应用数据库
+- 路由注册有 golden 基线（`internal/handler/testdata/routes_*.golden`）；路由变更后执行 `UPDATE_GOLDEN=1 go test ./internal/handler/ -run TestRegisterRoutes` 重生成
+
 ### 部署（二进制直接部署）
 
 ```bash
@@ -262,17 +266,18 @@ npm run test:report     # 查看报告
 bash scripts/package.sh
 ```
 
-- 产物 `dist-release/ltcmate-<时间戳>-<os>-<arch>.tar.gz`：静态二进制（CGO_ENABLED=0）+ 前端 dist + 配置样例 + systemd 单元
+- 产物 `dist-release/ltcmate-<时间戳>-<os>-<arch>/ltcmate/` 目录：静态二进制（CGO_ENABLED=0）+ 前端 dist + SQL schema + 配置样例 + systemd 单元（不再生成 tar.gz 压缩包）
 - `deploy/ltcmate.service`：systemd 服务单元（Restart=always、journald 日志、启动超时容忍迁移）
 - `deploy/ltcmate.env.example`：PORT / DB_* / LTC_JWT_SECRET / FRONTEND_DIST / TZ 环境配置样例
-- `deploy/README.md`：解包→配置→systemd→health 验证→滚动升级/回滚、环境规划、监控阈值、备份容灾 RPO/RTO
-- 数据库备份恢复：`scripts/backup_db.sh` / `scripts/restore_db.sh`
+- `deploy/README.md`：构建→配置→systemd→health 验证→滚动升级/回滚、环境规划、监控阈值、备份容灾 RPO/RTO
 
 ---
 
 ## 设计特点
 
 - **LTC 全链路**：线索→培育→客户→商机→报价→招投标→合同→订单→交付→回款→续约，端到端管理
+- **项目全周期治理**：阶段门 G0–G4 受控推进（产物校验 + 整改行动项 + 逾期调度升级），「我的工作 / 组合看板 / 项目驾驶舱」三视图，验收→开票条件核对待办，统一状态字典
+- **低负担协作**：5 分钟周更新四问表（本周完成自动汇总、PM 只答三项）、项目模板一键实例化，落实「先闭环后精细化、信息只录一次、按例外管理」
 - **多级审批引擎**：流程定义 + 条件分支 + 会签/任签/顺序 + 委托，兼容旧单级审批，超时分级升级全局覆盖
 - **数据流自动化**：赢单→合同→签署→订单→验收→开票→回款，全链路事件驱动
 - **调度器体系**：审批/回款/资质/营销/留存/交付/获客等 7+ 个后台调度器，任务到期提醒、周报月报催办、风险预警
@@ -290,7 +295,7 @@ bash scripts/package.sh
 
 - ✅ Vue 3 + Vite 6 框架 + 路由守卫 + Pinia + Axios 拦截器
 - ✅ 中英双语完整覆盖（全模块 i18n 化）
-- ✅ Golang 1.25 + Gin + GORM + PostgreSQL 后端（199 张表，23 schema 分片）
+- ✅ Golang 1.25 + Gin + GORM + PostgreSQL 后端（201 张当前有效表，双文件初始化）
 - ✅ JWT 认证（密钥外置）+ TOTP 双因子 + 角色权限 + 菜单鉴权 + `resource:action` API 权限 + `v-perm` 按钮权限
 - ✅ 线索全生命周期（含验证/清洗/自动补全/公海池）
 - ✅ 线索培育模块（流水线可视化 + 培育流程编辑器 + 交接）
@@ -298,12 +303,12 @@ bash scripts/package.sh
 - ✅ 营销自动化（活动/EDM/内容营销/招标监控/竞品/评分与分配规则）
 - ✅ 客户管理增强（画像/关怀/运营/自动化规则）
 - ✅ 商机增强 18 Tab + 评审会 + 商机分析
-- ✅ 售前管理（任务/工时/甘特图/调研面板）
+- ✅ 售前管理（任务/甘特图/调研面板）
 - ✅ 报价管理 CPQ（明细/版本/成本/谈判）
 - ✅ 合同管理（付款计划/评审/变更/义务/规则审查/合同解析）
 - ✅ 多级审批工作流引擎（条件分支/会签任签/委托/流程管理后台/审批超时全局覆盖）
 - ✅ 订单与回款数据流自动化 + 账龄分析 + 发票应收台账 + 回款提醒分级 + 催收跟踪
-- ✅ 招投标 / 资质证件管理 / 项目交付 / 质量成本 EVM / 周报月报会议
+- ✅ 招投标 / 资质证件管理 / 项目交付（阶段门 G0–G4 / 基线 / 健康度 / 风险问题变更 / 项目模板 / 5 分钟周更新）/ EVM 只读分析 / 周报月报会议
 - ✅ 售后工单 + SLA 配置 UI + SLA 仪表盘 + 服务报告
 - ✅ 续约增购 + 续约统计增强（趋势+分级+流失原因）
 - ✅ 知识库 / 产品目录 / 模板案例库 / 企业目录 / 合作伙伴
@@ -314,7 +319,7 @@ bash scripts/package.sh
 - ✅ 管理员功能（用户/角色/审计/配置/数据导入/审批流/AI 配置/健康分/消息渠道）
 - ✅ AI 能力矩阵 7 大能力 + 散落 AI 全部接线 + AI 能力面板
 - ✅ Playwright E2E（auth / navigation / ltc-flow）
-- ✅ 二进制部署交付（package.sh + systemd + deploy/ 手册 + 备份恢复脚本）
+- ✅ 二进制部署交付（package.sh + systemd + deploy/ 手册）
 - ✅ 安全基线（JWT 密钥外置 / AES 字段加密 / 失败锁定 / 离职一键回收）
 - 🔄 移动端 Full（委托/加签/离线）、L3 预测 AI、外部集成与开放 API — 按路线图推进
 

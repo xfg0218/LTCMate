@@ -2,59 +2,59 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">项目组合看板</h1>
-        <p class="page-subtitle">所有项目健康度、风险与里程碑总览</p>
+        <h1 class="page-title">{{ $t('portfolio.boardTitle') }}</h1>
+        <p class="page-subtitle">{{ $t('portfolio.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="loadData">刷新数据</button>
+        <button class="btn btn-outline" @click="loadData">{{ $t('portfolio.refreshData') }}</button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
       <!-- KPI 行 -->
       <div class="kpi-grid">
         <div class="stat-card">
-          <div class="stat-label">活跃项目</div>
+          <div class="stat-label">{{ $t('portfolio.activeProjects') }}</div>
           <div class="stat-value">{{ activeCount }}</div>
-          <div class="stat-change up">共 {{ projects.length }} 个项目</div>
+          <div class="stat-change up">{{ $t('portfolio.totalProjects', { n: projects.length }) }}</div>
         </div>
         <div class="stat-card accent">
-          <div class="stat-label">总预算</div>
+          <div class="stat-label">{{ $t('portfolio.totalBudget') }}</div>
           <div class="stat-value">¥{{ formatNum(totalBudget) }}</div>
-          <div class="stat-change">实际花费 ¥{{ formatNum(totalActualCost) }}</div>
+          <div class="stat-change">{{ $t('portfolio.actualCost') }} ¥{{ formatNum(totalActualCost) }}</div>
         </div>
         <div class="stat-card info">
-          <div class="stat-label">平均进度</div>
+          <div class="stat-label">{{ $t('portfolio.avgProgress') }}</div>
           <div class="stat-value">{{ avgProgress }}%</div>
           <div class="progress-bar-wrap">
             <div class="progress-bar"><div class="progress-fill" :style="{ width: avgProgress + '%' }"></div></div>
           </div>
         </div>
         <div class="stat-card danger">
-          <div class="stat-label">风险项目</div>
+          <div class="stat-label">{{ $t('portfolio.riskProjects') }}</div>
           <div class="stat-value" :style="{ color: riskCount > 0 ? 'var(--danger)' : 'var(--success)' }">{{ riskCount }}</div>
-          <div class="stat-change" :class="riskCount > 0 ? 'down' : 'up'">需要关注</div>
+          <div class="stat-change" :class="riskCount > 0 ? 'down' : 'up'">{{ $t('portfolio.needsAttention') }}</div>
         </div>
       </div>
 
       <!-- 项目健康度矩阵 -->
       <div class="card-flat" style="margin-top:20px">
-        <h3 class="card-title">项目健康度矩阵</h3>
+        <h3 class="card-title">{{ $t('portfolio.healthMatrix') }}</h3>
         <div class="table-wrap" style="border:none">
           <table class="table">
             <thead>
               <tr>
-                <th>项目名称</th>
-                <th>进度</th>
-                <th>健康度</th>
-                <th>风险等级</th>
-                <th>状态</th>
-                <th>预算执行</th>
+                <th>{{ $t('project.projectName') }}</th>
+                <th>{{ $t('project.progress') }}</th>
+                <th>{{ $t('project.health') }}</th>
+                <th>{{ $t('portfolio.riskLevel') }}</th>
+                <th>{{ $t('common.status') }}</th>
+                <th>{{ $t('portfolio.budgetUsage') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -69,10 +69,10 @@
                   </div>
                 </td>
                 <td>
-                  <span class="health-score" :class="healthClass(p.healthScore)">{{ p.healthScore ?? '-' }}</span>
+                  <span class="health-score" :class="healthClassOf(p.healthStatus)">{{ p.healthStatus ? $t('pl.health.' + p.healthStatus) : '-' }}</span>
                 </td>
                 <td>
-                  <span class="badge" :class="riskBadgeClass(p.riskLevel)">{{ riskLabel(p.riskLevel) }}</span>
+                  <span class="badge" :class="riskBadgeClass(p.healthStatus)">{{ riskLabel(p.healthStatus) }}</span>
                 </td>
                 <td>
                   <span class="badge" :class="statusBadgeClass(p.status)">{{ statusLabel(p.status) }}</span>
@@ -82,7 +82,7 @@
                 </td>
               </tr>
               <tr v-if="projects.length === 0">
-                <td colspan="6" style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无项目数据</td>
+                <td colspan="6" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('portfolio.noProjects') }}</td>
               </tr>
             </tbody>
           </table>
@@ -91,26 +91,22 @@
 
       <!-- 风险项目列表 -->
       <div class="card-flat" style="margin-top:20px">
-        <h3 class="card-title">风险项目列表</h3>
-        <div v-if="riskProjects.length === 0" class="empty-hint">暂无风险项目</div>
+        <h3 class="card-title">{{ $t('portfolio.riskList') }}</h3>
+        <div v-if="riskProjects.length === 0" class="empty-hint">{{ $t('portfolio.noRiskProjects') }}</div>
         <div v-else class="risk-grid">
           <div v-for="p in riskProjects" :key="p.id" class="risk-card" @click="$router.push(`/projects/${p.id}`)">
             <div class="risk-card-header">
               <span class="risk-card-name">{{ p.name }}</span>
-              <span class="health-score small" :class="healthClass(p.healthScore)">{{ p.healthScore ?? '-' }}</span>
+              <span class="health-score small" :class="healthClassOf(p.healthStatus)">{{ p.healthStatus ? $t('pl.health.' + p.healthStatus) : '-' }}</span>
             </div>
             <div class="risk-card-body">
-              <div class="risk-field" v-if="p.riskReason || p.riskDescription">
-                <span class="risk-field-label">偏差原因</span>
-                <span class="risk-field-value">{{ p.riskReason || p.riskDescription || '-' }}</span>
-              </div>
               <div class="risk-field">
-                <span class="risk-field-label">负责人</span>
+                <span class="risk-field-label">{{ $t('portfolio.owner') }}</span>
                 <span class="risk-field-value">{{ p.projectManager || '-' }}</span>
               </div>
               <div class="risk-field">
-                <span class="risk-field-label">风险等级</span>
-                <span class="badge" :class="riskBadgeClass(p.riskLevel)">{{ riskLabel(p.riskLevel) }}</span>
+                <span class="risk-field-label">{{ $t('portfolio.riskLevel') }}</span>
+                <span class="badge" :class="riskBadgeClass(p.healthStatus)">{{ riskLabel(p.healthStatus) }}</span>
               </div>
             </div>
           </div>
@@ -119,8 +115,8 @@
 
       <!-- 里程碑到期分布 -->
       <div class="card-flat" style="margin-top:20px">
-        <h3 class="card-title">里程碑到期分布</h3>
-        <div v-if="milestoneMonths.length === 0" class="empty-hint">暂无里程碑数据</div>
+        <h3 class="card-title">{{ $t('portfolio.milestoneDistribution') }}</h3>
+        <div v-if="milestoneMonths.length === 0" class="empty-hint">{{ $t('portfolio.noMilestones') }}</div>
         <div v-else class="bar-chart">
           <div v-for="m in milestoneMonths" :key="m.label" class="bar-item">
             <div class="bar-label">{{ m.label }}</div>
@@ -138,15 +134,19 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
+import { healthClassOf, isRiskProject, milestoneDateOf } from '@/utils/portfolio'
 
+const { t, locale } = useI18n()
 const loading = ref(true)
 const projects = ref([])
 const milestones = ref([])
 
 // ── KPI 计算 ──
+// 活跃项目：后端状态机中的执行态（planning/in_progress/accepting/closing）
 const activeCount = computed(() =>
-  projects.value.filter(p => ['in_progress', 'executing', 'delivered'].includes(p.status)).length
+  projects.value.filter(p => ['planning', 'in_progress', 'accepting', 'closing'].includes(p.status)).length
 )
 const totalBudget = computed(() =>
   projects.value.reduce((s, p) => s + (p.budgetAmount || p.budget || 0), 0)
@@ -161,13 +161,8 @@ const avgProgress = computed(() => {
 })
 const riskCount = computed(() => riskProjects.value.length)
 
-// 风险项目：healthScore < 60 或 riskLevel = high
-const riskProjects = computed(() =>
-  projects.value.filter(p =>
-    (p.healthScore != null && p.healthScore < 60) ||
-    p.riskLevel === 'high' || p.riskLevel === 'critical'
-  )
-)
+// 风险项目：健康度黄/红（#11：Project 无数值 healthScore/riskLevel 字段）
+const riskProjects = computed(() => projects.value.filter(isRiskProject))
 
 // ── 里程碑按月分组 ──
 const milestoneMonths = computed(() => {
@@ -176,11 +171,11 @@ const milestoneMonths = computed(() => {
   for (let i = 0; i < 6; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const label = `${d.getMonth() + 1}月`
+    const label = t('portfolio.monthLabel', { m: d.getMonth() + 1 })
     months.push({ key, label, count: 0 })
   }
   for (const ms of milestones.value) {
-    const date = ms.dueDate || ms.plannedEndDate
+    const date = milestoneDateOf(ms)
     if (!date) continue
     const d = new Date(date)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -200,38 +195,36 @@ function barHeight(count) {
 
 // ── 辅助函数 ──
 function formatNum(n) {
-  if (n >= 10000) return (n / 10000).toFixed(1) + '万'
+  if (n >= 10000) return t('portfolio.wanAmount', { value: (n / (locale.value === 'zh-CN' ? 10000 : 1000)).toFixed(1) })
   return n.toLocaleString()
 }
 
-function healthClass(score) {
-  if (score == null) return ''
-  if (score >= 80) return 'health-green'
-  if (score >= 60) return 'health-yellow'
-  return 'health-red'
+// 风险等级由健康状态推导：red→高、yellow→中、green→低
+function riskLabel(healthStatus) {
+  const keys = { green: 'riskLow', yellow: 'riskMedium', red: 'riskHigh' }
+  return keys[healthStatus] ? t('portfolio.' + keys[healthStatus]) : '-'
 }
 
-function riskLabel(level) {
-  return { low: '低', medium: '中', high: '高', critical: '严重' }[level] || level || '低'
+function riskBadgeClass(healthStatus) {
+  return { green: 'badge-success', yellow: 'badge-warning', red: 'badge-danger' }[healthStatus] || 'badge-neutral'
 }
 
-function riskBadgeClass(level) {
-  return { low: 'badge-success', medium: 'badge-warning', high: 'badge-danger', critical: 'badge-danger' }[level] || 'badge-success'
-}
-
+// 状态文案与后端项目状态机对齐（draft/pending_initiation/initiated/planning/
+// in_progress/accepting/closing/closed/on_hold/canceled）
 function statusLabel(s) {
-  return {
-    draft: '待立项', pending_initiation: '审批中', initiated: '已立项',
-    in_progress: '进行中', executing: '执行中', completed: '已完工',
-    delivered: '已交付', suspended: '暂停', cancelled: '已取消'
-  }[s] || s
+  const keys = {
+    draft: 'status_draft', pending_initiation: 'status_pending_initiation', initiated: 'status_initiated',
+    planning: 'status_planning', in_progress: 'status_in_progress', accepting: 'status_accepting',
+    closing: 'status_closing', closed: 'status_closed', on_hold: 'status_on_hold', canceled: 'status_canceled'
+  }
+  return keys[s] ? t('project.' + keys[s]) : s
 }
 
 function statusBadgeClass(s) {
   return {
     draft: 'badge-neutral', pending_initiation: 'badge-warning', initiated: 'badge-primary',
-    in_progress: 'badge-info', executing: 'badge-info', completed: 'badge-success',
-    delivered: 'badge-success', suspended: 'badge-warning', cancelled: 'badge-danger'
+    planning: 'badge-info', in_progress: 'badge-info', accepting: 'badge-info',
+    closing: 'badge-warning', closed: 'badge-success', on_hold: 'badge-warning', canceled: 'badge-danger'
   }[s] || 'badge-neutral'
 }
 
@@ -258,11 +251,11 @@ async function loadData() {
       const msData = msRes.data?.data || msRes.data || []
       milestones.value = Array.isArray(msData) ? msData : []
     } catch (e) {
-      console.warn('里程碑批量加载失败:', e)
+      console.warn('Failed to batch load milestones:', e)
       milestones.value = []
     }
   } catch (e) {
-    console.error('加载项目组合数据失败:', e)
+    console.error('Failed to load portfolio data:', e)
   } finally {
     loading.value = false
   }

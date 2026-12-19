@@ -56,13 +56,18 @@ func corsOrigins() []string {
 	return nil
 }
 
-func main() {
+func runServer() {
 	// 初始化 AES 加密模块（字段级加密）
 	crypto.Init()
 
 	// P0-4 凭据治理：JWT 签名密钥必须经 LTC_JWT_SECRET 注入，拒绝使用回退密钥启动
 	if !auth.JWTSecretExternalized() {
 		log.Fatal("[安全] 未设置 LTC_JWT_SECRET：JWT 回退密钥已禁用，请在 deploy/ltcmate.env 配置后启动")
+	}
+
+	// P0-4 凭据治理对齐：AES 密钥建议经 LTC_AES_KEY 注入（警告而非拒绝，避免破坏存量加密数据）
+	if !crypto.AESKeyExternalized() {
+		log.Println("[安全警告] 未设置 LTC_AES_KEY：字段级加密使用源码内置回退密钥，生产环境强烈建议配置")
 	}
 
 	gin.SetMode(gin.ReleaseMode)
@@ -169,6 +174,12 @@ func main() {
 
 		// 交付调度器：里程碑/SPI·CPI 预警/周五自动周报/风险规则引擎（增量4，A10）
 		h.StartDeliveryScheduler()
+
+		// PL2 健康度调度器：四维健康度自动计算（进度/范围/质量/商业）
+		h.StartHealthScheduler()
+
+		// PL2 阶段门/验收逾期升级调度器：自动标记 overdue + 3天/7天分级升级
+		h.StartGateOverdueScheduler()
 
 		// 任务到期提醒调度器：五档到期/逾期提醒（Sprint11）
 		h.StartTaskScheduler()

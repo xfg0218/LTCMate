@@ -176,7 +176,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api } from '@/stores/app'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const loading = ref(true)
 const data = ref({})
 
@@ -194,7 +196,7 @@ async function load() {
 
 function formatAmount(val) {
   if (!val) return '0'
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) return (val / 10000).toFixed(1) + t('oppAnalytics.tenThousandUnit')
   return Math.round(val).toLocaleString()
 }
 

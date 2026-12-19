@@ -85,7 +85,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const toast = useToast()
 const loading = ref(false)
 const saving = ref(false)
@@ -97,9 +99,9 @@ const editing = ref(null)
 const form = ref({})
 
 const filters = computed(() => [
-  { key: 'all', label: '全部' },
-  { key: 'active', label: '活跃' },
-  { key: 'archived', label: '已归档' },
+  { key: 'all', label: t('contract.all') },
+  { key: 'active', label: t('contract.tplStatus_active') },
+  { key: 'archived', label: t('contract.tplStatus_archived') },
 ])
 
 const filtered = computed(() => {
@@ -141,18 +143,18 @@ async function save() {
       await api.post('/contract-templates', form.value)
     }
     showModal.value = false
-    toast.success('已保存')
+    toast.success(t('contract.saved'))
     await load()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('contract.saveFailed'))
   }
   saving.value = false
 }
 
-async function remove(t) {
-  if (!confirm(`删除模板「${t.name}」？`)) return
-  await api.delete(`/contract-templates/${t.id}`)
-  toast.success('已删除')
+async function remove(template) {
+  if (!confirm(t('contract.deleteTemplateConfirm', { name: template.name }))) return
+  await api.delete(`/contract-templates/${template.id}`)
+  toast.success(t('message.deleteSuccess'))
   await load()
 }
 

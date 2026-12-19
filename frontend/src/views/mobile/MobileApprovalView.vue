@@ -59,13 +59,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { useDataStore } from '@/stores/data'
+import { useCommonStore } from '@/stores/common'
 import { useToast } from '@/composables/useToast'
 import { useApprovalActions } from '@/composables/useApprovalActions'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const dataStore = useDataStore()
+const commonStore = useCommonStore()
 const toast = useToast()
 // P2：审批操作逻辑统一走共享 composable（原与桌面端双写且分化）
 const { canAct: canActBase, act: actApproval } = useApprovalActions()
@@ -85,7 +85,7 @@ const tabs = computed(() => [
 ])
 
 const list = computed(() => {
-  const all = dataStore.approvals || []
+  const all = commonStore.approvals || []
   if (activeTab.value === 'pending') return all.filter(a => a.status === 'pending')
   if (activeTab.value === 'mine') return all.filter(a => a.applicantId === myId.value)
   return all
@@ -111,7 +111,7 @@ function stepLabel(s) {
 async function load() {
   loading.value = true
   try {
-    await dataStore.fetchApprovals()
+    await commonStore.fetchApprovals()
   } catch {
     toast.error(t('approval.loadFailed'))
   } finally {
@@ -129,7 +129,7 @@ async function toggle(a) {
   comment.value = ''
   if (expanded.value === a.id && !stepsMap.value[a.id]) {
     try {
-      const steps = await dataStore.fetchApprovalSteps(a.id)
+      const steps = await commonStore.fetchApprovalSteps(a.id)
       stepsMap.value[a.id] = Array.isArray(steps) ? steps : []
     } catch { /* 无步骤则为单级审批 */ }
   }

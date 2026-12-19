@@ -208,14 +208,18 @@
 - 检查受托人是否已参与当前节点，防止合并必要签署
 - 委托后通知受托人
 
-### 🟠 A8 审批终态与业务状态回写非原子、错误被忽略
+### ~~🟠 A8 审批终态与业务状态回写非原子、错误被忽略~~ — 已修复（2026-09-20）
 位置：approval_runtime.go:195-219。`finishApproval` 中 CAS 与业务回写分离，`verifyApprovalBusinessResult` 捕获不一致。
 场景：CAS 置 approved 成功后进程崩溃 → "审批已 approved 但合同仍 pending"悬挂，无补偿。
 修复：回写失败进重试队列；对账巡检任务兜底。
 
-**修复内容（部分）：**
+**修复内容：**
 - `verifyApprovalBusinessResult` 在事务提交前读回业务结果，捕获 SQL 错误和零行更新
-- 对账巡检任务可作为兜底补偿机制
+- 新增 `reconcileApprovalBusinessSweep` 对账巡检（CRM 调度器每小时执行）
+- 扫描近 30 天终态审批，检测业务记录与审批状态不一致
+- 不一致时重放业务动作（executeApprovalBusinessAction / revertBusinessOnReject）
+- `ReconcileRetries` 字段跟踪重试次数，≥3 次放弃并通知管理员人工介入
+- 业务动作天然幂等（状态覆盖写），重放安全
 
 ### ~~🟡 A9 escalate 取下一节点按数组顺序而非 Sort~~ — 已修复（2026-09-18）
 位置：repository.go:9216。`GetApprovalSteps` 返回步骤按 `sort ASC, created_at ASC, id ASC` 排序。

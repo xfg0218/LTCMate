@@ -171,7 +171,7 @@
       <div v-if="activeTab === 'guarantees'" class="detail-section">
         <div style="margin-bottom:12px"><button class="btn btn-primary btn-sm" @click="showGuaranteeModal = true; guaranteeForm = { paymentType: 'transfer' }">+ {{ $t('bid.addGuarantee') }}</button></div>
         <table class="table">
-          <thead><tr><th>{{ $t('bid.budgetAmount').replace('预算', '') }}</th><th>{{ $t('bid.paymentType') }}</th><th>{{ $t('bid.paymentDate') }}</th><th>{{ $t('bid.receiptNo') }}</th><th>{{ $t('bid.refundStatus') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('bid.amount') }}</th><th>{{ $t('bid.paymentType') }}</th><th>{{ $t('bid.paymentDate') }}</th><th>{{ $t('bid.receiptNo') }}</th><th>{{ $t('bid.refundStatus') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="g in guarantees" :key="g.id">
               <td style="font-weight:600">¥{{ (g.amount || 0).toLocaleString() }}</td>
@@ -406,7 +406,7 @@
     <!-- 应标条目 Modal -->
     <div v-if="showRespModal" class="modal-overlay" @click.self="showRespModal = false">
       <div class="modal" style="max-width:640px">
-        <div class="modal-header"><h2>{{ respForm.id ? '编辑' : $t('bid.addResponseItem') }}</h2><button class="btn-ghost" @click="showRespModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ respForm.id ? $t('common.edit') : $t('bid.addResponseItem') }}</h2><button class="btn-ghost" @click="showRespModal = false">✕</button></div>
         <div class="modal-body">
           <div class="form-group"><label>{{ $t('bid.requirement') }} *</label><textarea class="form-input" rows="2" v-model="respForm.requirement"></textarea></div>
           <div class="form-row">
@@ -676,7 +676,7 @@
               <option value="commendation">{{ $t('bid.disc_commendation') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>{{ $t('bid.title') }} *</label><input class="form-input" v-model="discForm.title" /></div>
+          <div class="form-group"><label>{{ $t('bid.disciplineTitle') }} *</label><input class="form-input" v-model="discForm.title" /></div>
           <div class="form-group"><label>{{ $t('bid.description') }}</label><textarea class="form-input" rows="3" v-model="discForm.description"></textarea></div>
         </div>
         <div class="modal-footer">
@@ -695,7 +695,9 @@ import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/stores/app'
 import AIResultPanel from '@/components/common/AIResultPanel.vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const route = useRoute()
 const store = useDataStore()
 const toast = useToast()
@@ -817,9 +819,9 @@ async function loadDiscipline() {
 async function advance(status) {
   try {
     await store.advanceBid(bidId, { status })
-    toast.success('状态已更新')
+    toast.success(t('bid.statusUpdated'))
     await loadBid()
-  } catch (e) { toast.error(e.response?.data?.message || '无效的状态流转') }
+  } catch (e) { toast.error(e.response?.data?.message || t('bid.invalidTransition')) }
 }
 function openSubmitModal() {
   submitForm.value = { submit_method: 'onsite', submitted_at: new Date().toISOString().slice(0, 10) }
@@ -830,47 +832,47 @@ async function handleSubmit() {
     await store.updateBidProject(bidId, { ...submitForm.value })
     await store.advanceBid(bidId, { status: 'submitted' })
     showSubmitModal.value = false
-    toast.success('已确认递交')
+    toast.success(t('bid.submissionConfirmed'))
     await loadBid()
-  } catch (e) { toast.error(e.response?.data?.message || '操作失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('bid.operationFailed')) }
 }
 async function handleWin() {
   try {
     await store.advanceBid(bidId, { status: 'won', ...winForm.value })
     showWinModal.value = false
-    toast.success('已标记中标，关联商机自动赢单')
+    toast.success(t('bid.markedWon'))
     await loadBid()
-  } catch (e) { toast.error(e.response?.data?.message || '操作失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('bid.operationFailed')) }
 }
 async function handleLost() {
   try {
     await store.advanceBid(bidId, { status: 'lost', ...lostForm.value })
     showLostModal.value = false
-    toast.success('已标记丢标')
+    toast.success(t('bid.markedLost'))
     await loadBid()
-  } catch (e) { toast.error(e.response?.data?.message || '操作失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('bid.operationFailed')) }
 }
 function handleCancel() {
-  if (!confirm('确认取消该投标项目？')) return
+  if (!confirm(t('bid.cancelBidConfirm'))) return
   advance('canceled')
 }
 async function handleSubmitDecision() {
   try {
     await store.submitBidDecision(bidId)
-    toast.success('决策审批已提交，请到审批管理查看进度')
+    toast.success(t('bid.decisionSubmitted'))
     await loadBid()
-  } catch (e) { toast.error(e.response?.data?.message || '提交失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('bid.submitFailed')) }
 }
 
 // ── 解读与复盘 ──
 async function saveInterpretation() {
   await store.updateBidProject(bidId, { interpretation: { ...interpForm.value } })
-  toast.success('解读已保存')
+  toast.success(t('bid.interpretationSaved'))
   await loadBid()
 }
 async function saveRetrospective() {
   await store.updateBidProject(bidId, { retrospective: retroText.value })
-  toast.success('复盘已保存')
+  toast.success(t('bid.retrospectiveSaved'))
 }
 
 // ── 分工 ──
@@ -886,9 +888,9 @@ async function cycleTaskStatus(t) {
   await store.updateBidTask(t.id, { status: next })
   await loadTasks()
 }
-async function handleDeleteTask(t) {
-  if (!confirm(`删除任务"${t.title}"？`)) return
-  await store.deleteBidTask(t.id)
+async function handleDeleteTask(task) {
+  if (!confirm(t('bid.deleteTaskConfirm', { name: task.title }))) return
+  await store.deleteBidTask(task.id)
   await loadTasks()
 }
 
@@ -909,7 +911,7 @@ async function handleSaveResp() {
   await loadResponseItems()
 }
 async function handleDeleteResp(it) {
-  if (!confirm('删除该应标条目？')) return
+  if (!confirm(t('bid.deleteResponseConfirm'))) return
   await store.deleteBidResponseItem(it.id)
   await loadResponseItems()
 }
@@ -931,7 +933,7 @@ async function handleSaveAnswer() {
   await loadQuestions()
 }
 async function handleDeleteQuestion(q) {
-  if (!confirm('删除该问题？')) return
+  if (!confirm(t('bid.deleteQuestionConfirm'))) return
   await store.deleteBidQuestion(q.id)
   await loadQuestions()
 }
@@ -944,7 +946,7 @@ async function handleSaveDoc() {
   await loadDocuments()
 }
 async function handleDeleteDoc(d) {
-  if (!confirm(`删除文档"${d.title}"？`)) return
+  if (!confirm(t('bid.deleteDocumentConfirm', { name: d.title }))) return
   await store.deleteBidDocument(bidId, d.id)
   await loadDocuments()
 }
@@ -989,7 +991,7 @@ async function handleSavePersonnel() {
   await loadPersonnel()
 }
 async function removePersonnel(p) {
-  if (!confirm('移除该人员？')) return
+  if (!confirm(t('bid.removePersonnelConfirm'))) return
   const current = personnelList.value.filter(x => x.id !== p.id)
   await api.post(`/bid-projects/${bidId}/personnel`, {
     bidProjectId: bidId,
@@ -1001,7 +1003,7 @@ async function removePersonnel(p) {
 // ── 联合体 ──
 async function saveConsortiumFlag() {
   await store.updateBidProject(bidId, { isConsortium: bid.value.isConsortium, consortiumRole: bid.value.consortiumRole })
-  toast.success('联合体设置已保存')
+  toast.success(t('bid.consortiumSaved'))
 }
 function openConsortiumModal() { consForm.value = { role: 'participant' }; showConsortiumModal.value = true }
 async function handleSaveConsortium() {
@@ -1020,7 +1022,7 @@ async function handleSaveConsortium() {
   await loadConsortia()
 }
 async function handleDeleteConsortium(c) {
-  if (!confirm('移除该联合体成员？')) return
+  if (!confirm(t('bid.removeConsortiumConfirm'))) return
   await api.delete(`/bid-consortium/${c.id}`)
   await loadConsortia()
 }
@@ -1028,7 +1030,7 @@ async function handleDeleteConsortium(c) {
 // ── 合规清单 ──
 async function initChecklist() {
   await api.post(`/bid-projects/${bidId}/compliance-checklist`)
-  toast.success('合规检查清单已初始化')
+  toast.success(t('bid.checklistInitialized'))
   await loadCompliance()
 }
 async function toggleCheck(item) {
@@ -1052,7 +1054,7 @@ async function handleSaveDiscipline() {
   await loadDiscipline()
 }
 async function handleDeleteDiscipline(d) {
-  if (!confirm('删除该纪律记录？')) return
+  if (!confirm(t('bid.deleteDisciplineConfirm'))) return
   await api.delete(`/bid-discipline/${d.id}`)
   await loadDiscipline()
 }
@@ -1085,7 +1087,7 @@ async function handleSubmitScore(criteriaId) {
     score: Number(ms.score) || 0,
     comment: ms.comment || '',
   })
-  toast.success('评分已保存')
+  toast.success(t('bid.scoreSaved'))
   await loadScoreSummary()
 }
 
@@ -1107,8 +1109,8 @@ async function handleAIInterpret() {
   aiLoading.value = true
   try {
     aiInterpretResult.value = await store.aiKnowledgeQA(`解读标书：${bid.value?.title}`)
-    toast.success('AI 解读完成')
-  } catch (e) { toast.error('AI 解读失败') }
+    toast.success(t('bid.aiInterpretDone'))
+  } catch (e) { toast.error(t('bid.aiInterpretFailed')) }
   finally { aiLoading.value = false }
 }
 </script>

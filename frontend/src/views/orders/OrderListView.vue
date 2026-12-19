@@ -6,7 +6,7 @@
         <p class="page-subtitle">{{ $t('app.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.push('/orders/board')">看板视图</button>
+        <button class="btn btn-outline" @click="$router.push('/orders/board')">{{ $t('order.boardView') }}</button>
       </div>
     </div>
 
@@ -15,41 +15,41 @@
       <div class="stat-card accent"><div class="stat-label">{{ $t('invoice.title') }}</div><div class="stat-value">¥{{ totalInvoiced.toLocaleString() }}</div></div>
       <div class="stat-card info"><div class="stat-label">{{ $t('ar.totalReceived') }}</div><div class="stat-value">¥{{ totalPaid.toLocaleString() }}</div></div>
       <div class="stat-card danger"><div class="stat-label">{{ $t('ar.overdueAmount') }}</div><div class="stat-value">¥{{ overdueAmount.toLocaleString() }}</div></div>
-      <div class="stat-card"><div class="stat-label">回款率</div><div class="stat-value">{{ (stats.collectionRate || 0).toFixed(1) }}%</div></div>
+      <div class="stat-card"><div class="stat-label">{{ $t('ar.collectionRate') }}</div><div class="stat-value">{{ (stats.collectionRate || 0).toFixed(1) }}%</div></div>
     </div>
 
     <div class="tab-bar">
       <div class="tab-item" :class="{ active: tab === 'orders' }" @click="tab = 'orders'">{{ $t('order.orders') }}</div>
       <div class="tab-item" :class="{ active: tab === 'invoices' }" @click="tab = 'invoices'">{{ $t('invoice.title') }}</div>
       <div class="tab-item" :class="{ active: tab === 'payments' }" @click="tab = 'payments'">{{ $t('payment.title') }}</div>
-      <div class="tab-item" :class="{ active: tab === 'plans' }" @click="tab = 'plans'">回款计划</div>
-      <div class="tab-item" :class="{ active: tab === 'dunning' }" @click="tab = 'dunning'">催收记录</div>
+      <div class="tab-item" :class="{ active: tab === 'plans' }" @click="tab = 'plans'">{{ $t('order.tabPlans') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'dunning' }" @click="tab = 'dunning'">{{ $t('order.tabDunning') }}</div>
       <div class="tab-item" :class="{ active: tab === 'receivables' }" @click="tab = 'receivables'">{{ $t('ar.title') }}</div>
-      <div class="tab-item" :class="{ active: tab === 'recon' }" @click="tab = 'recon'">对账</div>
-      <div class="tab-item" :class="{ active: tab === 'baddebts' }" @click="tab = 'baddebts'">坏账</div>
+      <div class="tab-item" :class="{ active: tab === 'recon' }" @click="tab = 'recon'">{{ $t('order.tabRecon') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'baddebts' }" @click="tab = 'baddebts'">{{ $t('order.tabBadDebts') }}</div>
       <div class="tab-item" :class="{ active: tab === 'aging' }" @click="tab = 'aging'">{{ $t('ar.agingAnalysis') }}</div>
       <div class="tab-item" :class="{ active: tab === 'alerts' }" @click="tab = 'alerts'">{{ $t('ar.alerts') }}</div>
-      <div class="tab-item" :class="{ active: tab === 'stats' }" @click="tab = 'stats'">统计分析</div>
+      <div class="tab-item" :class="{ active: tab === 'stats' }" @click="tab = 'stats'">{{ $t('order.tabStats') }}</div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <!-- 订单 Tab -->
     <template v-if="tab === 'orders' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
         <div class="search-box"><span class="search-icon">⌕</span><input class="form-input" v-model="orderSearch" :placeholder="$t('order.searchPlaceholder')" /></div>
         <div class="filter-chip" :class="{ active: orderStatus === 'all' }" @click="orderStatus = 'all'">{{ $t('common.all') }}</div>
-        <div class="filter-chip" :class="{ active: orderStatus === 'draft' }" @click="orderStatus = 'draft'">草稿</div>
-        <div class="filter-chip" :class="{ active: orderStatus === 'confirmed' }" @click="orderStatus = 'confirmed'">已确认</div>
-        <div class="filter-chip" :class="{ active: orderStatus === 'approved' }" @click="orderStatus = 'approved'">已审批</div>
-        <div class="filter-chip" :class="{ active: orderStatus === 'delivered' }" @click="orderStatus = 'delivered'">已交付</div>
-        <div class="filter-chip" :class="{ active: orderStatus === 'completed' }" @click="orderStatus = 'completed'">已完成</div>
-        <button v-perm="'order:create'" class="btn btn-primary" style="margin-left:auto" @click="openCreateOrder">＋ 新建订单</button>
+        <div class="filter-chip" :class="{ active: orderStatus === 'draft' }" @click="orderStatus = 'draft'">{{ $t('order.draft') }}</div>
+        <div class="filter-chip" :class="{ active: orderStatus === 'confirmed' }" @click="orderStatus = 'confirmed'">{{ $t('order.confirmed') }}</div>
+        <div class="filter-chip" :class="{ active: orderStatus === 'approved' }" @click="orderStatus = 'approved'">{{ $t('order.approved') }}</div>
+        <div class="filter-chip" :class="{ active: orderStatus === 'delivered' }" @click="orderStatus = 'delivered'">{{ $t('order.delivered') }}</div>
+        <div class="filter-chip" :class="{ active: orderStatus === 'completed' }" @click="orderStatus = 'completed'">{{ $t('order.status_completed') }}</div>
+        <button v-perm="'order:create'" class="btn btn-primary" style="margin-left:auto" @click="openCreateOrder">＋ {{ $t('order.addOrder') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead><tr>
-            <th>订单编号</th><th>类型</th><th>金额</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.date') }}</th><th>操作</th>
+            <th>{{ $t('order.orderNumber') }}</th><th>{{ $t('order.type') }}</th><th>{{ $t('order.amount') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.date') }}</th><th>{{ $t('common.actions') }}</th>
           </tr></thead>
           <tbody>
             <tr v-for="o in filteredOrders" :key="o.id">
@@ -60,13 +60,13 @@
               <td>{{ (o.createdAt || '').slice(0, 10) || '-' }}</td>
               <td>
                 <button class="btn-link btn-ai" :disabled="aiCheckLoading" @click="handleAICheckOrder(o)">{{ aiCheckLoading ? '...' : '🤖' }} {{ $t('ai.aiCheck') }}</button>
-                <button v-if="o.status === 'draft'" class="btn-link" @click="submitOrderApproval(o)">提交审批</button>
-                <button v-if="o.status === 'delivered' || o.status === 'shipping'" class="btn-link" @click="signoffOrder(o)">签收</button>
-                <button v-if="['completed','delivered','canceled'].includes(o.status)" class="btn-link danger" @click="openCloseOrder(o)">关闭</button>
-                <router-link :to="`/orders/${o.id}`" class="btn-link">详情</router-link>
+                <button v-if="o.status === 'draft'" class="btn-link" @click="submitOrderApproval(o)">{{ $t('order.submitApproval') }}</button>
+                <button v-if="o.status === 'delivered' || o.status === 'shipping'" class="btn-link" @click="signoffOrder(o)">{{ $t('order.signoff') }}</button>
+                <button v-if="['completed','delivered','canceled'].includes(o.status)" class="btn-link danger" @click="openCloseOrder(o)">{{ $t('order.close') }}</button>
+                <router-link :to="`/orders/${o.id}`" class="btn-link">{{ $t('order.detail') }}</router-link>
               </td>
             </tr>
-            <tr v-if="!filteredOrders.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无订单</td></tr>
+            <tr v-if="!filteredOrders.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noOrders') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -76,53 +76,53 @@
     <!-- 开票 Tab -->
     <template v-if="tab === 'invoices' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">开票申请 → 审批 → 开具 → 寄送 → 签收；异常走红冲/作废</span>
-        <button v-perm="'invoice:create'" class="btn btn-primary" style="margin-left:auto" @click="openCreateInvoice">＋ 新建开票申请</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.invoiceFlowHint') }}</span>
+        <button v-perm="'invoice:create'" class="btn btn-primary" style="margin-left:auto" @click="openCreateInvoice">＋ {{ $t('order.addInvoiceRequest') }}</button>
       </div>
       <!-- 发票统计卡片 -->
       <div class="stat-cards" style="margin-bottom:12px">
-        <div class="stat-card"><span class="stat-label">总金额</span><span class="stat-value">¥{{ invoiceStats.total.toLocaleString() }}</span></div>
-        <div class="stat-card"><span class="stat-label">已开具</span><span class="stat-value">{{ invoiceStats.issued }}</span></div>
-        <div class="stat-card"><span class="stat-label">待开具</span><span class="stat-value">{{ invoiceStats.pending }}</span></div>
-        <div class="stat-card"><span class="stat-label">已作废</span><span class="stat-value">{{ invoiceStats.voided }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.grossAmount') }}</span><span class="stat-value">¥{{ invoiceStats.total.toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.invoiceIssued') }}</span><span class="stat-value">{{ invoiceStats.issued }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.invoicePendingIssue') }}</span><span class="stat-value">{{ invoiceStats.pending }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('invoice.cancelled') }}</span><span class="stat-value">{{ invoiceStats.voided }}</span></div>
       </div>
       <!-- 发票搜索过滤 -->
       <div class="filter-bar" style="margin-bottom:12px">
-        <input class="form-input" style="width:200px" v-model="invoiceSearch" placeholder="搜索发票号/购方..." />
+        <input class="form-input" style="width:200px" v-model="invoiceSearch" :placeholder="$t('order.invoiceSearchPlaceholder')" />
         <select class="form-input" style="width:120px" v-model="invoiceStatusFilter">
-          <option value="">全部状态</option>
-          <option value="draft">草稿</option>
-          <option value="approved">已审批</option>
-          <option value="issued">已开具</option>
-          <option value="sent">已寄送</option>
-          <option value="voided">已作废</option>
+          <option value="">{{ $t('order.allStatus') }}</option>
+          <option value="draft">{{ $t('order.draft') }}</option>
+          <option value="approved">{{ $t('order.approved') }}</option>
+          <option value="issued">{{ $t('order.invoiceIssued') }}</option>
+          <option value="sent">{{ $t('order.invoiceSent') }}</option>
+          <option value="voided">{{ $t('invoice.cancelled') }}</option>
         </select>
         <select class="form-input" style="width:120px" v-model="invoiceTypeFilter">
-          <option value="">全部类型</option>
-          <option value="special">专用</option>
-          <option value="common">普通</option>
-          <option value="electronic">电子</option>
+          <option value="">{{ $t('order.allTypes') }}</option>
+          <option value="special">{{ $t('order.invTypeSpecial') }}</option>
+          <option value="common">{{ $t('order.invTypeCommon') }}</option>
+          <option value="electronic">{{ $t('order.invTypeElectronic') }}</option>
         </select>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>发票号</th><th>类型</th><th>金额</th><th>状态</th><th>申请日期</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.invoiceNumber') }}</th><th>{{ $t('order.type') }}</th><th>{{ $t('order.amount') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('order.applyDate') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="inv in filteredInvoices" :key="inv.id">
               <td style="font-family:var(--font-mono);font-size:12px">{{ inv.invoiceNumber }}</td>
-              <td>{{ { special: '专票', common: '普票', electronic: '电子票' }[inv.invoiceType] || inv.invoiceType || '-' }}</td>
+              <td>{{ { special: $t('order.invSpecial'), common: $t('order.invCommon'), electronic: $t('order.invElectronic') }[inv.invoiceType] || inv.invoiceType || '-' }}</td>
               <td style="font-weight:600">¥{{ (inv.amount || 0).toLocaleString() }}</td>
               <td><span class="badge" :class="invoiceStatusBadge(inv.status)">{{ invoiceStatusLabel(inv.status) }}</span></td>
               <td>{{ (inv.createdAt || '').slice(0, 10) }}</td>
               <td>
-                <button v-if="inv.status === 'draft'" class="btn-link" @click="submitInvoiceApproval(inv)">提交审批</button>
-                <button v-if="inv.status === 'approved'" class="btn-link" @click="invoiceAction(inv, 'issue')">开具</button>
-                <button v-if="inv.status === 'issued'" class="btn-link" @click="invoiceAction(inv, 'send')">寄送</button>
-                <button v-if="inv.status === 'sent'" class="btn-link" @click="invoiceAction(inv, 'receive')">签收</button>
-                <button v-if="['issued','sent','received'].includes(inv.status)" class="btn-link danger" @click="invoiceAction(inv, 'red_flush')">红冲</button>
+                <button v-if="inv.status === 'draft'" class="btn-link" @click="submitInvoiceApproval(inv)">{{ $t('order.submitApproval') }}</button>
+                <button v-if="inv.status === 'approved'" class="btn-link" @click="invoiceAction(inv, 'issue')">{{ $t('order.issueBtn') }}</button>
+                <button v-if="inv.status === 'issued'" class="btn-link" @click="invoiceAction(inv, 'send')">{{ $t('order.sendBtn') }}</button>
+                <button v-if="inv.status === 'sent'" class="btn-link" @click="invoiceAction(inv, 'receive')">{{ $t('order.signoff') }}</button>
+                <button v-if="['issued','sent','received'].includes(inv.status)" class="btn-link danger" @click="invoiceAction(inv, 'red_flush')">{{ $t('order.redFlush') }}</button>
               </td>
             </tr>
-            <tr v-if="!filteredInvoices.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无开票记录</td></tr>
+            <tr v-if="!filteredInvoices.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noInvoiceRecords') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -131,31 +131,31 @@
     <!-- 回款 Tab -->
     <template v-if="tab === 'payments' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">回款登记 → 确认核销（自动更新合同回款进度）；支持上传回款凭证</span>
-        <button v-perm="'payment:confirm'" class="btn btn-primary" style="margin-left:auto" @click="openCreatePayment">＋ 登记回款</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.paymentFlowHint') }}</span>
+        <button v-perm="'payment:confirm'" class="btn btn-primary" style="margin-left:auto" @click="openCreatePayment">＋ {{ $t('payment.addPayment') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>金额</th><th>回款日期</th><th>方式</th><th>状态</th><th>凭证</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.amount') }}</th><th>{{ $t('order.paymentDate') }}</th><th>{{ $t('order.method') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('order.evidence') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in payments" :key="p.id">
               <td style="font-weight:600">¥{{ (p.amount || 0).toLocaleString() }}</td>
               <td>{{ p.paymentDate }}</td>
-              <td>{{ { bank_transfer: '银行转账', check: '支票', cash: '现金', other: '其他' }[p.paymentMethod] || p.paymentMethod || '-' }}</td>
-              <td><span class="badge" :class="payBadge(p.status)">{{ { pending: '待确认', confirmed: '已确认', rejected: '已驳回' }[p.status] || p.status }}</span></td>
+              <td>{{ { bank_transfer: $t('payment.bankTransfer'), check: $t('payment.cheque'), cash: $t('payment.cash'), other: $t('common.other') }[p.paymentMethod] || p.paymentMethod || '-' }}</td>
+              <td><span class="badge" :class="payBadge(p.status)">{{ { pending: $t('payment.pending'), confirmed: $t('payment.confirmed'), rejected: $t('order.rejected') }[p.status] || p.status }}</span></td>
               <td>
                 <template v-if="p.evidenceUrls && p.evidenceUrls.length">
-                  <span v-for="(url, i) in p.evidenceUrls" :key="i"><a :href="url" target="_blank" class="btn-link">凭证{{ i+1 }}</a> </span>
+                  <span v-for="(url, i) in p.evidenceUrls" :key="i"><a :href="url" target="_blank" class="btn-link">{{ $t('order.evidenceNo', { n: i + 1 }) }}</a> </span>
                 </template>
                 <span v-else style="color:var(--text-tertiary)">-</span>
               </td>
               <td>
-                <button v-if="p.status === 'pending'" class="btn-link" @click="confirmPayment(p, 'confirmed')">确认</button>
-                <button v-if="p.status === 'pending'" class="btn-link danger" @click="confirmPayment(p, 'rejected')">驳回</button>
-                <button class="btn-link" @click="openEvidenceModal(p)">凭证</button>
+                <button v-if="p.status === 'pending'" class="btn-link" @click="confirmPayment(p, 'confirmed')">{{ $t('common.confirm') }}</button>
+                <button v-if="p.status === 'pending'" class="btn-link danger" @click="confirmPayment(p, 'rejected')">{{ $t('order.rejectBtn') }}</button>
+                <button class="btn-link" @click="openEvidenceModal(p)">{{ $t('order.evidence') }}</button>
               </td>
             </tr>
-            <tr v-if="!payments.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无回款记录</td></tr>
+            <tr v-if="!payments.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('payment.noPayments') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -165,22 +165,22 @@
     <template v-if="tab === 'plans' && !loading">
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>期次</th><th>类型</th><th>金额</th><th>计划日期</th><th>预计日期</th><th>逾期</th><th>提醒</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.installmentNo') }}</th><th>{{ $t('order.type') }}</th><th>{{ $t('order.amount') }}</th><th>{{ $t('order.plannedDate') }}</th><th>{{ $t('order.expectedDate') }}</th><th>{{ $t('order.overdue') }}</th><th>{{ $t('order.remind') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in plans" :key="p.id">
               <td>{{ p.installmentNo }}</td>
-              <td>{{ { advance: '预付款', milestone: '里程碑款', acceptance: '验收款', warranty: '质保金' }[p.paymentType] || p.paymentType || '-' }}</td>
+              <td>{{ { advance: $t('order.ptAdvance'), milestone: $t('order.ptMilestone'), acceptance: $t('order.ptAcceptance'), warranty: $t('order.ptWarranty') }[p.paymentType] || p.paymentType || '-' }}</td>
               <td style="font-weight:600">¥{{ (p.amount || 0).toLocaleString() }}</td>
               <td>{{ p.plannedDate || '-' }}</td>
               <td>{{ p.expectedDate || '-' }}</td>
-              <td><span v-if="p.overdueDays > 0" class="badge badge-danger">{{ p.overdueDays }}天</span><span v-else>-</span></td>
+              <td><span v-if="p.overdueDays > 0" class="badge badge-danger">{{ $t('order.dayCount', { n: p.overdueDays }) }}</span><span v-else>-</span></td>
               <td>
                 <span class="badge" :class="remindBadge(p.remindStage)">{{ remindLabel(p.remindStage) }}</span>
               </td>
-              <td><span class="badge" :class="planBadge(p.status)">{{ { pending: '待回款', invoiced: '已开票', paid: '已回款', overdue: '逾期' }[p.status] || p.status }}</span></td>
-              <td><button class="btn-link" @click="openPlanTracking(p)">跟踪</button></td>
+              <td><span class="badge" :class="planBadge(p.status)">{{ { pending: $t('order.planPending'), invoiced: $t('order.planInvoiced'), paid: $t('order.paid'), overdue: $t('order.overdue') }[p.status] || p.status }}</span></td>
+              <td><button class="btn-link" @click="openPlanTracking(p)">{{ $t('order.track') }}</button></td>
             </tr>
-            <tr v-if="!plans.length"><td colspan="9" style="text-align:center;color:var(--text-tertiary)">暂无回款计划</td></tr>
+            <tr v-if="!plans.length"><td colspan="9" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noPlans') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -189,15 +189,15 @@
     <!-- 催收记录 Tab -->
     <template v-if="tab === 'dunning' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">逾期 1 天系统自动启动催收（L1），&gt;30 天升级管理层（L3），&gt;180 天标记疑似坏账（L4）</span>
-        <button class="btn btn-primary" style="margin-left:auto" @click="openCreateDunning">＋ 新增催收记录</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.dunningHint') }}</span>
+        <button class="btn btn-primary" style="margin-left:auto" @click="openCreateDunning">＋ {{ $t('order.addDunning') }}</button>
       </div>
       <!-- 催收效果统计 -->
       <div class="stat-cards" style="margin-bottom:12px">
-        <div class="stat-card"><span class="stat-label">催收成功率</span><span class="stat-value">{{ (collectionEffectiveness.successRate || 0).toFixed(1) }}%</span></div>
-        <div class="stat-card"><span class="stat-label">承诺回款率</span><span class="stat-value">{{ (collectionEffectiveness.promisedRate || 0).toFixed(1) }}%</span></div>
-        <div class="stat-card"><span class="stat-label">平均催收天数</span><span class="stat-value">{{ collectionEffectiveness.avgDays || 0 }}</span></div>
-        <div class="stat-card"><span class="stat-label">本月回款额</span><span class="stat-value">¥{{ (collectionEffectiveness.monthlyCollected || 0).toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.successRate') }}</span><span class="stat-value">{{ (collectionEffectiveness.successRate || 0).toFixed(1) }}%</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.promisedRate') }}</span><span class="stat-value">{{ (collectionEffectiveness.promisedRate || 0).toFixed(1) }}%</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.avgCollectionDays') }}</span><span class="stat-value">{{ collectionEffectiveness.avgDays || 0 }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.monthlyCollected') }}</span><span class="stat-value">¥{{ (collectionEffectiveness.monthlyCollected || 0).toLocaleString() }}</span></div>
       </div>
       <!-- 催收时间线 -->
       <div class="collection-timeline" v-if="sortedDunnings.length">
@@ -206,37 +206,37 @@
           <div class="timeline-content">
             <div class="timeline-header">
               <span class="badge" :class="{ L1: 'badge-warning', L2: 'badge-warning', L3: 'badge-danger', L4: 'badge-danger' }[d.stage] || 'badge-default'">{{ d.stage }}</span>
-              <span class="timeline-method">{{ { phone: '电话', email: '邮件', letter: '函件', visit: '上门', system: '系统' }[d.method] || d.method }}</span>
+              <span class="timeline-method">{{ { phone: $t('order.methodPhone'), email: $t('order.methodEmail'), letter: $t('order.methodLetter'), visit: $t('order.methodVisit'), system: $t('order.methodSystem') }[d.method] || d.method }}</span>
               <span class="timeline-date">{{ (d.createdAt || '').slice(0, 10) }}</span>
               <span class="timeline-operator">{{ d.operatorName || '' }}</span>
             </div>
             <div class="timeline-body">
-              <span>逾期 ¥{{ (d.overdueAmount || 0).toLocaleString() }} / {{ d.overdueDays || 0 }}天</span>
+              <span>{{ $t('order.overdue') }} ¥{{ (d.overdueAmount || 0).toLocaleString() }} / {{ $t('order.dayCount', { n: d.overdueDays || 0 }) }}</span>
               <span v-if="d.result" class="timeline-result">
-                → {{ { promised: '承诺回款', disputed: '争议', unreachable: '失联', paid: '已回款', other: '其他' }[d.result] || d.result }}
+                → {{ { promised: $t('order.resultPromised'), disputed: $t('order.resultDisputed'), unreachable: $t('order.resultUnreachable'), paid: $t('order.paid'), other: $t('common.other') }[d.result] || d.result }}
               </span>
             </div>
-            <div v-if="d.nextStep" class="timeline-next">下一步: {{ d.nextStep }}</div>
+            <div v-if="d.nextStep" class="timeline-next">{{ $t('order.nextStep') }}: {{ d.nextStep }}</div>
           </div>
         </div>
       </div>
       <!-- 原有表格（可折叠） -->
       <details style="margin-top:12px">
-        <summary style="cursor:pointer;font-size:13px;color:var(--text-secondary);padding:8px 0">查看表格视图</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--text-secondary);padding:8px 0">{{ $t('order.viewTableView') }}</summary>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>级别</th><th>方式</th><th>逾期金额</th><th>逾期天数</th><th>结果</th><th>操作人</th><th>时间</th></tr></thead>
+            <thead><tr><th>{{ $t('order.level') }}</th><th>{{ $t('order.method') }}</th><th>{{ $t('order.overdueAmount') }}</th><th>{{ $t('order.overdueDays') }}</th><th>{{ $t('order.result') }}</th><th>{{ $t('order.operator') }}</th><th>{{ $t('order.time') }}</th></tr></thead>
             <tbody>
               <tr v-for="d in dunnings" :key="d.id">
                 <td><span class="badge" :class="{ L1: 'badge-warning', L2: 'badge-warning', L3: 'badge-danger', L4: 'badge-danger' }[d.stage] || 'badge-default'">{{ d.stage }}</span></td>
-                <td>{{ { phone: '电话', email: '邮件', letter: '函件', visit: '上门', system: '系统' }[d.method] || d.method }}</td>
+                <td>{{ { phone: $t('order.methodPhone'), email: $t('order.methodEmail'), letter: $t('order.methodLetter'), visit: $t('order.methodVisit'), system: $t('order.methodSystem') }[d.method] || d.method }}</td>
                 <td>¥{{ (d.overdueAmount || 0).toLocaleString() }}</td>
                 <td>{{ d.overdueDays || '-' }}</td>
-                <td>{{ { promised: '承诺回款', disputed: '争议', unreachable: '失联', paid: '已回款', other: '其他' }[d.result] || '-' }}</td>
+                <td>{{ { promised: $t('order.resultPromised'), disputed: $t('order.resultDisputed'), unreachable: $t('order.resultUnreachable'), paid: $t('order.paid'), other: $t('common.other') }[d.result] || '-' }}</td>
                 <td>{{ d.operatorName || '-' }}</td>
                 <td>{{ (d.createdAt || '').slice(0, 10) }}</td>
               </tr>
-              <tr v-if="!dunnings.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无催收记录</td></tr>
+              <tr v-if="!dunnings.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noDunnings') }}</td></tr>
             </tbody>
           </table>
         </div>
@@ -247,25 +247,25 @@
     <template v-if="tab === 'receivables' && !loading">
       <!-- 应收统计卡片 -->
       <div class="stat-cards" style="margin-bottom:12px">
-        <div class="stat-card"><span class="stat-label">应收总额</span><span class="stat-value">¥{{ arStats.total.toLocaleString() }}</span></div>
-        <div class="stat-card"><span class="stat-label">已回款</span><span class="stat-value">¥{{ arStats.received.toLocaleString() }}</span></div>
-        <div class="stat-card"><span class="stat-label">待回款</span><span class="stat-value">¥{{ arStats.pending.toLocaleString() }}</span></div>
-        <div class="stat-card"><span class="stat-label">逾期</span><span class="stat-value" style="color:var(--danger-color)">¥{{ arStats.overdue.toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('ar.totalAr') }}</span><span class="stat-value">¥{{ arStats.total.toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.paid') }}</span><span class="stat-value">¥{{ arStats.received.toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.planPending') }}</span><span class="stat-value">¥{{ arStats.pending.toLocaleString() }}</span></div>
+        <div class="stat-card"><span class="stat-label">{{ $t('order.overdue') }}</span><span class="stat-value" style="color:var(--danger-color)">¥{{ arStats.overdue.toLocaleString() }}</span></div>
       </div>
       <!-- 应收搜索过滤 -->
       <div class="filter-bar" style="margin-bottom:12px">
-        <input class="form-input" style="width:200px" v-model="arSearch" placeholder="搜索客户/合同号..." />
+        <input class="form-input" style="width:200px" v-model="arSearch" :placeholder="$t('order.arSearchPlaceholder')" />
         <select class="form-input" style="width:120px" v-model="arStatusFilter">
-          <option value="">全部状态</option>
-          <option value="pending">待回款</option>
-          <option value="overdue">逾期</option>
-          <option value="paid">已回款</option>
+          <option value="">{{ $t('order.allStatus') }}</option>
+          <option value="pending">{{ $t('order.planPending') }}</option>
+          <option value="overdue">{{ $t('order.overdue') }}</option>
+          <option value="paid">{{ $t('order.paid') }}</option>
         </select>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead><tr>
-            <th>原始应收</th><th>已收</th><th>余额</th><th>到期日</th><th>账龄</th><th>{{ $t('order.status') }}</th><th>操作</th>
+            <th>{{ $t('order.originalAr') }}</th><th>{{ $t('order.receivedShort') }}</th><th>{{ $t('ar.balance') }}</th><th>{{ $t('ar.dueDate') }}</th><th>{{ $t('order.aging') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.actions') }}</th>
           </tr></thead>
           <tbody>
             <tr v-for="ar in filteredReceivables" :key="ar.id">
@@ -273,14 +273,14 @@
               <td>¥{{ (ar.receivedAmount || 0).toLocaleString() }}</td>
               <td style="font-weight:600">¥{{ (ar.balance || 0).toLocaleString() }}</td>
               <td>{{ ar.dueDate || '-' }}</td>
-              <td>{{ ar.agingDays || 0 }}天</td>
+              <td>{{ $t('order.dayCount', { n: ar.agingDays || 0 }) }}</td>
               <td><span class="badge" :class="arBadge(ar)">{{ arStatusLabel(ar) }}</span></td>
               <td>
                 <button v-if="ar.balance > 0 && ar.status !== 'bad_debt'" class="btn-link" @click="showCollectionModal(ar)">{{ $t('ar.collectionAction') }}</button>
-                <button v-if="ar.balance > 0 && ar.agingDays > 90" class="btn-link danger" @click="openCreateBadDebt(ar)">转坏账</button>
+                <button v-if="ar.balance > 0 && ar.agingDays > 90" class="btn-link danger" @click="openCreateBadDebt(ar)">{{ $t('order.toBadDebt') }}</button>
               </td>
             </tr>
-            <tr v-if="!filteredReceivables.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无应收记录</td></tr>
+            <tr v-if="!filteredReceivables.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noReceivableRecords') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -289,12 +289,12 @@
     <!-- 对账 Tab -->
     <template v-if="tab === 'recon' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">按客户汇总应收余额生成对账单，录入客户确认金额自动计算差异</span>
-        <button class="btn btn-primary" style="margin-left:auto" @click="openGenerateRecon">＋ 生成对账单</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.reconHint') }}</span>
+        <button class="btn btn-primary" style="margin-left:auto" @click="openGenerateRecon">＋ {{ $t('order.generateRecon') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>对账单号</th><th>期间</th><th>系统余额</th><th>客户确认</th><th>差异</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.statementNo') }}</th><th>{{ $t('ar.period') }}</th><th>{{ $t('order.systemBalance') }}</th><th>{{ $t('order.customerConfirmed') }}</th><th>{{ $t('order.difference') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="s in recons" :key="s.id">
               <td style="font-family:var(--font-mono);font-size:12px">{{ s.statementNo }}</td>
@@ -302,10 +302,10 @@
               <td>¥{{ (s.systemAmount || 0).toLocaleString() }}</td>
               <td>{{ s.customerAmount ? '¥' + s.customerAmount.toLocaleString() : '-' }}</td>
               <td :style="{ color: s.difference ? 'var(--danger-color)' : 'inherit' }">{{ s.difference ? '¥' + s.difference.toLocaleString() : '-' }}</td>
-              <td><span class="badge" :class="{ draft: 'badge-default', sent: 'badge-info', confirmed: 'badge-success', disputed: 'badge-danger' }[s.status] || 'badge-default'">{{ { draft: '草稿', sent: '已发送', confirmed: '已确认', disputed: '有差异' }[s.status] || s.status }}</span></td>
-              <td><button v-if="s.status !== 'confirmed'" class="btn-link" @click="openConfirmRecon(s)">确认</button></td>
+              <td><span class="badge" :class="{ draft: 'badge-default', sent: 'badge-info', confirmed: 'badge-success', disputed: 'badge-danger' }[s.status] || 'badge-default'">{{ { draft: $t('order.draft'), sent: $t('order.sent'), confirmed: $t('order.confirmed'), disputed: $t('order.disputed') }[s.status] || s.status }}</span></td>
+              <td><button v-if="s.status !== 'confirmed'" class="btn-link" @click="openConfirmRecon(s)">{{ $t('common.confirm') }}</button></td>
             </tr>
-            <tr v-if="!recons.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无对账单</td></tr>
+            <tr v-if="!recons.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noRecons') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -314,48 +314,48 @@
     <!-- 坏账 Tab -->
     <template v-if="tab === 'baddebts' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">坏账评估 → 审批 → 应收标记坏账；支持账龄比例法计提</span>
-        <button class="btn" style="margin-left:auto" @click="batchProvision">批量计提</button>
-        <button class="btn btn-primary" @click="openCreateBadDebt(null)">＋ 新增坏账申请</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.badDebtHint') }}</span>
+        <button class="btn" style="margin-left:auto" @click="batchProvision">{{ $t('order.batchProvision') }}</button>
+        <button class="btn btn-primary" @click="openCreateBadDebt(null)">＋ {{ $t('order.addBadDebt') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>金额</th><th>计提比例</th><th>计提金额</th><th>状态</th><th>原因</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.amount') }}</th><th>{{ $t('ar.provisionRatio') }}</th><th>{{ $t('ar.provisionAmount') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('order.reason') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="b in badDebts" :key="b.id">
               <td style="font-weight:600">¥{{ (b.amount || 0).toLocaleString() }}</td>
               <td>{{ b.provisionRatio || 0 }}%</td>
               <td>¥{{ (b.provisionAmount || 0).toLocaleString() }}</td>
-              <td><span class="badge" :class="{ draft: 'badge-default', submitted: 'badge-warning', approved: 'badge-success', rejected: 'badge-danger', written_off: 'badge-default' }[b.status] || 'badge-default'">{{ { draft: '草稿', submitted: '已提交', approved: '已批准', rejected: '已驳回', written_off: '已核销' }[b.status] || b.status }}</span></td>
+              <td><span class="badge" :class="{ draft: 'badge-default', submitted: 'badge-warning', approved: 'badge-success', rejected: 'badge-danger', written_off: 'badge-default' }[b.status] || 'badge-default'">{{ { draft: $t('order.draft'), submitted: $t('order.submitted'), approved: $t('order.bdApproved'), rejected: $t('order.rejected'), written_off: $t('order.writtenOff') }[b.status] || b.status }}</span></td>
               <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ b.reason || '-' }}</td>
               <td>
                 <template v-if="b.status === 'draft' || b.status === 'submitted'">
-                  <button class="btn-link" @click="reviewBadDebt(b, true)">批准</button>
-                  <button class="btn-link danger" @click="reviewBadDebt(b, false)">驳回</button>
+                  <button class="btn-link" @click="reviewBadDebt(b, true)">{{ $t('common.approve') }}</button>
+                  <button class="btn-link danger" @click="reviewBadDebt(b, false)">{{ $t('order.rejectBtn') }}</button>
                 </template>
                 <span v-else>-</span>
               </td>
             </tr>
-            <tr v-if="!badDebts.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无坏账记录</td></tr>
+            <tr v-if="!badDebts.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noBadDebts') }}</td></tr>
           </tbody>
         </table>
       </div>
-      <h3 style="margin:20px 0 8px">坏账准备计提记录</h3>
+      <h3 style="margin:20px 0 8px">{{ $t('ar.provisionRecords') }}</h3>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>期间</th><th>客户</th><th>账龄段</th><th>应收金额</th><th>计提比例</th><th>计提金额</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('ar.period') }}</th><th>{{ $t('order.customer') }}</th><th>{{ $t('order.agingStage') }}</th><th>{{ $t('order.receivableAmount') }}</th><th>{{ $t('ar.provisionRatio') }}</th><th>{{ $t('ar.provisionAmount') }}</th><th>{{ $t('order.status') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in provisions" :key="p.id">
               <td>{{ p.period }}</td>
               <td>{{ p.customerName || p.customerId }}</td>
-              <td>{{ { current: '当前', d31_60: '31-60天', d61_90: '61-90天', d91_180: '91-180天', d180_plus: '180天+' }[p.agingBucket] || p.agingBucket }}</td>
+              <td>{{ { current: $t('ar.currentShort'), d31_60: $t('ar.within60'), d61_90: $t('ar.within90'), d91_180: $t('ar.within180'), d180_plus: $t('ar.over180Plus') }[p.agingBucket] || p.agingBucket }}</td>
               <td>¥{{ (p.totalArAmount || 0).toLocaleString() }}</td>
               <td>{{ p.provisionRatio || 0 }}%</td>
               <td style="font-weight:600">¥{{ (p.provisionAmount || 0).toLocaleString() }}</td>
-              <td><span class="badge" :class="{ draft: 'badge-default', approved: 'badge-success' }[p.status] || 'badge-default'">{{ { draft: '草稿', approved: '已批准' }[p.status] || p.status }}</span></td>
-              <td><button v-if="p.status === 'draft'" class="btn-link" @click="approveProvision(p)">批准</button><span v-else>-</span></td>
+              <td><span class="badge" :class="{ draft: 'badge-default', approved: 'badge-success' }[p.status] || 'badge-default'">{{ { draft: $t('order.draft'), approved: $t('order.bdApproved') }[p.status] || p.status }}</span></td>
+              <td><button v-if="p.status === 'draft'" class="btn-link" @click="approveProvision(p)">{{ $t('common.approve') }}</button><span v-else>-</span></td>
             </tr>
-            <tr v-if="!provisions.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">暂无计提记录</td></tr>
+            <tr v-if="!provisions.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">{{ $t('ar.noProvisions') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -364,16 +364,16 @@
     <!-- 账龄 Tab -->
     <template v-if="tab === 'aging' && !loading">
       <div class="customer-filters" style="margin-bottom:12px">
-        <span style="font-size:13px;color:var(--text-secondary)">账龄 &gt;90/&gt;180 天由回款调度器自动预警</span>
-        <button class="btn" style="margin-left:auto" @click="recalculateAging">重算账龄</button>
+        <span style="font-size:13px;color:var(--text-secondary)">{{ $t('order.agingHint') }}</span>
+        <button class="btn" style="margin-left:auto" @click="recalculateAging">{{ $t('ar.recalculateAging') }}</button>
       </div>
       <div class="aging-chart">
         <div v-for="(b, key) in agingData.buckets" :key="key" class="aging-bar-row">
           <div class="aging-label">{{ b.label }}</div>
           <div class="aging-bar-wrap"><div class="aging-bar" :style="{ width: agingBarWidth(b.amount) + '%' }"></div></div>
-          <div class="aging-value"><span class="aging-count">{{ b.count }} 笔</span><span class="aging-amount">¥{{ (b.amount || 0).toLocaleString() }}</span></div>
+          <div class="aging-value"><span class="aging-count">{{ $t('order.entryCount', { n: b.count }) }}</span><span class="aging-amount">¥{{ (b.amount || 0).toLocaleString() }}</span></div>
         </div>
-        <div v-if="agingData.dso !== undefined" style="margin-top:8px;font-size:13px;color:var(--text-secondary)">DSO（应收周转天数）：<b>{{ agingData.dso }}</b> 天</div>
+        <div v-if="agingData.dso !== undefined" style="margin-top:8px;font-size:13px;color:var(--text-secondary)">{{ $t('ar.dsoLabel') }}<b>{{ agingData.dso }}</b> {{ $t('common.days') }}</div>
       </div>
     </template>
 
@@ -387,52 +387,52 @@
             <div class="alert-desc">{{ a.desc || a.detail || '' }}</div>
           </div>
         </div>
-        <div v-if="!alerts.length" style="text-align:center;color:var(--text-tertiary);padding:24px">暂无预警</div>
+        <div v-if="!alerts.length" style="text-align:center;color:var(--text-tertiary);padding:24px">{{ $t('ar.noAlerts') }}</div>
       </div>
     </template>
 
     <!-- 统计分析 Tab -->
     <template v-if="tab === 'stats' && !loading">
       <div class="contract-summary" style="margin-bottom:16px">
-        <div class="stat-card"><div class="stat-label">计划回款总额</div><div class="stat-value">¥{{ (stats.totalPlanned || 0).toLocaleString() }}</div></div>
-        <div class="stat-card info"><div class="stat-label">已回款</div><div class="stat-value">¥{{ (stats.totalReceived || 0).toLocaleString() }}</div></div>
-        <div class="stat-card danger"><div class="stat-label">逾期金额</div><div class="stat-value">¥{{ (stats.totalOverdue || 0).toLocaleString() }}</div></div>
-        <div class="stat-card accent"><div class="stat-label">回款率</div><div class="stat-value">{{ (stats.collectionRate || 0).toFixed(1) }}%</div></div>
-        <div class="stat-card danger"><div class="stat-label">逾期率</div><div class="stat-value">{{ (stats.overdueRate || 0).toFixed(1) }}%</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('order.totalPlanned') }}</div><div class="stat-value">¥{{ (stats.totalPlanned || 0).toLocaleString() }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('order.paid') }}</div><div class="stat-value">¥{{ (stats.totalReceived || 0).toLocaleString() }}</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('ar.overdueAmount') }}</div><div class="stat-value">¥{{ (stats.totalOverdue || 0).toLocaleString() }}</div></div>
+        <div class="stat-card accent"><div class="stat-label">{{ $t('ar.collectionRate') }}</div><div class="stat-value">{{ (stats.collectionRate || 0).toFixed(1) }}%</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('order.overdueRate') }}</div><div class="stat-value">{{ (stats.overdueRate || 0).toFixed(1) }}%</div></div>
       </div>
-      <h3 style="margin:16px 0 8px">产品分析（销售额 / 利润率）</h3>
+      <h3 style="margin:16px 0 8px">{{ $t('order.productAnalysis') }}</h3>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>产品</th><th>类别</th><th>销量</th><th>销售额</th><th>利润</th><th>利润率</th></tr></thead>
+          <thead><tr><th>{{ $t('order.product') }}</th><th>{{ $t('order.category') }}</th><th>{{ $t('order.salesVolume') }}</th><th>{{ $t('order.revenue') }}</th><th>{{ $t('order.profit') }}</th><th>{{ $t('order.margin') }}</th></tr></thead>
           <tbody>
             <tr v-for="p in productStats" :key="p.name">
               <td>{{ p.name }}</td>
-              <td>{{ { product: '产品', service: '服务', solution: '解决方案' }[p.category] || p.category || '-' }}</td>
+              <td>{{ { product: $t('order.product'), service: $t('order.catService'), solution: $t('order.catSolution') }[p.category] || p.category || '-' }}</td>
               <td>{{ p.quantity }}</td>
               <td style="font-weight:600">¥{{ (p.revenue || 0).toLocaleString() }}</td>
               <td>¥{{ (p.profit || 0).toLocaleString() }}</td>
               <td :style="{ color: p.margin < 0 ? 'var(--danger-color)' : 'inherit' }">{{ (p.margin || 0).toFixed(1) }}%</td>
             </tr>
-            <tr v-if="!productStats.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无订单明细数据</td></tr>
+            <tr v-if="!productStats.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noOrderItemData') }}</td></tr>
           </tbody>
         </table>
       </div>
-      <h3 style="margin:20px 0 8px">回款预测
-        <button class="btn" style="float:right" @click="loadForecast">刷新预测</button>
+      <h3 style="margin:20px 0 8px">{{ $t('order.paymentForecast') }}
+        <button class="btn" style="float:right" @click="loadForecast">{{ $t('order.refreshForecast') }}</button>
       </h3>
       <div class="contract-summary" style="margin-bottom:12px">
-        <div class="stat-card"><div class="stat-label">预测回款总额</div><div class="stat-value">¥{{ (forecast.totalForecast || 0).toLocaleString() }}</div></div>
-        <div class="stat-card info"><div class="stat-label">平均回款周期</div><div class="stat-value">{{ forecast.avgCycleDays || 30 }}天</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('order.forecastTotal') }}</div><div class="stat-value">¥{{ (forecast.totalForecast || 0).toLocaleString() }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('order.avgCycle') }}</div><div class="stat-value">{{ $t('order.dayCount', { n: forecast.avgCycleDays || 30 }) }}</div></div>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>月份</th><th>预测金额</th></tr></thead>
+          <thead><tr><th>{{ $t('order.month') }}</th><th>{{ $t('order.forecastAmount') }}</th></tr></thead>
           <tbody>
             <tr v-for="(amount, month) in forecast.monthly" :key="month">
               <td>{{ month }}</td>
               <td style="font-weight:600">¥{{ (amount || 0).toLocaleString() }}</td>
             </tr>
-            <tr v-if="!forecast.monthly || !Object.keys(forecast.monthly).length"><td colspan="2" style="text-align:center;color:var(--text-tertiary)">暂无预测数据</td></tr>
+            <tr v-if="!forecast.monthly || !Object.keys(forecast.monthly).length"><td colspan="2" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noForecast') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -441,26 +441,26 @@
     <!-- 新建订单弹窗 -->
     <div v-if="createOrderModal.show" class="modal-overlay" @click.self="createOrderModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>新建订单</h3><button class="modal-close" @click="createOrderModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.addOrder') }}</h3><button class="modal-close" @click="createOrderModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>关联合同 *</label>
+          <div class="form-group"><label>{{ $t('order.relatedContract') }} *</label>
             <select class="form-input" v-model="createOrderModal.contractId">
-              <option value="">请选择合同</option>
+              <option value="">{{ $t('order.selectContract') }}</option>
               <option v-for="ct in contracts" :key="ct.id" :value="ct.id">{{ ct.name }}（¥{{ (ct.amount || 0).toLocaleString() }}）</option>
             </select>
           </div>
-          <div class="form-group"><label>订单类型</label>
+          <div class="form-group"><label>{{ $t('order.orderType') }}</label>
             <select class="form-input" v-model="createOrderModal.orderType">
-              <option value="new">新购</option><option value="renewal">续约</option>
-              <option value="upsell">增购</option><option value="cross_sell">交叉销售</option>
+              <option value="new">{{ $t('order.type_new') }}</option><option value="renewal">{{ $t('order.type_renewal') }}</option>
+              <option value="upsell">{{ $t('order.type_upsell') }}</option><option value="cross_sell">{{ $t('order.type_crossSell') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>订单金额 *</label><input class="form-input" type="number" v-model.number="createOrderModal.amount" /></div>
-          <div class="form-group"><label>备注</label><input class="form-input" v-model="createOrderModal.remark" /></div>
+          <div class="form-group"><label>{{ $t('order.orderAmount') }} *</label><input class="form-input" type="number" v-model.number="createOrderModal.amount" /></div>
+          <div class="form-group"><label>{{ $t('order.remark') }}</label><input class="form-input" v-model="createOrderModal.remark" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="createOrderModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCreateOrder">创建</button>
+          <button class="btn" @click="createOrderModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCreateOrder">{{ $t('order.create') }}</button>
         </div>
       </div>
     </div>
@@ -468,26 +468,26 @@
     <!-- 新建开票申请弹窗 -->
     <div v-if="createInvoiceModal.show" class="modal-overlay" @click.self="createInvoiceModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>新建开票申请</h3><button class="modal-close" @click="createInvoiceModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.addInvoiceRequest') }}</h3><button class="modal-close" @click="createInvoiceModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>关联合同 *</label>
+          <div class="form-group"><label>{{ $t('order.relatedContract') }} *</label>
             <select class="form-input" v-model="createInvoiceModal.contractId" @change="fillInvoiceCustomer">
-              <option value="">请选择合同</option>
+              <option value="">{{ $t('order.selectContract') }}</option>
               <option v-for="ct in contracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
             </select>
           </div>
-          <div class="form-group"><label>开票金额 *</label><input class="form-input" type="number" v-model.number="createInvoiceModal.amount" /></div>
-          <div class="form-group"><label>发票类型</label>
+          <div class="form-group"><label>{{ $t('invoice.amount') }} *</label><input class="form-input" type="number" v-model.number="createInvoiceModal.amount" /></div>
+          <div class="form-group"><label>{{ $t('order.invoiceType') }}</label>
             <select class="form-input" v-model="createInvoiceModal.invoiceType">
-              <option value="special">增值税专票</option><option value="common">增值税普票</option><option value="electronic">电子发票</option>
+              <option value="special">{{ $t('order.vatSpecial') }}</option><option value="common">{{ $t('order.vatGeneral') }}</option><option value="electronic">{{ $t('invoice.electronic') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>购方名称</label><input class="form-input" v-model="createInvoiceModal.buyerName" /></div>
-          <div class="form-group"><label>购方税号</label><input class="form-input" v-model="createInvoiceModal.buyerTaxNo" /></div>
+          <div class="form-group"><label>{{ $t('invoice.buyerName') }}</label><input class="form-input" v-model="createInvoiceModal.buyerName" /></div>
+          <div class="form-group"><label>{{ $t('invoice.buyerTaxNo') }}</label><input class="form-input" v-model="createInvoiceModal.buyerTaxNo" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="createInvoiceModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCreateInvoice">创建</button>
+          <button class="btn" @click="createInvoiceModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCreateInvoice">{{ $t('order.create') }}</button>
         </div>
       </div>
     </div>
@@ -495,26 +495,26 @@
     <!-- 登记回款弹窗 -->
     <div v-if="createPaymentModal.show" class="modal-overlay" @click.self="createPaymentModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>登记回款</h3><button class="modal-close" @click="createPaymentModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('payment.addPayment') }}</h3><button class="modal-close" @click="createPaymentModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>关联合同 *</label>
+          <div class="form-group"><label>{{ $t('order.relatedContract') }} *</label>
             <select class="form-input" v-model="createPaymentModal.contractId">
-              <option value="">请选择合同</option>
+              <option value="">{{ $t('order.selectContract') }}</option>
               <option v-for="ct in contracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
             </select>
           </div>
-          <div class="form-group"><label>回款金额 *</label><input class="form-input" type="number" v-model.number="createPaymentModal.amount" /></div>
-          <div class="form-group"><label>回款日期 *</label><input class="form-input" type="date" v-model="createPaymentModal.paymentDate" /></div>
-          <div class="form-group"><label>方式</label>
+          <div class="form-group"><label>{{ $t('order.paymentAmount') }} *</label><input class="form-input" type="number" v-model.number="createPaymentModal.amount" /></div>
+          <div class="form-group"><label>{{ $t('order.paymentDate') }} *</label><input class="form-input" type="date" v-model="createPaymentModal.paymentDate" /></div>
+          <div class="form-group"><label>{{ $t('order.method') }}</label>
             <select class="form-input" v-model="createPaymentModal.method">
-              <option value="bank_transfer">银行转账</option><option value="check">支票</option><option value="cash">现金</option><option value="other">其他</option>
+              <option value="bank_transfer">{{ $t('payment.bankTransfer') }}</option><option value="check">{{ $t('payment.cheque') }}</option><option value="cash">{{ $t('payment.cash') }}</option><option value="other">{{ $t('common.other') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>银行流水号</label><input class="form-input" v-model="createPaymentModal.referenceNo" /></div>
+          <div class="form-group"><label>{{ $t('order.bankReferenceNo') }}</label><input class="form-input" v-model="createPaymentModal.referenceNo" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="createPaymentModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCreatePayment">登记</button>
+          <button class="btn" @click="createPaymentModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCreatePayment">{{ $t('order.register') }}</button>
         </div>
       </div>
     </div>
@@ -522,14 +522,14 @@
     <!-- 回款跟踪弹窗 -->
     <div v-if="planModal.show" class="modal-overlay" @click.self="planModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>回款跟踪（第 {{ planModal.plan.installmentNo }} 期）</h3><button class="modal-close" @click="planModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.planTracking', { n: planModal.plan.installmentNo }) }}</h3><button class="modal-close" @click="planModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>预计回款日期</label><input class="form-input" type="date" v-model="planModal.expectedDate" /></div>
-          <div class="form-group"><label>备注</label><input class="form-input" v-model="planModal.remark" /></div>
+          <div class="form-group"><label>{{ $t('order.expectedPayDate') }}</label><input class="form-input" type="date" v-model="planModal.expectedDate" /></div>
+          <div class="form-group"><label>{{ $t('order.remark') }}</label><input class="form-input" v-model="planModal.remark" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="planModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitPlanTracking">保存</button>
+          <button class="btn" @click="planModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitPlanTracking">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -537,36 +537,36 @@
     <!-- 催收记录弹窗 -->
     <div v-if="dunningModal.show" class="modal-overlay" @click.self="dunningModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>新增催收跟进</h3><button class="modal-close" @click="dunningModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.addDunningFollowUp') }}</h3><button class="modal-close" @click="dunningModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>关联合同 *</label>
+          <div class="form-group"><label>{{ $t('order.relatedContract') }} *</label>
             <select class="form-input" v-model="dunningModal.contractId">
-              <option value="">请选择合同</option>
+              <option value="">{{ $t('order.selectContract') }}</option>
               <option v-for="ct in contracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
             </select>
           </div>
-          <div class="form-group"><label>催收阶段</label>
+          <div class="form-group"><label>{{ $t('order.dunningStage') }}</label>
             <select class="form-input" v-model="dunningModal.stage">
-              <option value="L1">L1 启动</option><option value="L2">L2 加急</option><option value="L3">L3 升级管理层</option><option value="L4">L4 疑似坏账</option>
+              <option value="L1">{{ $t('order.stageL1') }}</option><option value="L2">{{ $t('order.stageL2') }}</option><option value="L3">{{ $t('order.stageL3') }}</option><option value="L4">{{ $t('order.stageL4') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>催收方式</label>
+          <div class="form-group"><label>{{ $t('ar.actionType') }}</label>
             <select class="form-input" v-model="dunningModal.method">
-              <option value="phone">电话</option><option value="email">邮件</option><option value="letter">函件</option><option value="visit">上门</option>
+              <option value="phone">{{ $t('order.methodPhone') }}</option><option value="email">{{ $t('order.methodEmail') }}</option><option value="letter">{{ $t('order.methodLetter') }}</option><option value="visit">{{ $t('order.methodVisit') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>催收内容</label><input class="form-input" v-model="dunningModal.content" /></div>
-          <div class="form-group"><label>结果</label>
+          <div class="form-group"><label>{{ $t('order.dunningContent') }}</label><input class="form-input" v-model="dunningModal.content" /></div>
+          <div class="form-group"><label>{{ $t('order.result') }}</label>
             <select class="form-input" v-model="dunningModal.result">
-              <option value="promised">承诺回款</option><option value="disputed">争议</option><option value="unreachable">失联</option><option value="paid">已回款</option><option value="other">其他</option>
+              <option value="promised">{{ $t('order.resultPromised') }}</option><option value="disputed">{{ $t('order.resultDisputed') }}</option><option value="unreachable">{{ $t('order.resultUnreachable') }}</option><option value="paid">{{ $t('order.paid') }}</option><option value="other">{{ $t('common.other') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>承诺回款日期</label><input class="form-input" type="date" v-model="dunningModal.promisedDate" /></div>
-          <div class="form-group"><label>下一步行动</label><input class="form-input" v-model="dunningModal.nextStep" placeholder="如：3天后再次电话跟进" /></div>
+          <div class="form-group"><label>{{ $t('order.promisedDate') }}</label><input class="form-input" type="date" v-model="dunningModal.promisedDate" /></div>
+          <div class="form-group"><label>{{ $t('order.nextAction') }}</label><input class="form-input" v-model="dunningModal.nextStep" :placeholder="$t('order.nextActionPlaceholder')" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="dunningModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCreateDunning">保存</button>
+          <button class="btn" @click="dunningModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCreateDunning">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -574,20 +574,20 @@
     <!-- 生成对账单弹窗 -->
     <div v-if="reconModal.show" class="modal-overlay" @click.self="reconModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>生成对账单</h3><button class="modal-close" @click="reconModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.generateRecon') }}</h3><button class="modal-close" @click="reconModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>客户 *</label>
+          <div class="form-group"><label>{{ $t('order.customer') }} *</label>
             <select class="form-input" v-model="reconModal.customerId">
-              <option value="">请选择客户</option>
+              <option value="">{{ $t('order.selectCustomer') }}</option>
               <option v-for="cu in customers" :key="cu.id" :value="cu.id">{{ cu.name }}</option>
             </select>
           </div>
-          <div class="form-group"><label>期间开始 *</label><input class="form-input" type="date" v-model="reconModal.periodStart" /></div>
-          <div class="form-group"><label>期间结束 *</label><input class="form-input" type="date" v-model="reconModal.periodEnd" /></div>
+          <div class="form-group"><label>{{ $t('order.periodStart') }} *</label><input class="form-input" type="date" v-model="reconModal.periodStart" /></div>
+          <div class="form-group"><label>{{ $t('order.periodEnd') }} *</label><input class="form-input" type="date" v-model="reconModal.periodEnd" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="reconModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitGenerateRecon">生成</button>
+          <button class="btn" @click="reconModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitGenerateRecon">{{ $t('order.generate') }}</button>
         </div>
       </div>
     </div>
@@ -595,14 +595,14 @@
     <!-- 对账确认弹窗 -->
     <div v-if="confirmReconModal.show" class="modal-overlay" @click.self="confirmReconModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>对账确认</h3><button class="modal-close" @click="confirmReconModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.reconConfirmTitle') }}</h3><button class="modal-close" @click="confirmReconModal.show = false">×</button></div>
         <div class="modal-body">
-          <p style="font-size:13px;color:var(--text-secondary)">系统应收余额：¥{{ (confirmReconModal.systemAmount || 0).toLocaleString() }}</p>
-          <div class="form-group"><label>客户确认金额 *</label><input class="form-input" type="number" v-model.number="confirmReconModal.customerAmount" /></div>
+          <p style="font-size:13px;color:var(--text-secondary)">{{ $t('order.systemArBalance') }}：¥{{ (confirmReconModal.systemAmount || 0).toLocaleString() }}</p>
+          <div class="form-group"><label>{{ $t('order.customerAmount') }} *</label><input class="form-input" type="number" v-model.number="confirmReconModal.customerAmount" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="confirmReconModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitConfirmRecon">确认</button>
+          <button class="btn" @click="confirmReconModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitConfirmRecon">{{ $t('common.confirm') }}</button>
         </div>
       </div>
     </div>
@@ -610,21 +610,21 @@
     <!-- 坏账申请弹窗 -->
     <div v-if="badDebtModal.show" class="modal-overlay" @click.self="badDebtModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>新增坏账申请</h3><button class="modal-close" @click="badDebtModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.addBadDebt') }}</h3><button class="modal-close" @click="badDebtModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>关联合同 *</label>
+          <div class="form-group"><label>{{ $t('order.relatedContract') }} *</label>
             <select class="form-input" v-model="badDebtModal.contractId">
-              <option value="">请选择合同</option>
+              <option value="">{{ $t('order.selectContract') }}</option>
               <option v-for="ct in contracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
             </select>
           </div>
-          <div class="form-group"><label>坏账金额 *</label><input class="form-input" type="number" v-model.number="badDebtModal.amount" /></div>
-          <div class="form-group"><label>计提比例 %（账龄比例法）</label><input class="form-input" type="number" v-model.number="badDebtModal.provisionRatio" /></div>
-          <div class="form-group"><label>原因</label><input class="form-input" v-model="badDebtModal.reason" /></div>
+          <div class="form-group"><label>{{ $t('order.badDebtAmount') }} *</label><input class="form-input" type="number" v-model.number="badDebtModal.amount" /></div>
+          <div class="form-group"><label>{{ $t('order.provisionRatioAging') }}</label><input class="form-input" type="number" v-model.number="badDebtModal.provisionRatio" /></div>
+          <div class="form-group"><label>{{ $t('order.reason') }}</label><input class="form-input" v-model="badDebtModal.reason" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="badDebtModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCreateBadDebt">提交</button>
+          <button class="btn" @click="badDebtModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCreateBadDebt">{{ $t('order.submit') }}</button>
         </div>
       </div>
     </div>
@@ -634,16 +634,16 @@
       <div class="modal">
         <div class="modal-header"><h3>{{ $t('ar.collectionAction') }}</h3><button class="modal-close" @click="collectionModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>动作</label>
+          <div class="form-group"><label>{{ $t('ar.actionLabel') }}</label>
             <select class="form-input" v-model="collectionModal.action">
-              <option value="call">电话催收</option><option value="email">邮件催收</option><option value="letter">函件催收</option><option value="visit">上门催收</option>
+              <option value="call">{{ $t('ar.actionCall') }}</option><option value="email">{{ $t('ar.actionEmail') }}</option><option value="letter">{{ $t('ar.actionLetter') }}</option><option value="visit">{{ $t('ar.actionVisit') }}</option>
             </select>
           </div>
-          <div class="form-group"><label>备注</label><input class="form-input" v-model="collectionModal.note" /></div>
+          <div class="form-group"><label>{{ $t('order.remark') }}</label><input class="form-input" v-model="collectionModal.note" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="collectionModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCollectionAction">提交</button>
+          <button class="btn" @click="collectionModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCollectionAction">{{ $t('order.submit') }}</button>
         </div>
       </div>
     </div>
@@ -651,14 +651,14 @@
     <!-- 关闭订单弹窗 -->
     <div v-if="closeOrderModal.show" class="modal-overlay" @click.self="closeOrderModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>关闭订单</h3><button class="modal-close" @click="closeOrderModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.closeOrder') }}</h3><button class="modal-close" @click="closeOrderModal.show = false">×</button></div>
         <div class="modal-body">
-          <p style="font-size:13px;color:var(--text-secondary)">确认关闭订单 {{ closeOrderModal.orderNumber }}？关闭后不可恢复。</p>
-          <div class="form-group"><label>关闭原因</label><input class="form-input" v-model="closeOrderModal.reason" placeholder="请输入关闭原因" /></div>
+          <p style="font-size:13px;color:var(--text-secondary)">{{ $t('order.closeOrderConfirm', { no: closeOrderModal.orderNumber }) }}</p>
+          <div class="form-group"><label>{{ $t('order.closeReason') }}</label><input class="form-input" v-model="closeOrderModal.reason" :placeholder="$t('order.closeReasonPlaceholder')" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="closeOrderModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitCloseOrder">确认关闭</button>
+          <button class="btn" @click="closeOrderModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitCloseOrder">{{ $t('order.confirmClose') }}</button>
         </div>
       </div>
     </div>
@@ -666,16 +666,16 @@
     <!-- 回款凭证弹窗 -->
     <div v-if="evidenceModal.show" class="modal-overlay" @click.self="evidenceModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>回款凭证</h3><button class="modal-close" @click="evidenceModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.paymentEvidence') }}</h3><button class="modal-close" @click="evidenceModal.show = false">×</button></div>
         <div class="modal-body">
-          <p style="font-size:13px;color:var(--text-secondary)">上传银行回单/转账截图 URL（每行一个）</p>
+          <p style="font-size:13px;color:var(--text-secondary)">{{ $t('order.evidenceHint') }}</p>
           <div class="form-group">
             <textarea class="form-input" rows="5" v-model="evidenceModal.urlsText" placeholder="https://example.com/receipt1.jpg&#10;https://example.com/receipt2.jpg"></textarea>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="evidenceModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitEvidence">保存</button>
+          <button class="btn" @click="evidenceModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitEvidence">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -684,11 +684,13 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import AIResultPanel from '@/components/common/AIResultPanel.vue'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const store = useDataStore()
 const toast = useToast()
 const loading = ref(false)
@@ -812,25 +814,25 @@ const sortedDunnings = computed(() => {
   })
 })
 
-function orderTypeLabel(t) { return { new: '新购', standard: '标准', renewal: '续约', upsell: '增购', cross_sell: '交叉销售' }[t] || t || '-' }
-function orderStatusLabel(s) { return { draft: '草稿', approved: '已审批', confirmed: '已确认', shipping: '发货中', delivered: '已交付', completed: '已完成', canceled: '已取消', closed: '已关闭' }[s] || s }
+function orderTypeLabel(ty) { return { new: t('order.type_new'), standard: t('order.type_standard'), renewal: t('order.type_renewal'), upsell: t('order.type_upsell'), cross_sell: t('order.type_crossSell') }[ty] || ty || '-' }
+function orderStatusLabel(s) { return { draft: t('order.draft'), approved: t('order.approved'), confirmed: t('order.confirmed'), shipping: t('order.shipping'), delivered: t('order.delivered'), completed: t('order.status_completed'), canceled: t('order.cancelled'), closed: t('order.closed') }[s] || s }
 function orderStatusBadge(s) {
   return { draft: 'badge-default', approved: 'badge-info', confirmed: 'badge-info', shipping: 'badge-warning', delivered: 'badge-success', completed: 'badge-success', canceled: 'badge-danger', closed: 'badge-default' }[s] || 'badge-default'
 }
-function invoiceStatusLabel(s) { return { draft: '草稿', approved: '已审批', issued: '已开具', sent: '已寄送', received: '已签收', voided: '已作废', red_flushed: '已红冲' }[s] || s }
+function invoiceStatusLabel(s) { return { draft: t('order.draft'), approved: t('order.approved'), issued: t('order.invoiceIssued'), sent: t('order.invoiceSent'), received: t('invoice.received'), voided: t('invoice.cancelled'), red_flushed: t('order.redFlushed') }[s] || s }
 function invoiceStatusBadge(s) {
   return { draft: 'badge-default', approved: 'badge-info', issued: 'badge-success', sent: 'badge-warning', received: 'badge-success', voided: 'badge-danger', red_flushed: 'badge-danger' }[s] || 'badge-default'
 }
 function payBadge(s) { return { pending: 'badge-warning', confirmed: 'badge-success', rejected: 'badge-danger' }[s] || 'badge-default' }
 function planBadge(s) { return { pending: 'badge-warning', invoiced: 'badge-info', paid: 'badge-success', overdue: 'badge-danger' }[s] || 'badge-default' }
-function remindLabel(s) { return { '': '未提醒', '14': '14天提醒', '7': '7天提醒', '0': '到期当天', overdue: '已逾期' }[s || ''] || s || '未提醒' }
+function remindLabel(s) { return { '': t('order.remindNone'), '14': t('order.remind14'), '7': t('order.remind7'), '0': t('order.remindDue'), overdue: t('order.remindOverdue') }[s || ''] || s || t('order.remindNone') }
 function remindBadge(s) { return { '': 'badge-default', '14': 'badge-info', '7': 'badge-warning', '0': 'badge-danger', overdue: 'badge-danger' }[s || ''] || 'badge-default' }
 function arStatusLabel(ar) {
-  if (ar.status === 'bad_debt') return '坏账'
-  if (ar.balance <= 0 || ar.status === 'paid') return '已结清'
-  if (ar.status === 'overdue') return '逾期'
-  if ((ar.receivedAmount || 0) > 0) return '部分回款'
-  return '未回款'
+  if (ar.status === 'bad_debt') return t('ar.stBadDebt')
+  if (ar.balance <= 0 || ar.status === 'paid') return t('ar.settled')
+  if (ar.status === 'overdue') return t('ar.stOverdue')
+  if ((ar.receivedAmount || 0) > 0) return t('ar.partial')
+  return t('ar.unpaid')
 }
 function arBadge(ar) {
   if (ar.status === 'bad_debt') return 'badge-danger'
@@ -901,7 +903,7 @@ async function recalculateAging() {
 function openCreateOrder() { createOrderModal.value = { show: true, contractId: '', orderType: 'new', amount: 0, remark: '' }; loadLookups() }
 async function submitCreateOrder() {
   const m = createOrderModal.value
-  if (!m.contractId || !m.amount) { alert('请选择合同并填写金额'); return }
+  if (!m.contractId || !m.amount) { alert(t('order.selectContractAmount')); return }
   const ct = contracts.value.find(c => c.id === m.contractId)
   try {
     await api.post(`/contracts/${m.contractId}/orders`, {
@@ -911,14 +913,14 @@ async function submitCreateOrder() {
     })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '创建失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.createFailed')) }
 }
 async function submitOrderApproval(o) {
-  try { await api.post(`/orders/${o.id}/submit-approval`); await loadData() } catch (e) { alert(e?.response?.data?.message || '提交失败') }
+  try { await api.post(`/orders/${o.id}/submit-approval`); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.submitFailed')) }
 }
 async function signoffOrder(o) {
-  if (!confirm(`确认签收订单 ${o.orderNumber}？`)) return
-  try { await api.post(`/orders/${o.id}/signoff`); await loadData() } catch (e) { alert(e?.response?.data?.message || '签收失败') }
+  if (!confirm(t('order.signoffOrderNoConfirm', { no: o.orderNumber }))) return
+  try { await api.post(`/orders/${o.id}/signoff`); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.signoffFailed')) }
 }
 
 // ── 开票操作 ──
@@ -932,7 +934,7 @@ function fillInvoiceCustomer() {
 }
 async function submitCreateInvoice() {
   const m = createInvoiceModal.value
-  if (!m.contractId || !m.amount) { alert('请选择合同并填写金额'); return }
+  if (!m.contractId || !m.amount) { alert(t('order.selectContractAmount')); return }
   try {
     await api.post('/invoices', {
       contractId: m.contractId, customerId: m.customerId, amount: m.amount,
@@ -940,22 +942,22 @@ async function submitCreateInvoice() {
     })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '创建失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.createFailed')) }
 }
 async function submitInvoiceApproval(inv) {
-  try { await api.post(`/invoices/${inv.id}/submit`); await loadData() } catch (e) { alert(e?.response?.data?.message || '提交失败') }
+  try { await api.post(`/invoices/${inv.id}/submit`); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.submitFailed')) }
 }
 async function invoiceAction(inv, action) {
-  const labels = { issue: '开具', send: '寄送', receive: '签收', red_flush: '红冲', void: '作废' }
-  if (!confirm(`确认对发票 ${inv.invoiceNumber} 执行「${labels[action]}」？`)) return
-  try { await api.post(`/invoices/${inv.id}/action`, { action }); await loadData() } catch (e) { alert(e?.response?.data?.message || '操作失败') }
+  const labels = { issue: t('order.issueBtn'), send: t('order.sendBtn'), receive: t('order.signoff'), red_flush: t('order.redFlush'), void: t('order.voidBtn') }
+  if (!confirm(t('order.invoiceActionConfirm', { no: inv.invoiceNumber, action: labels[action] }))) return
+  try { await api.post(`/invoices/${inv.id}/action`, { action }); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.operationFailed')) }
 }
 
 // ── 回款操作 ──
 function openCreatePayment() { createPaymentModal.value = { show: true, contractId: '', amount: 0, paymentDate: new Date().toISOString().slice(0, 10), method: 'bank_transfer', referenceNo: '' }; loadLookups() }
 async function submitCreatePayment() {
   const m = createPaymentModal.value
-  if (!m.contractId || !m.amount || !m.paymentDate) { alert('请完整填写合同/金额/日期'); return }
+  if (!m.contractId || !m.amount || !m.paymentDate) { alert(t('order.fillPaymentFields')); return }
   const ct = contracts.value.find(c => c.id === m.contractId)
   try {
     await api.post(`/contracts/${m.contractId}/payments`, {
@@ -964,10 +966,10 @@ async function submitCreatePayment() {
     })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '登记失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.registerFailed')) }
 }
 async function confirmPayment(p, status) {
-  try { await api.put(`/payments/${p.id}`, { status }); await loadData() } catch (e) { alert(e?.response?.data?.message || '操作失败') }
+  try { await api.put(`/payments/${p.id}`, { status }); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.operationFailed')) }
 }
 
 // ── 回款计划跟踪 ──
@@ -978,19 +980,19 @@ async function submitPlanTracking() {
     await api.put(`/payment-plans/${m.plan.id}/tracking`, { expectedDate: m.expectedDate, remark: m.remark })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '保存失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('common.saveFailed')) }
 }
 
 // ── 催收记录 ──
 function openCreateDunning() { dunningModal.value = { show: true, contractId: '', stage: 'L1', method: 'phone', content: '', result: 'promised', promisedDate: '', nextStep: '' }; loadLookups() }
 async function submitCreateDunning() {
   const m = dunningModal.value
-  if (!m.contractId) { alert('请选择合同'); return }
+  if (!m.contractId) { alert(t('order.selectContract')); return }
   try {
     await api.post('/dunning-records', { contractId: m.contractId, stage: m.stage, method: m.method, content: m.content, result: m.result, promisedDate: m.promisedDate, nextStep: m.nextStep })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '保存失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('common.saveFailed')) }
 }
 
 // ── 对账 ──
@@ -1001,12 +1003,12 @@ function openGenerateRecon() {
 }
 async function submitGenerateRecon() {
   const m = reconModal.value
-  if (!m.customerId || !m.periodStart || !m.periodEnd) { alert('请完整填写客户与期间'); return }
+  if (!m.customerId || !m.periodStart || !m.periodEnd) { alert(t('order.fillCustomerPeriod')); return }
   try {
     await api.post('/reconciliation-statements/generate', { customerId: m.customerId, periodStart: m.periodStart, periodEnd: m.periodEnd })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '生成失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.generateFailed')) }
 }
 function openConfirmRecon(s) { confirmReconModal.value = { show: true, id: s.id, systemAmount: s.systemAmount, customerAmount: s.systemAmount } }
 async function submitConfirmRecon() {
@@ -1015,23 +1017,23 @@ async function submitConfirmRecon() {
     await api.post(`/reconciliation-statements/${m.id}/confirm`, { customerAmount: m.customerAmount })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '确认失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.confirmFailed')) }
 }
 
 // ── 坏账 ──
 function openCreateBadDebt(ar) { badDebtModal.value = { show: true, contractId: ar?.contractId || '', amount: ar?.balance || 0, provisionRatio: 0, reason: '', arId: ar?.id || '' }; loadLookups() }
 async function submitCreateBadDebt() {
   const m = badDebtModal.value
-  if (!m.contractId || !m.amount) { alert('请选择合同并填写金额'); return }
+  if (!m.contractId || !m.amount) { alert(t('order.selectContractAmount')); return }
   try {
     await api.post('/bad-debts', { contractId: m.contractId, amount: m.amount, provisionRatio: m.provisionRatio || 0, reason: m.reason, arId: m.arId, status: 'submitted' })
     m.show = false
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '提交失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.submitFailed')) }
 }
 async function reviewBadDebt(b, approve) {
-  if (!confirm(approve ? '批准坏账申请？关联应收将标记坏账' : '驳回坏账申请？')) return
-  try { await api.post(`/bad-debts/${b.id}/review`, { approve }); await loadData() } catch (e) { alert(e?.response?.data?.message || '操作失败') }
+  if (!confirm(approve ? t('order.approveBadDebtConfirm') : t('order.rejectBadDebtConfirm'))) return
+  try { await api.post(`/bad-debts/${b.id}/review`, { approve }); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.operationFailed')) }
 }
 
 // ── 应收催收动作（既有） ──
@@ -1046,24 +1048,24 @@ async function submitCollectionAction() {
 
 // ── 坏账计提 ──
 async function batchProvision() {
-  if (!confirm('确认按账龄比例法执行批量计提？')) return
+  if (!confirm(t('order.batchProvisionConfirm'))) return
   try {
     const result = store._unwrap(await api.post('/bad-debt-provisions/calculate', {}))
-    alert(`计提完成，生成 ${result.count || 0} 条记录`)
+    alert(t('order.provisionDone', { n: result.count || 0 }))
     await loadData()
-  } catch (e) { alert(e?.response?.data?.message || '计提失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('ar.provisionFailed')) }
 }
 async function approveProvision(p) {
-  if (!confirm(`批准「${p.customerName || p.customerId}」的计提记录？`)) return
-  try { await api.post(`/bad-debt-provisions/${p.id}/approve`); await loadData() } catch (e) { alert(e?.response?.data?.message || '操作失败') }
+  if (!confirm(t('order.approveProvisionConfirm', { name: p.customerName || p.customerId }))) return
+  try { await api.post(`/bad-debt-provisions/${p.id}/approve`); await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.operationFailed')) }
 }
 
 // ── 订单关闭 ──
 function openCloseOrder(o) { closeOrderModal.value = { show: true, orderId: o.id, orderNumber: o.orderNumber, reason: '' } }
 async function submitCloseOrder() {
   const m = closeOrderModal.value
-  if (!m.reason) { alert('请填写关闭原因'); return }
-  try { await api.post(`/orders/${m.orderId}/close`, { reason: m.reason }); m.show = false; await loadData() } catch (e) { alert(e?.response?.data?.message || '关闭失败') }
+  if (!m.reason) { alert(t('order.fillCloseReason')); return }
+  try { await api.post(`/orders/${m.orderId}/close`, { reason: m.reason }); m.show = false; await loadData() } catch (e) { alert(e?.response?.data?.message || t('order.closeFailed')) }
 }
 
 // ── 回款凭证 ──
@@ -1073,7 +1075,7 @@ function openEvidenceModal(p) {
 }
 async function submitEvidence() {
   const urls = evidenceModal.value.urlsText.split('\n').map(s => s.trim()).filter(Boolean)
-  try { await api.put(`/payments/${evidenceModal.value.paymentId}/evidence`, { evidenceUrls: urls }); evidenceModal.value.show = false; await loadData() } catch (e) { alert(e?.response?.data?.message || '保存失败') }
+  try { await api.put(`/payments/${evidenceModal.value.paymentId}/evidence`, { evidenceUrls: urls }); evidenceModal.value.show = false; await loadData() } catch (e) { alert(e?.response?.data?.message || t('common.saveFailed')) }
 }
 
 // ── 回款预测 ──
@@ -1092,8 +1094,8 @@ async function handleAICheckOrder(order) {
   try {
     const result = await store.aiCheckOrder(order.id)
     aiCheckResult.value = { ...(typeof result === 'object' ? result : { summary: result }), _order: order }
-    toast.success('AI 审查完成')
-  } catch (e) { toast.error('AI 审查失败') }
+    toast.success(t('order.aiCheckDone'))
+  } catch (e) { toast.error(t('order.aiCheckFailed')) }
   finally { aiCheckLoading.value = false }
 }
 </script>

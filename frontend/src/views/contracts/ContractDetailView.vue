@@ -75,7 +75,7 @@
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">{{ $t('contract.scanFileUrl') }}</label><input class="form-input" v-model="shipForm.scan_file_url" /></div>
-            <div class="form-group"><label class="form-label">{{ $t('contract.archiveLocation') }}</label><input class="form-input" v-model="shipForm.archive_location" placeholder="如：A区-3柜-05层" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('contract.archiveLocation') }}</label><input class="form-input" v-model="shipForm.archive_location" :placeholder="$t('contract.archiveLocationPlaceholder')" /></div>
           </div>
           <button class="btn btn-outline btn-sm" @click="saveShipping">{{ $t('common.save') }}</button>
         </div>
@@ -125,13 +125,13 @@
       <h3 class="sub-title" style="margin-top:20px">{{ $t('contract.esignStatus') }}</h3>
       <div v-if="esignInfo?.hasFlow" style="padding:12px;background:var(--bg-secondary);border-radius:8px">
         <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-          <span><strong>Flow ID:</strong> {{ esignInfo.flowId }}</span>
+          <span><strong>{{ $t('contract.esignFlowId') }}:</strong> {{ esignInfo.flowId }}</span>
           <span class="badge" :class="{'badge-info': esignInfo.status === 'signing', 'badge-success': esignInfo.status === 'signed', 'badge-danger': esignInfo.status === 'revoked', 'badge-default': esignInfo.status === 'expired'}">
             {{ $t('contract.esign' + esignInfo.status?.charAt(0).toUpperCase() + esignInfo.status?.slice(1)) || esignInfo.status }}
           </span>
           <span><strong>{{ $t('contract.esignSignUrl') }}:</strong> <a v-if="esignInfo.signUrl" :href="esignInfo.signUrl" target="_blank" style="color:var(--primary-color)">{{ esignInfo.signUrl?.slice(0, 40) }}...</a></span>
           <span v-if="esignInfo.expireAt"><strong>{{ $t('contract.esignExpireAt') }}:</strong> {{ esignInfo.expireAt?.slice(0, 16).replace('T', ' ') }}</span>
-          <span><strong>Provider:</strong> {{ esignInfo.provider }}</span>
+          <span><strong>{{ $t('contract.esignProvider') }}:</strong> {{ esignInfo.provider }}</span>
         </div>
         <div v-if="esignInfo.status === 'signing'" style="margin-top:8px">
           <button class="btn btn-danger btn-sm" @click="revokeESign">{{ $t('contract.revokeESign') }}</button>
@@ -153,32 +153,32 @@
 
     <!-- 订单与回款 Tab（关联视图） -->
     <div v-if="activeTab === 'orders'" class="detail-section">
-      <h3 style="margin-top:0">本合同订单</h3>
+      <h3 style="margin-top:0">{{ $t('contract.contractOrders') }}</h3>
       <table class="table">
-        <thead><tr><th>订单号</th><th>金额</th><th>状态</th><th>回款进度</th><th>创建时间</th></tr></thead>
+        <thead><tr><th>{{ $t('contract.orderNumber') }}</th><th>{{ $t('contract.moneyAmount') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('contract.collectionProgress') }}</th><th>{{ $t('contract.created') }}</th></tr></thead>
         <tbody>
           <tr v-for="o in contractOrders" :key="o.id">
             <td>{{ o.orderNumber || o.id }}</td>
             <td>¥{{ (o.amount || 0).toLocaleString() }}</td>
-            <td><span class="status-pill" :class="'pill-' + (o.status || 'draft')">{{ { draft: '草稿', approved: '已批准', shipping: '发货中', delivered: '已交付', completed: '已完成', canceled: '已取消' }[o.status] || o.status }}</span></td>
+            <td><span class="status-pill" :class="'pill-' + (o.status || 'draft')">{{ orderStatusLabel(o.status) }}</span></td>
             <td>{{ o.paymentMethod || '-' }}</td>
             <td>{{ (o.createdAt || '').slice(0, 10) }}</td>
           </tr>
-          <tr v-if="!contractOrders.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">暂无关联订单</td></tr>
+          <tr v-if="!contractOrders.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">{{ $t('contract.noOrders') }}</td></tr>
         </tbody>
       </table>
-      <h3 style="margin-top:24px">回款记录</h3>
+      <h3 style="margin-top:24px">{{ $t('contract.collectionRecords') }}</h3>
       <table class="table">
-        <thead><tr><th>回款日期</th><th>金额</th><th>方式</th><th>状态</th><th>备注</th></tr></thead>
+        <thead><tr><th>{{ $t('contract.collectionDate') }}</th><th>{{ $t('contract.moneyAmount') }}</th><th>{{ $t('contract.collectionMethod') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('bid.remark') }}</th></tr></thead>
         <tbody>
           <tr v-for="p in contractPayments" :key="p.id">
             <td>{{ (p.paymentDate || p.createdAt || '').slice(0, 10) }}</td>
             <td>¥{{ (p.amount || 0).toLocaleString() }}</td>
             <td>{{ p.paymentMethod || '-' }}</td>
-            <td><span class="badge" :class="p.confirmed ? 'badge-success' : 'badge-warning'">{{ p.confirmed ? '已确认' : '待确认' }}</span></td>
+            <td><span class="badge" :class="p.confirmed ? 'badge-success' : 'badge-warning'">{{ p.confirmed ? $t('contract.collectionConfirmed') : $t('contract.collectionPending') }}</span></td>
             <td>{{ p.remark || '-' }}</td>
           </tr>
-          <tr v-if="!contractPayments.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">暂无回款记录</td></tr>
+          <tr v-if="!contractPayments.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">{{ $t('contract.noCollections') }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -216,8 +216,8 @@
 
     <!-- Amendments Tab（变更审批流 Sprint9 #61） -->
     <div v-if="activeTab === 'amendments'" class="detail-section">
-      <div style="margin-bottom:12px"><button class="btn btn-primary btn-sm" @click="showAmendmentModal = true; amendmentForm = { type: 'amount_change' }">+ 发起变更</button></div>
-      <table class="table"><thead><tr><th>变更类型</th><th>描述</th><th>原值</th><th>新值</th><th>状态</th><th>发起人</th><th>审批人</th><th>操作</th></tr></thead>
+      <div style="margin-bottom:12px"><button class="btn btn-primary btn-sm" @click="showAmendmentModal = true; amendmentForm = { type: 'amount_change' }">+ {{ $t('contract.initiateAmendment') }}</button></div>
+      <table class="table"><thead><tr><th>{{ $t('contract.changeType') }}</th><th>{{ $t('contract.description') }}</th><th>{{ $t('contract.originalValue') }}</th><th>{{ $t('contract.newValue') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('contract.requester') }}</th><th>{{ $t('contract.approver') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
         <tbody>
           <tr v-for="a in amendments" :key="a.id">
             <td><span class="badge badge-info">{{ amendmentTypeLabel(a.type) }}</span></td>
@@ -228,10 +228,10 @@
             <td style="font-size:13px">{{ a.requesterName || '-' }}</td>
             <td style="font-size:13px">{{ a.approverName || '-' }}<div v-if="a.approvedAt" style="font-size:11px;color:var(--text-tertiary)">{{ a.approvedAt.slice(0, 10) }}</div></td>
             <td>
-              <button v-if="a.status === 'pending'" class="btn-ghost btn-sm" @click="openApproveModal(a)">审批</button>
+              <button v-if="a.status === 'pending'" class="btn-ghost btn-sm" @click="openApproveModal(a)">{{ $t('contract.reviewAmendment') }}</button>
             </td>
           </tr>
-          <tr v-if="!amendments.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">暂无变更申请</td></tr>
+          <tr v-if="!amendments.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">{{ $t('contract.noAmendments') }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -489,26 +489,26 @@
     <Teleport to="body">
       <div v-if="showAmendmentModal" class="modal-overlay" @click.self="showAmendmentModal = false">
         <div class="modal" style="max-width:640px">
-          <div class="modal-header"><h3>发起合同变更</h3><button class="btn-ghost btn-icon" @click="showAmendmentModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('contract.initiateContractAmendment') }}</h3><button class="btn-ghost btn-icon" @click="showAmendmentModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">变更类型 *</label>
+            <div class="form-group"><label class="form-label">{{ $t('contract.changeType') }} *</label>
               <select class="form-input" v-model="amendmentForm.type">
-                <option value="amount_change">金额变更</option>
-                <option value="term_change">期限变更</option>
-                <option value="scope_change">范围变更</option>
-                <option value="party_change">主体变更</option>
-                <option value="other">其他</option>
+                <option value="amount_change">{{ $t('contract.amendmentType_amount_change') }}</option>
+                <option value="term_change">{{ $t('contract.amendmentType_term_change') }}</option>
+                <option value="scope_change">{{ $t('contract.amendmentType_scope_change') }}</option>
+                <option value="party_change">{{ $t('contract.amendmentType_party_change') }}</option>
+                <option value="other">{{ $t('contract.amendmentType_other') }}</option>
               </select>
             </div>
-            <div class="form-group"><label class="form-label">变更描述 *</label><textarea class="form-input" rows="3" v-model="amendmentForm.description" placeholder="请描述变更原因及内容"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('contract.amendmentDescription') }} *</label><textarea class="form-input" rows="3" v-model="amendmentForm.description" :placeholder="$t('contract.amendmentDescriptionPlaceholder')"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">原值</label><input class="form-input" v-model="amendmentForm.originalValue" placeholder="变更前的值" /></div>
-              <div class="form-group"><label class="form-label">新值</label><input class="form-input" v-model="amendmentForm.newValue" placeholder="变更后的值" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('contract.originalValue') }}</label><input class="form-input" v-model="amendmentForm.originalValue" :placeholder="$t('contract.originalValuePlaceholder')" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('contract.newValue') }}</label><input class="form-input" v-model="amendmentForm.newValue" :placeholder="$t('contract.newValuePlaceholder')" /></div>
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showAmendmentModal = false">{{ $t('common.cancel') }}</button>
-            <button class="btn btn-primary" @click="saveAmendment">提交变更</button>
+            <button class="btn btn-primary" @click="saveAmendment">{{ $t('contract.submitAmendment') }}</button>
           </div>
         </div>
       </div>
@@ -518,23 +518,23 @@
     <Teleport to="body">
       <div v-if="showApproveModal" class="modal-overlay" @click.self="showApproveModal = false">
         <div class="modal" style="max-width:520px">
-          <div class="modal-header"><h3>审批变更申请</h3><button class="btn-ghost btn-icon" @click="showApproveModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('contract.reviewAmendmentTitle') }}</h3><button class="btn-ghost btn-icon" @click="showApproveModal = false">✕</button></div>
           <div class="modal-body">
             <div style="padding:12px;background:var(--bg-secondary);border-radius:8px;margin-bottom:16px">
-              <div style="font-size:13px"><strong>类型：</strong>{{ amendmentTypeLabel(approvingAmendment?.type) }}</div>
-              <div style="font-size:13px;margin-top:4px"><strong>描述：</strong>{{ approvingAmendment?.description }}</div>
+              <div style="font-size:13px"><strong>{{ $t('contract.changeType') }}: </strong>{{ amendmentTypeLabel(approvingAmendment?.type) }}</div>
+              <div style="font-size:13px;margin-top:4px"><strong>{{ $t('contract.description') }}: </strong>{{ approvingAmendment?.description }}</div>
               <div style="font-size:13px;margin-top:4px;display:flex;gap:16px">
-                <span><strong>原值：</strong>{{ approvingAmendment?.originalValue || '-' }}</span>
-                <span><strong>新值：</strong>{{ approvingAmendment?.newValue || '-' }}</span>
+                <span><strong>{{ $t('contract.originalValue') }}: </strong>{{ approvingAmendment?.originalValue || '-' }}</span>
+                <span><strong>{{ $t('contract.newValue') }}: </strong>{{ approvingAmendment?.newValue || '-' }}</span>
               </div>
-              <div style="font-size:13px;margin-top:4px"><strong>发起人：</strong>{{ approvingAmendment?.requesterName }}</div>
+              <div style="font-size:13px;margin-top:4px"><strong>{{ $t('contract.requester') }}: </strong>{{ approvingAmendment?.requesterName }}</div>
             </div>
-            <div class="form-group"><label class="form-label">审批意见</label><textarea class="form-input" rows="3" v-model="approveForm.comment" placeholder="请输入审批意见"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('contract.approvalComment') }}</label><textarea class="form-input" rows="3" v-model="approveForm.comment" :placeholder="$t('contract.approvalCommentPlaceholder')"></textarea></div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showApproveModal = false">{{ $t('common.cancel') }}</button>
-            <button class="btn" style="background:var(--danger);color:#fff" @click="handleApprove(false)">驳回</button>
-            <button class="btn btn-primary" @click="handleApprove(true)">通过</button>
+            <button class="btn" style="background:var(--danger);color:#fff" @click="handleApprove(false)">{{ $t('contract.result_reject') }}</button>
+            <button class="btn btn-primary" @click="handleApprove(true)">{{ $t('contract.result_pass') }}</button>
           </div>
         </div>
       </div>
@@ -644,7 +644,7 @@ const tabs = [
   { key: 'amendments', label: 'contract.amendments' },
   { key: 'obligations', label: 'contract.obligations' },
   { key: 'paymentPlan', label: 'contract.paymentPlan' },
-  { key: 'orders', label: '订单与回款' },
+  { key: 'orders', label: 'contract.ordersAndCollections' },
   { key: 'clauses', label: 'contract.clauses' },
 ]
 
@@ -679,20 +679,20 @@ async function loadTab(key) {
 async function handleSubmitSign() {
   try {
     await dataStore.submitContractSign(cid)
-    toast.success('签署审批已提交，请到审批管理查看进度')
-  } catch (e) { toast.error(e.response?.data?.message || '提交失败') }
+    toast.success(t('contract.signApprovalSubmitted'))
+  } catch (e) { toast.error(e.response?.data?.message || t('contract.submitFailed')) }
 }
 async function advance() {
   try {
     await dataStore.advanceContract(cid)
-    toast.success('状态已更新')
+    toast.success(t('contract.statusUpdated'))
     if (contract.value?.status === 'signed' && !contract.value.signDate) await dataStore.fetchContracts()
-  } catch (e) { toast.error(e.response?.data?.message || '操作失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('contract.operationFailed')) }
 }
 async function handleTerminate() {
-  if (!confirm(`确认终止合同「${contract.value?.name}」？`)) return
+  if (!confirm(t('contract.terminateConfirm', { name: contract.value?.name }))) return
   await dataStore.updateContract(cid, { status: 'terminated' })
-  toast.success('合同已终止')
+  toast.success(t('contract.terminated'))
 }
 
 // ── 寄送与归档 ──
@@ -710,7 +710,7 @@ async function saveShipping() {
   const payload = { ...shipForm }
   if (!payload.shipped_at && payload.shipping_method) payload.shipped_at = today()
   await dataStore.updateContract(cid, payload)
-  toast.success('寄送与归档信息已保存')
+  toast.success(t('contract.shippingSaved'))
 }
 
 // ── 谈判 ──
@@ -761,11 +761,14 @@ const showApproveModal = ref(false)
 const approvingAmendment = ref(null)
 const approveForm = ref({ comment: '' })
 
+function orderStatusLabel(status) {
+  return ['draft', 'approved', 'shipping', 'delivered', 'completed', 'canceled'].includes(status) ? t(`contract.orderStatus_${status}`) : status
+}
 function amendmentTypeLabel(type) {
-  return { amount_change: '金额变更', term_change: '期限变更', scope_change: '范围变更', party_change: '主体变更', other: '其他' }[type] || type
+  return ['amount_change', 'term_change', 'scope_change', 'party_change', 'other'].includes(type) ? t(`contract.amendmentType_${type}`) : type
 }
 function amendmentStatusLabel(status) {
-  return { draft: '草稿', pending: '待审批', approved: '已通过', rejected: '已驳回' }[status] || status
+  return ['draft', 'pending', 'approved', 'rejected'].includes(status) ? t(`contract.amendmentStatus_${status}`) : status
 }
 function amendmentBadge(status) {
   return { draft: 'badge-neutral', pending: 'badge-warning', approved: 'badge-success', rejected: 'badge-danger' }[status] || 'badge-neutral'
@@ -775,7 +778,7 @@ async function saveAmendment() {
   await dataStore.createContractAmendment(cid, amendmentForm.value)
   showAmendmentModal.value = false
   amendments.value = await dataStore.fetchContractAmendments(cid)
-  toast.success('变更申请已提交')
+  toast.success(t('contract.amendmentSubmitted'))
 }
 function openApproveModal(a) {
   approvingAmendment.value = a
@@ -790,9 +793,9 @@ async function handleApprove(approved) {
     })
     showApproveModal.value = false
     amendments.value = await dataStore.fetchContractAmendments(cid)
-    toast.success(approved ? '变更已通过' : '变更已驳回')
+    toast.success(t(approved ? 'contract.amendmentApproved' : 'contract.amendmentRejected'))
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('contract.operationFailed'))
   }
 }
 
@@ -808,7 +811,7 @@ async function completeObligation(o) {
   obligations.value = await dataStore.fetchContractObligations(cid)
 }
 async function deleteObligation(o) {
-  if (!confirm('删除该履约义务？')) return
+  if (!confirm(t('contract.deleteObligationConfirm'))) return
   await dataStore.deleteContractObligation(cid, o.id)
   obligations.value = await dataStore.fetchContractObligations(cid)
 }
@@ -825,7 +828,7 @@ async function updatePlan(p, updates) {
   paymentPlans.value = await dataStore.fetchContractPaymentPlans(cid)
 }
 async function deletePlan(p) {
-  if (!confirm('删除该付款计划？')) return
+  if (!confirm(t('contract.deletePlanConfirm'))) return
   await dataStore.deleteContractPaymentPlan(cid, p.id)
   paymentPlans.value = await dataStore.fetchContractPaymentPlans(cid)
 }
@@ -844,7 +847,7 @@ function itemBadge(it) {
 }
 function itemSeverityLabel(it) {
   if (it.passed) return '✓'
-  return { risk: '风险', warning: '警告', info: '提示' }[it.severity] || it.severity
+  return ['risk', 'warning', 'info'].includes(it.severity) ? t(`contract.ruleSeverity_${it.severity}`) : it.severity
 }
 async function runRuleReview() {
   ruleReviewing.value = true
@@ -879,7 +882,7 @@ async function runComparison() {
     comparisonResult.value = await dataStore.compareContractWithTemplate(cid, selectedTemplateId.value)
     comparisonLoaded.value = true
   } catch (e) {
-    toast.error(e.response?.data?.message || '比对失败')
+    toast.error(e.response?.data?.message || t('contract.comparisonFailed'))
     comparisonResult.value = null
     comparisonLoaded.value = true
   } finally {
@@ -898,19 +901,19 @@ async function loadESignStatus() {
 }
 
 async function revokeESign() {
-  if (!confirm('确认撤销电子签流程？')) return
+  if (!confirm(t('contract.revokeESignConfirm'))) return
   try {
     await api.post(`/contracts/${cid}/e-sign/revoke`)
-    toast.success('电子签流程已撤销')
+    toast.success(t('contract.esignRevokedSuccess'))
     await loadESignStatus()
   } catch (e) {
-    toast.error(e.response?.data?.message || '撤销失败')
+    toast.error(e.response?.data?.message || t('contract.revokeFailed'))
   }
 }
 
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch (e) { toast.error('加载失败') }
+    try { await dataStore.ensure(['customers']) } catch (e) { toast.error(t('contract.loadFailed')) }
   }
   initShipForm()
   loadTemplates()
@@ -941,9 +944,9 @@ async function handleSave() {
       status: form.status, terms: form.terms,
     }
     await dataStore.updateContract(cid, payload)
-    toast.success('更新成功')
+    toast.success(t('message.updateSuccess'))
     showModal.value = false
-  } catch (e) { toast.error(e.response?.data?.message || '操作失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('contract.operationFailed')) }
   finally { submitting.value = false }
 }
 
@@ -954,8 +957,8 @@ async function handleAIReview() {
   aiReviewLoading.value = true
   try {
     aiReviewResult.value = await dataStore.aiImpactAnalysis(cid)
-    toast.success('AI 审查完成')
-  } catch (e) { toast.error('AI 审查失败') }
+    toast.success(t('contract.aiReviewDone'))
+  } catch (e) { toast.error(t('contract.aiReviewFailed')) }
   finally { aiReviewLoading.value = false }
 }
 </script>

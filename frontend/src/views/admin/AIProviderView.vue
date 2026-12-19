@@ -13,15 +13,15 @@
         </div>
         <h4>{{ p.name }}</h4>
         <div class="card-info">
-          <div><span>模型:</span> {{ p.model }}</div>
-          <div><span>优先级:</span> {{ p.priority }}</div>
-          <div><span>配额:</span> {{ p.quotaUsed }}/{{ p.quotaLimit || '∞' }}</div>
-          <div v-if="p.isDefault" class="default-tag">⭐ 默认</div>
+          <div><span>{{ t('ai.providerView.model') }}</span> {{ p.model }}</div>
+          <div><span>{{ t('ai.providerView.priority') }}</span> {{ p.priority }}</div>
+          <div><span>{{ t('ai.providerView.quota') }}</span> {{ p.quotaUsed }}/{{ p.quotaLimit || '∞' }}</div>
+          <div v-if="p.isDefault" class="default-tag">&#11088; {{ t('ai.isDefault') }}</div>
         </div>
         <div class="card-actions">
-          <button class="btn btn-sm" @click="testProvider(p)" :disabled="testingId === p.id">{{ testingId === p.id ? '测试中…' : '测试连接' }}</button>
-          <button class="btn btn-sm" @click="openModal(p)">编辑</button>
-          <button class="btn btn-sm btn-danger" @click="delProvider(p.id)">删除</button>
+          <button class="btn btn-sm" @click="testProvider(p)" :disabled="testingId === p.id">{{ testingId === p.id ? t('ai.providerView.testing') : t('ai.providerView.testConnection') }}</button>
+          <button class="btn btn-sm" @click="openModal(p)">{{ t('common.edit') }}</button>
+          <button class="btn btn-sm btn-danger" @click="delProvider(p.id)">{{ t('common.delete') }}</button>
         </div>
       </div>
     </div>
@@ -34,7 +34,7 @@
     <div class="modal-overlay" v-if="showModal" @click.self="showModal = false">
       <div class="modal">
         <div class="modal-header">
-          <h4>{{ editingId ? '编辑' : t('ai.addProvider') }}</h4>
+          <h4>{{ editingId ? t('common.edit') : t('ai.addProvider') }}</h4>
           <button class="modal-close" @click="showModal = false">✕</button>
         </div>
         <div class="modal-body">
@@ -47,9 +47,9 @@
               <label class="form-label">{{ t('ai.providerType') }}</label>
               <select class="form-input" v-model="form.provider">
                 <option value="deepseek">DeepSeek</option>
-                <option value="qwen">通义千问</option>
+                <option value="qwen">{{ t('ai.providerView.qwen') }}</option>
                 <option value="kimi">Kimi</option>
-                <option value="hunyuan">腾讯混元</option>
+                <option value="hunyuan">{{ t('ai.providerView.hunyuan') }}</option>
               </select>
             </div>
             <div class="form-group">
@@ -119,9 +119,9 @@ async function testProvider(p) {
   try {
     const res = await api.post(`/ai-providers/${p.id}/test`)
     const d = res.data?.data || res.data
-    alert(`✅ 连接正常\n服务商: ${d.provider}\n模型: ${d.model}\n耗时: ${d.durationMs}ms\n回复: ${d.reply}`)
+    alert(`\u2705 ${t('ai.providerView.connectionSuccess', { provider: d.provider, model: d.model, duration: d.durationMs, reply: d.reply })}`)
   } catch (e) {
-    alert(`❌ ${e?.response?.data?.message || '连接失败'}`)
+    alert(`\u274c ${e?.response?.data?.message || t('ai.providerView.connectionFailed')}`)
   } finally {
     testingId.value = null
   }
@@ -168,7 +168,7 @@ async function saveProvider() {
     await loadData()
   } catch (e) {
     console.warn('保存 AI 服务商失败:', e)
-    toast.error(e?.response?.data?.message || '保存失败')
+    toast.error(e?.response?.data?.message || t('ai.providerView.saveFailed'))
   }
 }
 
@@ -183,7 +183,7 @@ async function loadData() {
     providers.value = await store.fetchAIProviders()
   } catch (e) {
     console.warn('AI 服务商列表加载失败:', e)
-    toast.error('AI 服务商列表加载失败')
+    toast.error(t('ai.providerView.loadFailed'))
   }
 }
 

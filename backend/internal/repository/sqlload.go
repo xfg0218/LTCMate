@@ -26,42 +26,50 @@ func sqlRootDir() string {
 		return d
 	}
 	for _, c := range []string{"./sql", "../sql", "../../sql", "sql"} {
-		if _, err := os.Stat(filepath.Join(c, "schema", "00_init.sql")); err == nil {
+		if _, err := os.Stat(filepath.Join(c, "schema", "00_schema.sql")); err == nil {
 			return c
 		}
 	}
 	return ""
 }
 
-// loadSQLFiles 执行 sql/schema/00_init.sql（递归展开 \ir 分片，含 98_seed 种子）。
+// loadSQLFiles 依次执行最终态 DDL 与幂等初始化数据。
 func (r *Repository) loadSQLFiles() {
-	root := sqlRootDir()
-	if root == "" {
-		log.Println("[SQL] 未找到 sql 目录，跳过 SQL 初始化（可用 SQL_DIR 指定路径）")
-		return
-	}
-	entry := filepath.Join(root, "schema", "00_init.sql")
-	if err := execSQLFile(r.db, entry, map[string]bool{}); err != nil {
+	if err := InitializeSQLFiles(r.db, []string{"00_schema.sql", "01_seed.sql"}); err != nil {
 		log.Printf("[SQL] sql/ 初始化失败: %v", err)
 		return
 	}
-	log.Printf("[SQL] sql/ 初始化完成（入口 %s）", entry)
+	log.Printf("[SQL] sql/ 初始化完成（DDL + seed）")
 }
 
-// execSQLFile 展开 \ir 包含、剔除 -- 注释与 \echo，逐语句执行。
+// InitializeSQLFiles 按给定顺序执行 sql/schema 下显式指定的 SQL 文件。
+func InitializeSQLFiles(db *gorm.DB, names []string) error {
+	root := sqlRootDir()
+	if root == "" {
+		return fmt.Errorf("未找到 sql 目录（可用 SQL_DIR 指定路径）")
+	}
+	for _, name := range names {
+		if name == "" || filepath.Base(name) != name || strings.ToLower(filepath.Ext(name)) != ".sql" {
+			return fmt.Errorf("非法 SQL 文件名 %q：仅允许 sql/schema 下的 .sql 文件", name)
+		}
+		if err := execSQLFile(db, filepath.Join(root, "schema", name), map[string]bool{}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// execSQLFile 展开 \ir 包含并剔除 psql 输出指令后，在同一连接中原子执行文件。
 func execSQLFile(db *gorm.DB, path string, visited map[string]bool) error {
 	text, err := loadSQLText(path, visited)
 	if err != nil {
 		return err
 	}
-	for _, stmt := range splitSQLStatements(text) {
-		s := strings.TrimSpace(stmt)
-		if s == "" {
-			continue
-		}
-		if err := db.Exec(s).Error; err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	if err := db.Exec(text).Error; err != nil {
+		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
 }
@@ -127,33 +135,4 @@ func stripLineComment(line string) string {
 		}
 	}
 	return line
-}
-
-// splitSQLStatements 按 ; 切分语句（忽略单引号字符串内部的 ;）。
-func splitSQLStatements(text string) []string {
-	var stmts []string
-	var cur strings.Builder
-	inQ := false
-	for i := 0; i < len(text); i++ {
-		ch := text[i]
-		cur.WriteByte(ch)
-		switch ch {
-		case '\'':
-			if inQ && i+1 < len(text) && text[i+1] == '\'' {
-				i++
-				cur.WriteByte(text[i])
-				continue
-			}
-			inQ = !inQ
-		case ';':
-			if !inQ {
-				stmts = append(stmts, cur.String())
-				cur.Reset()
-			}
-		}
-	}
-	if rest := strings.TrimSpace(cur.String()); rest != "" {
-		stmts = append(stmts, rest)
-	}
-	return stmts
 }

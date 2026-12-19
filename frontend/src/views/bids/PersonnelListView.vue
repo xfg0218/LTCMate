@@ -16,7 +16,7 @@
 
     <table class="table">
       <thead><tr>
-        <th>{{ $t('common.name') }}</th><th>{{ $t('bid.title') }}</th>
+        <th>{{ $t('common.name') }}</th><th>{{ $t('bid.personTitle') }}</th>
         <th>{{ $t('bid.expertise') }}</th><th>{{ $t('bid.certifications') }}</th>
         <th>{{ $t('bid.yearsExp') }}</th><th>{{ $t('common.status') }}</th><th></th>
       </tr></thead>
@@ -31,7 +31,7 @@
           <td style="max-width:160px">
             <span v-for="c in (p.certifications || []).slice(0, 2)" :key="c" class="tag-sm tag-blue">{{ c }}</span>
           </td>
-          <td>{{ p.yearsExperience || 0 }}年</td>
+          <td>{{ $t('bid.experienceYears', { count: p.yearsExperience || 0 }) }}</td>
           <td>
             <span class="badge" :class="p.availableStatus === 'available' ? 'badge-success' : p.availableStatus === 'busy' ? 'badge-warning' : 'badge-default'">
               {{ $t(`bid.avail_${p.availableStatus}`) || p.availableStatus }}
@@ -52,7 +52,7 @@
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group"><label>{{ $t('common.name') }} *</label><input class="form-input" v-model="form.name" /></div>
-            <div class="form-group"><label>{{ $t('bid.title') }}</label><input class="form-input" v-model="form.title" /></div>
+            <div class="form-group"><label>{{ $t('bid.personTitle') }}</label><input class="form-input" v-model="form.title" /></div>
           </div>
           <div class="form-row">
             <div class="form-group"><label>{{ $t('bid.department') }}</label><input class="form-input" v-model="form.department" /></div>
@@ -68,9 +68,9 @@
               </select>
             </div>
           </div>
-          <div class="form-group"><label>{{ $t('bid.expertise') }}（逗号分隔）</label><input class="form-input" :value="(form.expertise || []).join(', ')" @input="form.expertise = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
-          <div class="form-group"><label>{{ $t('bid.skills') }}（逗号分隔）</label><input class="form-input" :value="(form.skills || []).join(', ')" @input="form.skills = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
-          <div class="form-group"><label>{{ $t('bid.certifications') }}（逗号分隔）</label><input class="form-input" :value="(form.certifications || []).join(', ')" @input="form.certifications = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
+          <div class="form-group"><label>{{ $t('bid.expertise') }}{{ $t('bid.commaSeparated') }}</label><input class="form-input" :value="(form.expertise || []).join(', ')" @input="form.expertise = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
+          <div class="form-group"><label>{{ $t('bid.skills') }}{{ $t('bid.commaSeparated') }}</label><input class="form-input" :value="(form.skills || []).join(', ')" @input="form.skills = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
+          <div class="form-group"><label>{{ $t('bid.certifications') }}{{ $t('bid.commaSeparated') }}</label><input class="form-input" :value="(form.certifications || []).join(', ')" @input="form.certifications = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></div>
           <div class="form-group"><label>{{ $t('bid.bio') }}</label><textarea class="form-input" rows="3" v-model="form.bio"></textarea></div>
         </div>
         <div class="modal-footer">
@@ -87,7 +87,9 @@ import { ref, computed, onMounted } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const toast = useToast()
 const profiles = ref([])
 const keyword = ref('')
@@ -121,7 +123,7 @@ function openModal(p) {
 }
 
 async function handleSave() {
-  if (!form.value.name) return toast.error('姓名必填')
+  if (!form.value.name) return toast.error(t('bid.personNameRequired'))
   if (form.value.id) {
     const { id, createdAt, updatedAt, ...u } = form.value
     await api.put(`/personnel-profiles/${id}`, u)
@@ -129,14 +131,14 @@ async function handleSave() {
     await api.post('/personnel-profiles', form.value)
   }
   showModal.value = false
-  toast.success('已保存')
+  toast.success(t('bid.saved'))
   await load()
 }
 
 async function handleDelete(p) {
-  if (!confirm(`删除人员"${p.name}"？`)) return
+  if (!confirm(t('bid.deletePersonnelConfirm', { name: p.name }))) return
   await api.delete(`/personnel-profiles/${p.id}`)
-  toast.success('已删除')
+  toast.success(t('message.deleteSuccess'))
   await load()
 }
 

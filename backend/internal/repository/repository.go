@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"ltcmate/internal/auth"
@@ -98,7 +99,7 @@ func (r *Repository) ensureAuthSchema() {
 
 // ensureLateSchema 幂等补齐后续迭代新增的列（同 ensureAuthSchema 的原因：
 // SQL 建表约束名与 GORM 期望不符，AutoMigrate 无法对 sql/ 脚本建出的表加列）。
-// 新库由 08_quotation.sql / 16_support.sql 等分片直接建出这些列，此处仅兜底旧库。
+// 新库由 00_schema.sql 直接建出这些列，此处仅兜底旧库。
 func (r *Repository) ensureLateSchema() {
 	stmts := []string{
 		// quotations：#194 谈判字段 + #184/#193 到期提醒
@@ -114,10 +115,25 @@ func (r *Repository) ensureLateSchema() {
 		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS response_warn_stage VARCHAR(8)",
 		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS sla_breached BOOLEAN DEFAULT FALSE",
 		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS complaint_level VARCHAR(16)",
+		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS reopen_count INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS verified_at VARCHAR(32)",
 		// renewal_opportunities：合同关联
 		"ALTER TABLE renewal_opportunities ADD COLUMN IF NOT EXISTS contract_id VARCHAR(64)",
 		"CREATE INDEX IF NOT EXISTS idx_renewal_opps_contract_id ON renewal_opportunities(contract_id)",
+		// projects：#4 订单关联与交付范围 + 模板实例化溯源
+		"ALTER TABLE projects ADD COLUMN IF NOT EXISTS order_id VARCHAR(64)",
+		"ALTER TABLE projects ADD COLUMN IF NOT EXISTS delivery_scope TEXT",
+		"ALTER TABLE projects ADD COLUMN IF NOT EXISTS template_id VARCHAR(64)",
+		"CREATE INDEX IF NOT EXISTS idx_projects_order ON projects(order_id)",
+		// project_milestones：改期基线（偏差比对）
+		"ALTER TABLE project_milestones ADD COLUMN IF NOT EXISTS baseline_date DATE",
+		// weekly_reports：成本快照 + 上期计划（承诺核对）
+		"ALTER TABLE weekly_reports ADD COLUMN IF NOT EXISTS cost_to_date NUMERIC(14,2) DEFAULT 0",
+		"ALTER TABLE weekly_reports ADD COLUMN IF NOT EXISTS last_week_plan TEXT",
+		// monthly_reports：EVM 指数 + 成本快照
+		"ALTER TABLE monthly_reports ADD COLUMN IF NOT EXISTS cpi NUMERIC(6,3) DEFAULT 0",
+		"ALTER TABLE monthly_reports ADD COLUMN IF NOT EXISTS spi NUMERIC(6,3) DEFAULT 0",
+		"ALTER TABLE monthly_reports ADD COLUMN IF NOT EXISTS cost_to_date NUMERIC(14,2) DEFAULT 0",
 		// work_reports：四角色日报/周报（新表兜底，新库由 29_work_reports.sql 建）
 		`CREATE TABLE IF NOT EXISTS work_reports (
 			id varchar(64) PRIMARY KEY,
@@ -235,16 +251,15 @@ func (r *Repository) autoMigrate() {
 		// 贯穿性管理实践
 		&model.WeeklyReport{}, &model.MonthlyReport{}, &model.WorkReport{},
 		&model.Meeting{}, &model.ActionItem{}, &model.CommunicationPlan{}, &model.CommunicationRecord{},
-		// 批C: 成本+质量
-		&model.CostBudget{}, &model.CostEntry{}, &model.QualityChecklist{},
+		// 批C: 成本+质量（CostBudget 与表均已下线；CostEntry 保留供 GetEVM 计算）
+		&model.CostEntry{},
 		&model.StageGateCheck{}, &model.QualityMetric{},
 		// 批D: CCB变更增强
 		&model.ChangeImpactAnalysis{}, &model.CCBApprovalRecord{}, &model.ChangeImplementationTask{},
-		// 批E: 资源+模板
-		&model.ResourceAllocation{}, &model.ResourceCalendar{}, &model.SkillMatrix{},
+		// 批E: 模板
 		&model.DocumentTemplate{},
 		// 批F: 知识库增强
-		&model.CaseStudy{}, &model.LessonsLearned{}, &model.PerformanceReview{},
+		&model.CaseStudy{}, &model.LessonsLearned{},
 		// 产品/服务目录
 		&model.Product{},
 		// P1: AI能力基础层
@@ -323,10 +338,16 @@ func (r *Repository) autoMigrate() {
 		&model.TestPlan{}, &model.TestEnvironment{}, &model.TestReport{},
 		&model.DeployChecklist{}, &model.RollbackPlan{},
 		&model.ProjectClosure{},
-		&model.TimeEntry{},
 		&model.Procurement{},
 		// 阶段10 增量6：项目空间/交付物移交
 		&model.ProjectSpace{}, &model.DeliverableTransfer{}, &model.DeliverableTransferItem{},
+		// PL2 项目全周期第二期：阶段门/整改行动项/基线/健康度/验收条件
+		&model.ProjectStageGate{}, &model.GateCondition{},
+		&model.ProjectBaseline{}, &model.ProjectHealthSnapshot{},
+		&model.AcceptanceCondition{},
+		// PL2 项目模板体系：模板/模板里程碑/模板任务/模板风险检查项（#115）
+		&model.ProjectTemplate{}, &model.TemplateMilestone{},
+		&model.TemplateTask{}, &model.TemplateRiskCheck{},
 		// 阶段11 售后客户成功：运维交接/应急预案
 		&model.OpsHandover{}, &model.OpsHandoverItem{}, &model.OpsEmergencyPlan{},
 	}
@@ -1437,11 +1458,17 @@ func (r *Repository) CheckWriteAccess(table string, id string, scope Scope) bool
 	}
 	if table == "support_tickets" {
 		var ticket model.SupportTicket
-		if err := r.db.First(&ticket, "id = ?", id).Error; err != nil { return false }
+		if err := r.db.First(&ticket, "id = ?", id).Error; err != nil {
+			return false
+		}
 		ids := []string{scope.UserID}
-		if scope.Mode == model.DataScopeDept && len(scope.UserIDs) > 0 { ids = scope.UserIDs }
+		if scope.Mode == model.DataScopeDept && len(scope.UserIDs) > 0 {
+			ids = scope.UserIDs
+		}
 		for _, uid := range ids {
-			if uid != "" && (ticket.AssigneeID == uid || ticket.ReporterID == uid) { return true }
+			if uid != "" && (ticket.AssigneeID == uid || ticket.ReporterID == uid) {
+				return true
+			}
 		}
 		return false
 	}
@@ -1619,7 +1646,7 @@ func (r *Repository) DeleteDepartment(id string) bool {
 	return result.RowsAffected > 0
 }
 
-// departmentDefinitions 部门种子（与 schema/98_seed.sql 对齐）
+// departmentDefinitions 部门种子（与 schema/01_seed.sql 对齐）
 func departmentDefinitions() []model.Department {
 	return []model.Department{
 		{ID: "dept-exec", Name: "总经办", ManagerID: "user-admin"},
@@ -1859,7 +1886,7 @@ func (r *Repository) ensurePermissions() {
 // ═══════════════════════════════════════════
 
 // fieldPolicyDefinitions 返回预置字段脱敏策略的权威定义（设计文档 §4.4 矩阵）。
-// 未枚举的 (module, field, role) 组合默认 VISIBLE；mask_rule 见 schema/98_seed.sql。
+// 未枚举的 (module, field, role) 组合默认 VISIBLE；mask_rule 见 schema/01_seed.sql。
 func fieldPolicyDefinitions() []model.FieldPolicy {
 	type fpDef struct {
 		module, field, role, policy, rule string
@@ -2605,8 +2632,33 @@ func (r *Repository) calculateCustomerHealth(cust *model.Customer) int {
 		score += ow * 40 / 100
 	}
 
+	// 5. Satisfaction adjustment (#29)：近 90 天已评分工单的平均满意度纳入健康分
+	var satScores []int
+	satCutoff := time.Now().AddDate(0, 0, -90).Format(time.RFC3339)
+	r.db.Model(&model.SupportTicket{}).
+		Where("customer_id = ? AND satisfaction_score > 0 AND updated_at >= ?", cust.ID, satCutoff).
+		Pluck("satisfaction_score", &satScores)
+	if len(satScores) > 0 {
+		sum := 0
+		for _, s := range satScores {
+			sum += s
+		}
+		avg := float64(sum) / float64(len(satScores))
+		switch {
+		case avg <= 2:
+			score -= 15
+		case avg < 3.5:
+			score -= 8
+		case avg >= 4.5:
+			score += 5
+		}
+	}
+
 	if score > 100 {
 		score = 100
+	}
+	if score < 0 {
+		score = 0
 	}
 	return score
 }
@@ -2878,6 +2930,29 @@ func (r *Repository) UpdateOpportunity(id string, updates map[string]interface{}
 	return result.RowsAffected > 0
 }
 
+// UpdateOpportunityWhere H5 乐观更新：在 WHERE id = ? 基础上追加 cond 条件（如 stage = 扫描时值），
+// 避免调度器与 API 并发写互相覆盖。cond 中的键须为数据库列名（snake_case）。
+func (r *Repository) UpdateOpportunityWhere(id string, cond, updates map[string]interface{}) bool {
+	if raw, ok := updates["productLines"]; ok {
+		updates["product_lines"] = marshalToString(raw)
+		delete(updates, "productLines")
+	}
+	if raw, ok := updates["contactIds"]; ok {
+		updates["contact_ids"] = marshalToString(raw)
+		delete(updates, "contactIds")
+	}
+	if raw, ok := updates["collaboratorIds"]; ok {
+		updates["collaborator_ids"] = marshalToString(raw)
+		delete(updates, "collaboratorIds")
+	}
+	q := r.db.Model(&model.Opportunity{}).Where("id = ?", id)
+	for k, v := range cond {
+		q = q.Where(k+" = ?", v)
+	}
+	result := q.Updates(updates)
+	return result.RowsAffected > 0
+}
+
 func (r *Repository) DeleteOpportunity(id string) bool {
 	result := r.db.Where("id = ?", id).Delete(&model.Opportunity{})
 	return result.RowsAffected > 0
@@ -2895,6 +2970,16 @@ func (r *Repository) CreateContract(c model.Contract) error {
 
 func (r *Repository) UpdateContract(id string, updates map[string]interface{}) bool {
 	result := r.db.Model(&model.Contract{}).Where("id = ?", id).Updates(updates)
+	return result.RowsAffected > 0
+}
+
+// UpdateContractWhere H5 乐观更新：追加 cond 条件防止调度器与 API 并发覆盖。
+func (r *Repository) UpdateContractWhere(id string, cond, updates map[string]interface{}) bool {
+	q := r.db.Model(&model.Contract{}).Where("id = ?", id)
+	for k, v := range cond {
+		q = q.Where(k+" = ?", v)
+	}
+	result := q.Updates(updates)
 	return result.RowsAffected > 0
 }
 
@@ -2938,6 +3023,19 @@ func (r *Repository) GetLatestContractRuleReview(contractID string) *model.Contr
 
 func (r *Repository) CreateTodo(t model.Todo) {
 	r.db.Create(&t)
+}
+
+// TodoExistsByResource PL4：按资源+类型判断系统待办是否已存在（用于去重，
+// 避免验收状态反复更新时重复生成"开票条件核对"待办）。
+func (r *Repository) TodoExistsByResource(resourceType, resourceID, todoType string) bool {
+	if resourceID == "" {
+		return false
+	}
+	var n int64
+	r.db.Model(&model.Todo{}).
+		Where("resource_type = ? AND resource_id = ? AND type = ?", resourceType, resourceID, todoType).
+		Count(&n)
+	return n > 0
 }
 
 func (r *Repository) CreateActivity(a model.Activity) {
@@ -2997,7 +3095,7 @@ func contactRelUpdates(ct model.Contact) map[string]interface{} {
 		"is_primary": ct.IsPrimary, "reports_to": ct.ReportsTo, "successor": ct.Successor,
 		"is_key_contact": ct.IsKeyContact, "preferences": ct.Preferences,
 		"interactions_json": marshalToString(ct.Interactions),
-		"notes": ct.Notes, "status": ct.Status,
+		"notes":             ct.Notes, "status": ct.Status,
 	}
 }
 
@@ -3583,7 +3681,22 @@ func (r *Repository) CreateVisitPlan(p model.VisitPlan) {
 	p.AttendeeIDsJSON = string(b)
 	b, _ = json.Marshal(p.CustomerContacts)
 	p.CustomerContactsJSON = string(b)
-	r.db.Create(&p)
+	// 生产 DDL 对可选外键有 not_empty CHECK：空串必须 Omit 落 NULL，否则事务内插入失败会连累整个事务回滚
+	omits := []string{}
+	if p.OpportunityID == "" {
+		omits = append(omits, "OpportunityID")
+	}
+	if p.ApproverID == "" {
+		omits = append(omits, "ApproverID")
+	}
+	if p.VisitRecordID == "" {
+		omits = append(omits, "VisitRecordID")
+	}
+	q := r.db
+	if len(omits) > 0 {
+		q = q.Omit(omits...)
+	}
+	q.Create(&p)
 }
 
 func (r *Repository) UpdateVisitPlan(id string, updates map[string]interface{}) bool {
@@ -4584,6 +4697,17 @@ func (r *Repository) UpdateQuotationStatus(id, status string) bool {
 		updates["confirmed_at"] = now
 	}
 	result := r.db.Model(&model.Quotation{}).Where("id = ?", id).Updates(updates)
+	return result.RowsAffected > 0
+}
+
+// UpdateQuotationStatusWhere H5 乐观更新：仅当当前状态与扫描时一致才变更，
+// 避免调度器与 API 并发覆盖（如 API 已确认但调度器仍置 expired）。
+func (r *Repository) UpdateQuotationStatusWhere(id, expectedStatus, newStatus string) bool {
+	updates := map[string]interface{}{
+		"status":     newStatus,
+		"updated_at": time.Now().Format("2006-01-02"),
+	}
+	result := r.db.Model(&model.Quotation{}).Where("id = ? AND status = ?", id, expectedStatus).Updates(updates)
 	return result.RowsAffected > 0
 }
 
@@ -5900,6 +6024,17 @@ func (r *Repository) GetContractInvoicedTotal(contractID string) float64 {
 	return total
 }
 
+// GetInvoicesByContract PL4：按合同取发票（排除作废/红冲），用于开票条件核对视图。
+func (r *Repository) GetInvoicesByContract(contractID string) []model.Invoice {
+	var items []model.Invoice
+	if contractID == "" {
+		return items
+	}
+	r.db.Where("contract_id = ? AND status NOT IN ?", contractID, []string{"voided", "red_flushed"}).
+		Order("created_at ASC").Find(&items)
+	return items
+}
+
 // GetInvoicesFiltered 发票多条件过滤（搜索/状态/类型/日期/金额）
 func (r *Repository) GetInvoicesFiltered(search, status, invoiceType, dateFrom, dateTo string, minAmount, maxAmount float64) ([]model.Invoice, error) {
 	var items []model.Invoice
@@ -6112,12 +6247,53 @@ func (r *Repository) GetProject(id string) (model.Project, bool) {
 	}
 	return p, true
 }
-func (r *Repository) CreateProject(p *model.Project) {
+// CreateProject 创建项目（#2）：必填/外键校验，强制 draft（须走立项审批），
+// 同合同重复创建幂等跳过（#3：DDL 部分唯一索引 uniq_projects_contract 兜底并发）。
+// nextProjectNumber #9 生成业务项目编号：PRJ-YYYYMMDD-NNN（当日最大序号+1）。
+// 并发撞号由 project_number 唯一索引兜底（Create 报错，调用方可重试）。
+func (r *Repository) nextProjectNumber() string {
+	prefix := "PRJ-" + time.Now().Format("20060102") + "-"
+	var nums []string
+	r.db.Model(&model.Project{}).Where("project_number LIKE ?", prefix+"%").
+		Order("project_number DESC").Limit(1).Pluck("project_number", &nums)
+	seq := 1
+	if len(nums) > 0 && len(nums[0]) > len(prefix) {
+		if n, err := strconv.Atoi(nums[0][len(prefix):]); err == nil {
+			seq = n + 1
+		}
+	}
+	return fmt.Sprintf("%s%03d", prefix, seq)
+}
+
+func (r *Repository) CreateProject(p *model.Project) error {
+	if strings.TrimSpace(p.Name) == "" {
+		return errors.New("项目名称不能为空")
+	}
+	if p.CustomerID == "" {
+		return errors.New("客户不能为空")
+	}
+	if r.GetCustomer(p.CustomerID) == nil {
+		return errors.New("客户不存在：" + p.CustomerID)
+	}
+	if p.ContractID != "" {
+		cont := r.GetContract(p.ContractID)
+		if cont == nil {
+			return errors.New("合同不存在：" + p.ContractID)
+		}
+		if cont.CustomerID != p.CustomerID {
+			return errors.New("合同与项目客户不一致")
+		}
+		if existing := r.GetProjectByContractID(p.ContractID); existing != nil {
+			*p = *existing
+			return nil // 同合同已有项目，幂等跳过
+		}
+	}
+	p.Status = "draft"
 	if p.ID == "" {
 		p.ID = fmt.Sprintf("proj-%d", time.Now().UnixNano())
 	}
 	if p.ProjectNumber == "" {
-		p.ProjectNumber = fmt.Sprintf("PRJ-%d", time.Now().UnixNano())
+		p.ProjectNumber = r.nextProjectNumber() // #9 业务序列：PRJ-日期-序号
 	}
 	if p.CreatedAt == "" {
 		p.CreatedAt = time.Now().Format(time.RFC3339)
@@ -6140,7 +6316,18 @@ func (r *Repository) CreateProject(p *model.Project) {
 	if len(omits) > 0 {
 		q = q.Omit(omits...)
 	}
-	q.Create(p)
+	// #6 创建即置 G0/pending：避免懒初始化（首次 advance 才建门）导致滞留无升级
+	if p.CurrentGate == "" {
+		p.CurrentGate = model.StageGateG0
+	}
+	if err := q.Create(p).Error; err != nil {
+		return err
+	}
+	if _, err := r.EnsureStageGate(p.ID, model.StageGateG0, p.ProjectManager); err != nil {
+		// 门记录初始化失败不阻断项目创建（EnsureStageGate 幂等，advance 时仍会补建）
+		log.Printf("[Project] init G0 gate for %s: %v", p.ID, err)
+	}
+	return nil
 }
 func (r *Repository) UpdateProject(id string, updates map[string]interface{}) bool {
 	updates["updated_at"] = time.Now().Format(time.RFC3339)
@@ -6260,22 +6447,65 @@ func (r *Repository) CreateProjectTask(t model.ProjectTask) {
 	if t.CreatedAt == "" {
 		t.CreatedAt = time.Now().Format(time.RFC3339)
 	}
+	if (t.Status == "completed" || t.Status == "done") && t.CompletedAt == "" {
+		t.CompletedAt = time.Now().Format(time.RFC3339)
+	}
 	if len(t.Tags) > 0 {
 		b, _ := json.Marshal(t.Tags)
 		t.TagsJSON = string(b)
 	}
 	r.db.Create(&t)
+	r.recalcProjectProgress(t.ProjectID)
 }
 func (r *Repository) UpdateProjectTask(id string, updates map[string]interface{}) bool {
 	if tg, ok := updates["tags"]; ok {
 		b, _ := json.Marshal(tg)
 		updates["tags"] = string(b)
 	}
+	// 状态进入/离开 completed 时自动维护完成时间（显式传入则尊重调用方；历史 done 视同完成）
+	if st, ok := updates["status"].(string); ok {
+		if _, has := updates["completed_at"]; !has {
+			if st == "completed" || st == "done" {
+				updates["completed_at"] = time.Now().Format(time.RFC3339)
+			} else {
+				updates["completed_at"] = ""
+			}
+		}
+	}
 	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.ProjectTask{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
+	if r.db.Model(&model.ProjectTask{}).Where("id = ?", id).Updates(updates).RowsAffected == 0 {
+		return false
+	}
+	if t := r.GetProjectTaskByID(id); t != nil {
+		r.recalcProjectProgress(t.ProjectID)
+	}
+	return true
 }
 func (r *Repository) DeleteProjectTask(id string) bool {
-	return r.db.Delete(&model.ProjectTask{}, "id = ?", id).RowsAffected > 0
+	t := r.GetProjectTaskByID(id)
+	if r.db.Delete(&model.ProjectTask{}, "id = ?", id).RowsAffected == 0 {
+		return false
+	}
+	if t != nil {
+		r.recalcProjectProgress(t.ProjectID)
+	}
+	return true
+}
+
+// recalcProjectProgress 按任务完成占比自动汇总项目进度（#10：禁止手工直写，任务 CUD 后重算）
+func (r *Repository) recalcProjectProgress(projectID string) {
+	if projectID == "" {
+		return
+	}
+	var total, completed int64
+	r.db.Model(&model.ProjectTask{}).Where("project_id = ?", projectID).Count(&total)
+	// #18/#8：统计口径 completed，历史 done 视同已完成
+	r.db.Model(&model.ProjectTask{}).Where("project_id = ? AND status IN ?", projectID, []string{"completed", "done"}).Count(&completed)
+	pct := 0
+	if total > 0 {
+		pct = int((completed*200 + total) / (2 * total)) // 四舍五入的整数除法
+	}
+	r.db.Model(&model.Project{}).Where("id = ?", projectID).Update("progress_pct", pct)
 }
 
 // ProjectDeliverable CRUD
@@ -6385,7 +6615,70 @@ func (r *Repository) DeleteProjectIssue(id string) bool {
 	return r.db.Delete(&model.ProjectIssue{}, "id = ?", id).RowsAffected > 0
 }
 
+// EscalateRiskToIssue 风险升级为问题（事务内同时写入双向引用）。
+// 设计依据：docs/project-lifecycle-design-2026-09-18.md §4 "Risk → Issue → Action Item"
+func (r *Repository) EscalateRiskToIssue(riskID string, issue *model.ProjectIssue) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 1. 锁定风险行，确认存在且尚未升级
+		var rk model.ProjectRisk
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where("id = ?", riskID).First(&rk).Error; err != nil {
+			return fmt.Errorf("风险不存在")
+		}
+		if rk.EscalatedIssueID != "" {
+			return fmt.Errorf("该风险已升级为问题 %s", rk.EscalatedIssueID)
+		}
+
+		// 2. 创建问题，回填来源风险
+		if issue.ID == "" {
+			issue.ID = fmt.Sprintf("issue-%d", time.Now().UnixNano())
+		}
+		if issue.CreatedAt == "" {
+			issue.CreatedAt = time.Now().Format(time.RFC3339)
+		}
+		if issue.RaisedAt == "" {
+			issue.RaisedAt = time.Now().Format(time.RFC3339)
+		}
+		issue.ProjectID = rk.ProjectID
+		issue.SourceRiskID = riskID
+		if issue.Description == "" {
+			issue.Description = rk.Description
+		}
+		if err := tx.Create(issue).Error; err != nil {
+			return fmt.Errorf("创建问题失败: %w", err)
+		}
+
+		// 3. 回写风险的升级字段并标记状态为 occurred
+		now := time.Now().Format(time.RFC3339)
+		if err := tx.Model(&model.ProjectRisk{}).Where("id = ?", riskID).
+			Updates(map[string]interface{}{
+				"escalated_issue_id": issue.ID,
+				"status":             "occurred",
+				"updated_at":         now,
+			}).Error; err != nil {
+			return fmt.Errorf("回写风险失败: %w", err)
+		}
+		return nil
+	})
+}
+
+// GetActionItemsByIssue 按问题 ID 查询关联的行动项（风险升级链路）
+func (r *Repository) GetActionItemsByIssue(projectID, issueID string) []model.ActionItem {
+	var items []model.ActionItem
+	r.db.Where("project_id = ? AND issue_id = ?", projectID, issueID).
+		Order("due_date ASC, priority DESC").Find(&items)
+	return items
+}
+
 // ProjectChange CRUD
+func (r *Repository) GetProjectChange(id string) (*model.ProjectChange, bool) {
+	var c model.ProjectChange
+	if err := r.db.Where("id = ?", id).First(&c).Error; err != nil {
+		return nil, false
+	}
+	json.Unmarshal([]byte(c.CCBMembersJSON), &c.CCBMembers)
+	return &c, true
+}
+
 func (r *Repository) GetProjectChanges(projectID string) []model.ProjectChange {
 	var items []model.ProjectChange
 	r.db.Where("project_id = ?", projectID).Order("created_at DESC").Find(&items)
@@ -6804,6 +7097,7 @@ func (r *Repository) GetKBArticle(id string) (model.KnowledgeBaseArticle, bool) 
 		return a, false
 	}
 	json.Unmarshal([]byte(a.TagsJSON), &a.Tags)
+	json.Unmarshal([]byte(a.RelatedTicketIDsJSON), &a.RelatedTicketIDs)
 	r.db.Model(&a).Where("id = ?", id).UpdateColumn("view_count", a.ViewCount+1)
 	return a, true
 }
@@ -6822,7 +7116,34 @@ func (r *Repository) CreateKBArticle(a model.KnowledgeBaseArticle) {
 		b, _ := json.Marshal(a.RelatedTicketIDs)
 		a.RelatedTicketIDsJSON = string(b)
 	}
-	r.db.Create(&a)
+	// 生产 DDL 的 published_at/updated_at 为 timestamptz：空串必须 Omit 落 NULL/默认值
+	omits := []string{}
+	if a.PublishedAt == "" {
+		omits = append(omits, "PublishedAt")
+	}
+	if a.UpdatedAt == "" {
+		omits = append(omits, "UpdatedAt")
+	}
+	q := r.db
+	if len(omits) > 0 {
+		q = q.Omit(omits...)
+	}
+	q.Create(&a)
+}
+
+// FindSimilarOpenTickets #30 建单预检：同客户未关闭工单中标题互相包含的相似单（排除自身）
+func (r *Repository) FindSimilarOpenTickets(customerID, title, excludeID string) []model.SupportTicket {
+	var items []model.SupportTicket
+	q := r.db.Where("customer_id = ? AND status <> ? AND title <> ''", customerID, "closed").
+		Where("title ILIKE ? OR ? ILIKE '%' || title || '%'", "%"+title+"%", title)
+	if excludeID != "" {
+		q = q.Where("id <> ?", excludeID)
+	}
+	q.Order("created_at DESC").Limit(5).Find(&items)
+	for i := range items {
+		json.Unmarshal([]byte(items[i].TagsJSON), &items[i].Tags)
+	}
+	return items
 }
 func (r *Repository) UpdateKBArticle(id string, updates map[string]interface{}) bool {
 	updates["updated_at"] = time.Now().Format(time.RFC3339)
@@ -7114,6 +7435,17 @@ func (r *Repository) GetWeeklyReport(id string) (model.WeeklyReport, bool) {
 	return wr, true
 }
 
+// GetWeeklyReportByPeriod 按项目+周期（如 2026-W39）查周报，用于 5 分钟周更新的幂等 upsert
+func (r *Repository) GetWeeklyReportByPeriod(projectID, period string) (model.WeeklyReport, bool) {
+	var wr model.WeeklyReport
+	if err := r.db.Where("project_id = ? AND report_period = ?", projectID, period).
+		Order("created_at ASC").First(&wr).Error; err != nil {
+		return wr, false
+	}
+	r.unmarshalWeeklyReportJSON(&wr)
+	return wr, true
+}
+
 func (r *Repository) CreateWeeklyReport(wr model.WeeklyReport) {
 	if wr.ID == "" {
 		wr.ID = fmt.Sprintf("wr-%d", time.Now().UnixNano())
@@ -7156,13 +7488,27 @@ func (r *Repository) AutoGenerateWeeklyReportDraft(projectID string) model.Weekl
 	wr.WeekStart = now.AddDate(0, 0, -(weekday - 1)).Format("2006-01-02")
 	wr.WeekEnd = now.AddDate(0, 0, (7 - weekday)).Format("2006-01-02")
 
+	// 0. 上期承诺（#13）：取最近一份已提交周报的下周计划，供本期核对
+	var prevSubmitted model.WeeklyReport
+	if err := r.db.Where("project_id = ? AND status = ? AND report_period < ?", projectID, "submitted", wr.ReportPeriod).
+		Order("report_period DESC").First(&prevSubmitted).Error; err == nil {
+		wr.LastWeekPlan = prevSubmitted.PlanForNextWeek
+	}
+
 	// 1. 任务看板数据
 	var tasks []model.ProjectTask
 	r.db.Where("project_id = ?", projectID).Find(&tasks)
 	for _, t := range tasks {
 		switch t.Status {
-		case "completed":
-			wr.TasksCompleted++
+		case "completed", "done": // 历史 done 视同已完成
+			// #12：仅统计本周完成的任务；历史数据缺完成时间时以更新时间兜底
+			completedAt := t.CompletedAt
+			if completedAt == "" {
+				completedAt = t.UpdatedAt
+			}
+			if completedAt >= wr.WeekStart && completedAt <= wr.WeekEnd+"T23:59:59" {
+				wr.TasksCompleted++
+			}
 		case "in_progress":
 			wr.TasksInProgress++
 		case "delayed":
@@ -7229,9 +7575,17 @@ func (r *Repository) AutoGenerateWeeklyReportDraft(projectID string) model.Weekl
 		if proj.BudgetAmount > 0 {
 			wr.BudgetConsumptionRate = (proj.ActualCost / proj.BudgetAmount) * 100
 		}
-		if proj.ActualCost > 0 {
-			wr.CostThisWeek = proj.ActualCost
-		} // 近似值
+		// #20：周成本=累计成本增量（本期快照-上期快照）；首份周报取累计值；累计下修时钳为 0
+		wr.CostToDate = proj.ActualCost
+		wr.CostThisWeek = proj.ActualCost
+		var prev model.WeeklyReport
+		if err := r.db.Where("project_id = ? AND report_period < ?", projectID, wr.ReportPeriod).
+			Order("report_period DESC").First(&prev).Error; err == nil {
+			wr.CostThisWeek = proj.ActualCost - prev.CostToDate
+			if wr.CostThisWeek < 0 {
+				wr.CostThisWeek = 0
+			}
+		}
 	}
 
 	return wr
@@ -7305,7 +7659,6 @@ func (r *Repository) AutoGenerateMonthlyReportDraft(projectID string) model.Mont
 		mr.TasksCompleted += wr.TasksCompleted
 		mr.TasksInProgress += wr.TasksInProgress
 		mr.TasksDelayed += wr.TasksDelayed
-		mr.WorkHoursTotal += wr.WorkHours
 	}
 
 	// 2. EVM 计算
@@ -7617,6 +7970,13 @@ func (r *Repository) GetActionItems(projectID string, meetingID string, status s
 	return items
 }
 
+// GetAllPendingActionItems #16 到期扫描用：全部未完成且有截止日的行动项
+func (r *Repository) GetAllPendingActionItems() []model.ActionItem {
+	var items []model.ActionItem
+	r.db.Where("status IN ? AND due_date <> ''", []string{"pending", "in_progress"}).Find(&items)
+	return items
+}
+
 func (r *Repository) GetActionItem(id string) (model.ActionItem, bool) {
 	var ai model.ActionItem
 	if err := r.db.First(&ai, "id = ?", id).Error; err != nil {
@@ -7790,73 +8150,33 @@ func (r *Repository) normalizeCommRecordUpdates(updates map[string]interface{}) 
 // 批C：成本管理(EVM) + 质量管理
 // ============================================================
 
-// --- CostBudget CRUD ---
-func (r *Repository) GetCostBudgets(projectID string) ([]model.CostBudget, error) {
-	var items []model.CostBudget
-	q := r.db.Where("project_id = ?", projectID)
-	if err := q.Order("created_at DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	for i := range items {
-		json.Unmarshal([]byte(items[i].MonthlyBreakdownJSON), &items[i].MonthlyBreakdown)
-	}
-	return items, nil
-}
-func (r *Repository) GetCostBudget(id string) (*model.CostBudget, error) {
-	var item model.CostBudget
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	json.Unmarshal([]byte(item.MonthlyBreakdownJSON), &item.MonthlyBreakdown)
-	return &item, nil
-}
-func (r *Repository) CreateCostBudget(item *model.CostBudget) error {
-	b, _ := json.Marshal(item.MonthlyBreakdown)
-	item.MonthlyBreakdownJSON = string(b)
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdateCostBudget(id string, updates map[string]interface{}) bool {
-	if v, ok := updates["monthlyBreakdown"]; ok {
-		b, _ := json.Marshal(v)
-		updates["monthly_breakdown"] = string(b)
-		delete(updates, "monthlyBreakdown")
-	}
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.CostBudget{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteCostBudget(id string) bool {
-	return r.db.Delete(&model.CostBudget{}, "id = ?", id).RowsAffected > 0
-}
-
-// --- CostEntry CRUD + EVM ---
-func (r *Repository) GetCostEntries(projectID, period string) ([]model.CostEntry, error) {
-	var items []model.CostEntry
-	q := r.db.Where("project_id = ?", projectID)
-	if period != "" {
-		q = q.Where("period = ?", period)
-	}
-	if err := q.Order("created_at DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-func (r *Repository) GetCostEntry(id string) (*model.CostEntry, error) {
-	var item model.CostEntry
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	return &item, nil
-}
-func (r *Repository) CreateCostEntry(item *model.CostEntry) error { return r.db.Create(item).Error }
-func (r *Repository) UpdateCostEntry(id string, updates map[string]interface{}) bool {
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.CostEntry{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteCostEntry(id string) bool {
-	return r.db.Delete(&model.CostEntry{}, "id = ?", id).RowsAffected > 0
-}
+// 注：CostBudget/CostEntry 的 CRUD 端点已下线（Group B 反膨胀删除）。
+// CostEntry 表与模型保留：GetEVM（健康度 #113、交付预警 #114）直接汇总 cost_entries。
 
 // EVM计算: 获取PV/EV/AC/CPI/SPI
+// plannedValueByTime 按时间进度推导计划价值（#18 无里程碑时的 PV 回退）：
+// 起止日期合法时 PV = clamp(已过天数/总工期, 0, 1) × BAC，否则 0。
+func plannedValueByTime(startDate, plannedEndDate string, bac float64) float64 {
+	start, err1 := time.Parse("2006-01-02", startDate)
+	end, err2 := time.Parse("2006-01-02", plannedEndDate)
+	if err1 != nil || err2 != nil || bac <= 0 {
+		return 0
+	}
+	total := end.Sub(start).Hours() / 24
+	if total <= 0 {
+		return 0
+	}
+	elapsed := time.Since(start).Hours() / 24
+	ratio := elapsed / total
+	if ratio < 0 {
+		ratio = 0
+	}
+	if ratio > 1 {
+		ratio = 1
+	}
+	return bac * ratio
+}
+
 func (r *Repository) GetEVM(projectID string) (map[string]float64, error) {
 	type evmRow struct {
 		EntryType string
@@ -7880,8 +8200,34 @@ func (r *Repository) GetEVM(projectID string) (map[string]float64, error) {
 	}
 	var bac float64
 	var proj model.Project
-	if r.db.First(&proj, "id = ?", projectID).Error == nil {
+	hasProj := r.db.First(&proj, "id = ?", projectID).Error == nil
+	if hasProj {
 		bac = proj.BudgetAmount
+	}
+	// #18 轻量 EVM 替代：成本录入 CRUD 已删除，cost_entries 通常无数据。
+	// 无任何成本分录时回退推导：PV/EV 按里程碑等权（到期/达成比例×BAC），
+	// 无里程碑时 EV 按任务进度%、PV 按时间进度；AC 取手工维护的累计实际成本。
+	if pv == 0 && ev == 0 && ac == 0 && hasProj {
+		ac = proj.ActualCost
+		var milestones []model.ProjectMilestone
+		r.db.Where("project_id = ?", projectID).Find(&milestones)
+		if len(milestones) > 0 {
+			today := time.Now().Format("2006-01-02")
+			var due, reached int
+			for _, m := range milestones {
+				if len(m.PlannedDate) >= 10 && m.PlannedDate[:10] <= today {
+					due++
+				}
+				if m.Status == "completed" || m.ActualDate != "" {
+					reached++
+				}
+			}
+			pv = bac * float64(due) / float64(len(milestones))
+			ev = bac * float64(reached) / float64(len(milestones))
+		} else {
+			ev = bac * float64(proj.ProgressPct) / 100
+			pv = plannedValueByTime(proj.StartDate, proj.PlannedEndDate, bac)
+		}
 	}
 	m := map[string]float64{"PV": pv, "EV": ev, "AC": ac, "BAC": bac}
 	if pv > 0 {
@@ -7910,46 +8256,6 @@ func (r *Repository) GetEVM(projectID string) (map[string]float64, error) {
 	m["SV"] = ev - pv
 	m["CV"] = ev - ac
 	return m, nil
-}
-
-// --- QualityChecklist CRUD ---
-func (r *Repository) GetQualityChecklists(projectID, stageGate string) ([]model.QualityChecklist, error) {
-	var items []model.QualityChecklist
-	q := r.db.Where("project_id = ?", projectID)
-	if stageGate != "" {
-		q = q.Where("stage_gate = ?", stageGate)
-	}
-	if err := q.Order("created_at DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	for i := range items {
-		json.Unmarshal([]byte(items[i].ItemsJSON), &items[i].Items)
-	}
-	return items, nil
-}
-func (r *Repository) GetQualityChecklist(id string) (*model.QualityChecklist, error) {
-	var item model.QualityChecklist
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	json.Unmarshal([]byte(item.ItemsJSON), &item.Items)
-	return &item, nil
-}
-func (r *Repository) CreateQualityChecklist(item *model.QualityChecklist) error {
-	b, _ := json.Marshal(item.Items)
-	item.ItemsJSON = string(b)
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdateQualityChecklist(id string, updates map[string]interface{}) bool {
-	if v, ok := updates["items"]; ok {
-		b, _ := json.Marshal(v)
-		updates["items"] = string(b)
-	}
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.QualityChecklist{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteQualityChecklist(id string) bool {
-	return r.db.Delete(&model.QualityChecklist{}, "id = ?", id).RowsAffected > 0
 }
 
 // --- StageGateCheck CRUD ---
@@ -8107,123 +8413,8 @@ func (r *Repository) DeleteChangeImplementationTask(id string) bool {
 }
 
 // ============================================================
-// 批E：资源管理 + 模板管理
+// 批E：模板管理
 // ============================================================
-
-// --- ResourceAllocation CRUD ---
-func (r *Repository) GetResourceAllocations(projectID, userID string) ([]model.ResourceAllocation, error) {
-	var items []model.ResourceAllocation
-	q := r.db
-	if projectID != "" {
-		q = q.Where("project_id = ?", projectID)
-	}
-	if userID != "" {
-		q = q.Where("user_id = ?", userID)
-	}
-	if err := q.Order("created_at DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-func (r *Repository) GetResourceAllocation(id string) (*model.ResourceAllocation, error) {
-	var item model.ResourceAllocation
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	return &item, nil
-}
-func (r *Repository) CreateResourceAllocation(item *model.ResourceAllocation) error {
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdateResourceAllocation(id string, updates map[string]interface{}) bool {
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.ResourceAllocation{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteResourceAllocation(id string) bool {
-	return r.db.Delete(&model.ResourceAllocation{}, "id = ?", id).RowsAffected > 0
-}
-
-// Resource utilization heatmap data
-func (r *Repository) GetResourceUtilization(userID string) (map[string]interface{}, error) {
-	var allocs []model.ResourceAllocation
-	if err := r.db.Where("user_id = ? AND status != 'completed'", userID).Find(&allocs).Error; err != nil {
-		return nil, err
-	}
-	var total float64
-	for _, a := range allocs {
-		total += a.AllocationPercent
-	}
-	return map[string]interface{}{"totalAllocation": total, "projectCount": len(allocs), "allocations": allocs}, nil
-}
-
-// --- ResourceCalendar CRUD ---
-func (r *Repository) GetResourceCalendar(userID, startDate, endDate string) ([]model.ResourceCalendar, error) {
-	var items []model.ResourceCalendar
-	q := r.db.Where("user_id = ?", userID)
-	if startDate != "" && endDate != "" {
-		q = q.Where("\"date\" BETWEEN ? AND ?", startDate, endDate)
-	}
-	if err := q.Order("\"date\" ASC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-func (r *Repository) CreateResourceCalendar(item *model.ResourceCalendar) error {
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdateResourceCalendar(id string, updates map[string]interface{}) bool {
-	return r.db.Model(&model.ResourceCalendar{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteResourceCalendar(id string) bool {
-	return r.db.Delete(&model.ResourceCalendar{}, "id = ?", id).RowsAffected > 0
-}
-
-// --- SkillMatrix CRUD ---
-func (r *Repository) GetSkillMatrix(userID string) ([]model.SkillMatrix, error) {
-	var items []model.SkillMatrix
-	q := r.db.Where("user_id = ?", userID)
-	if err := q.Order("skill_category ASC, skill_name ASC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	for i := range items {
-		json.Unmarshal([]byte(items[i].CertificationsJSON), &items[i].Certifications)
-	}
-	return items, nil
-}
-func (r *Repository) GetSkillMatrixByCategory(category string) ([]model.SkillMatrix, error) {
-	var items []model.SkillMatrix
-	if err := r.db.Where("skill_category = ?", category).Order("proficiency_level DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	for i := range items {
-		json.Unmarshal([]byte(items[i].CertificationsJSON), &items[i].Certifications)
-	}
-	return items, nil
-}
-func (r *Repository) GetSkillMatrixItem(id string) (*model.SkillMatrix, error) {
-	var item model.SkillMatrix
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	json.Unmarshal([]byte(item.CertificationsJSON), &item.Certifications)
-	return &item, nil
-}
-func (r *Repository) CreateSkillMatrix(item *model.SkillMatrix) error {
-	b, _ := json.Marshal(item.Certifications)
-	item.CertificationsJSON = string(b)
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdateSkillMatrix(id string, updates map[string]interface{}) bool {
-	if v, ok := updates["certifications"]; ok {
-		b, _ := json.Marshal(v)
-		updates["certifications"] = string(b)
-	}
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.SkillMatrix{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeleteSkillMatrix(id string) bool {
-	return r.db.Delete(&model.SkillMatrix{}, "id = ?", id).RowsAffected > 0
-}
 
 // --- DocumentTemplate CRUD ---
 func (r *Repository) GetDocumentTemplates(category string) ([]model.DocumentTemplate, error) {
@@ -8373,53 +8564,6 @@ func (r *Repository) UpdateLessonsLearned(id string, updates map[string]interfac
 }
 func (r *Repository) DeleteLessonsLearned(id string) bool {
 	return r.db.Delete(&model.LessonsLearned{}, "id = ?", id).RowsAffected > 0
-}
-
-// --- PerformanceReview CRUD ---
-func (r *Repository) GetPerformanceReviews(projectID, period, revieweeID string) ([]model.PerformanceReview, error) {
-	var items []model.PerformanceReview
-	q := r.db
-	if projectID != "" {
-		q = q.Where("project_id = ?", projectID)
-	}
-	if period != "" {
-		q = q.Where("review_period = ?", period)
-	}
-	if revieweeID != "" {
-		q = q.Where("reviewee_id = ?", revieweeID)
-	}
-	if err := q.Order("created_at DESC").Find(&items).Error; err != nil {
-		return nil, err
-	}
-	for i := range items {
-		json.Unmarshal([]byte(items[i].DimensionScoresJSON), &items[i].DimensionScores)
-	}
-	return items, nil
-}
-func (r *Repository) GetPerformanceReview(id string) (*model.PerformanceReview, error) {
-	var item model.PerformanceReview
-	if err := r.db.First(&item, "id = ?", id).Error; err != nil {
-		return nil, err
-	}
-	json.Unmarshal([]byte(item.DimensionScoresJSON), &item.DimensionScores)
-	return &item, nil
-}
-func (r *Repository) CreatePerformanceReview(item *model.PerformanceReview) error {
-	b, _ := json.Marshal(item.DimensionScores)
-	item.DimensionScoresJSON = string(b)
-	return r.db.Create(item).Error
-}
-func (r *Repository) UpdatePerformanceReview(id string, updates map[string]interface{}) bool {
-	if v, ok := updates["dimensionScores"]; ok {
-		b, _ := json.Marshal(v)
-		updates["dimension_scores"] = string(b)
-		delete(updates, "dimensionScores")
-	}
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.PerformanceReview{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-func (r *Repository) DeletePerformanceReview(id string) bool {
-	return r.db.Delete(&model.PerformanceReview{}, "id = ?", id).RowsAffected > 0
 }
 
 // ---- Product Catalog ----
@@ -8681,7 +8825,17 @@ func (r *Repository) GetUnreadCount(userID string) (int64, error) {
 	return count, err
 }
 func (r *Repository) CreateNotification(item *model.Notification) error {
-	return r.db.Create(item).Error
+	omits := []string{}
+	if item.TemplateID == "" {
+		omits = append(omits, "TemplateID")
+	}
+	if item.ReadAt == "" {
+		omits = append(omits, "ReadAt")
+	}
+	if item.ExpireAt == "" {
+		omits = append(omits, "ExpireAt")
+	}
+	return r.db.Omit(omits...).Create(item).Error
 }
 func (r *Repository) MarkNotificationRead(id string, userID string) bool {
 	now := time.Now().Format(time.RFC3339)
@@ -9123,7 +9277,7 @@ func (r *Repository) ensureQuotationApprovalFlows() {
 
 // ensureBidContractApprovalFlows 确保投标决策与合同签署审批流存在（事项#211/#293）。
 // 投标决策：总监任签；预算≥200万 追加 CEO 节点（节点级条件分支）。
-// 合同签署：code=contract_sign 与 schema/98_seed.sql 对齐；金额≥100万 追加 CEO 节点。
+// 合同签署：code=contract_sign 与 schema/01_seed.sql 对齐；金额≥100万 追加 CEO 节点。
 // 幂等：已存在的 code 不覆盖（避免冲掉管理端自定义）。
 func (r *Repository) ensureBidContractApprovalFlows() {
 	directorNode := model.ApprovalFlowNode{Key: "director", Name: "销售总监审批", ApproverType: "role", ApproverRole: "role-director", Mode: "any", AllowDelegate: true, Sort: 1}
@@ -9598,11 +9752,14 @@ func (r *Repository) ComputeChurnRisk(c *model.Customer) (string, []string) {
 	return level, signals
 }
 
-func (r *Repository) SaveCustomerChurn(customerID, level string, signals []string) {
-	r.db.Model(&model.Customer{}).Where("id = ?", customerID).Updates(map[string]interface{}{
-		"churn_risk":    level,
-		"churn_signals": marshalToString(signals),
-	})
+func (r *Repository) SaveCustomerChurn(customerID, oldLevel, level string, signals []string) bool {
+	result := r.db.Model(&model.Customer{}).
+		Where("id = ? AND churn_risk = ?", customerID, oldLevel).
+		Updates(map[string]interface{}{
+			"churn_risk":    level,
+			"churn_signals": marshalToString(signals),
+		})
+	return result.RowsAffected > 0
 }
 
 // CustomerChurnChange 流失风险变化记录（定时任务通知用）
@@ -9636,11 +9793,12 @@ func (r *Repository) RefreshAllCustomerChurn() []CustomerChurnChange {
 		c := &customers[i]
 		level, signals := r.computeChurnRiskWithData(c, npsMap[c.ID], ticketMap[c.ID])
 		if level != c.ChurnRisk {
-			r.SaveCustomerChurn(c.ID, level, signals)
-			changes = append(changes, CustomerChurnChange{
-				ID: c.ID, Name: c.Name, OwnerID: c.OwnerID,
-				OldLevel: c.ChurnRisk, NewLevel: level, Signals: signals,
-			})
+			if r.SaveCustomerChurn(c.ID, c.ChurnRisk, level, signals) {
+				changes = append(changes, CustomerChurnChange{
+					ID: c.ID, Name: c.Name, OwnerID: c.OwnerID,
+					OldLevel: c.ChurnRisk, NewLevel: level, Signals: signals,
+				})
+			}
 		}
 	}
 	return changes
@@ -9949,7 +10107,7 @@ func (r *Repository) AggregateMonthlyProjectData(projectID, yearMonth string) ma
 	}
 	// 任务统计
 	var completed int64
-	r.db.Model(&model.ProjectTask{}).Where("project_id = ? AND status = ? AND updated_at LIKE ?", projectID, "completed", yearMonth+"%").Count(&completed)
+	r.db.Model(&model.ProjectTask{}).Where("project_id = ? AND status IN ? AND updated_at LIKE ?", projectID, []string{"completed", "done"}, yearMonth+"%").Count(&completed)
 	data["tasksCompleted"] = int(completed)
 	var total int64
 	r.db.Model(&model.ProjectTask{}).Where("project_id = ?", projectID).Count(&total)
@@ -9980,7 +10138,7 @@ func (r *Repository) HasMonthlyReportForMonth(projectID, yearMonth string) bool 
 // AggregateProjectRiskData 聚合项目风险数据，供 AI 风险预测使用
 func (r *Repository) AggregateProjectRiskData(projectID string) map[string]interface{} {
 	data := map[string]interface{}{
-		"openRisks": 0, "highRisks": 0, "recentRiskChanges": 0, "spi": 1.0, "cpi": 1.0, "overdueMilestones": 0,
+		"openRisks": 0, "highRisks": 0, "recentRiskChanges": 0, "spi": 0.0, "cpi": 0.0, "overdueMilestones": 0,
 	}
 	var openRisks int64
 	r.db.Model(&model.ProjectRisk{}).Where("project_id = ? AND status IN ?", projectID, []string{"identified", "open", "active"}).Count(&openRisks)
@@ -10029,12 +10187,13 @@ type SupportTeamMember struct {
 	Status   string `json:"status" gorm:"column:status"`
 }
 
-// GetSupportTeamMembers 获取可用的客服团队成员（从 personnel_profiles 取技能）
+// GetSupportTeamMembers 获取可用的客服团队成员（#22：personnel_profiles 已删除，
+// 改从在职 CSM/OPS 用户取；技能矩阵已删除，Skills 降级为空数组）
 func (r *Repository) GetSupportTeamMembers() []SupportTeamMember {
 	var members []SupportTeamMember
-	r.db.Table("personnel_profiles").
-		Select("user_id, name as user_name, skills, available_status as status").
-		Where("available_status = ?", "available").
+	r.db.Table("users").
+		Select("id as user_id, name as user_name, '[]' as skills, 'available' as status").
+		Where("role_id IN ? AND status = 1", []string{"role-csm", "role-ops"}).
 		Scan(&members)
 	return members
 }
@@ -10042,7 +10201,7 @@ func (r *Repository) GetSupportTeamMembers() []SupportTeamMember {
 // GetProjectPendingTasks 获取项目未完成任务（按优先级降序、创建时间升序排列）
 func (r *Repository) GetProjectPendingTasks(projectID string) []model.ProjectTask {
 	var tasks []model.ProjectTask
-	r.db.Where("project_id = ? AND status NOT IN ?", projectID, []string{"done", "cancelled", "closed"}).
+	r.db.Where("project_id = ? AND status NOT IN ?", projectID, []string{"completed", "done", "cancelled"}).
 		Order("priority DESC, created_at ASC").
 		Find(&tasks)
 	for i := range tasks {
@@ -10059,14 +10218,14 @@ type ProjectMemberInfo struct {
 	CurrentLoad int    `json:"currentLoad" gorm:"column:current_load"`
 }
 
-// GetProjectMembersWithSkills 获取项目成员及其技能信息（关联 personnel_profiles）
+// GetProjectMembersWithSkills 获取项目成员及其当前负载
+// （#22：personnel_profiles/tasks 已不存在，技能降级为空、负载从 project_tasks 统计）
 func (r *Repository) GetProjectMembersWithSkills(projectID string) []ProjectMemberInfo {
 	var members []ProjectMemberInfo
-	r.db.Table("project_members").
-		Select("pm.user_id, COALESCE(u.name, pm.user_id) as user_name, COALESCE(pp.skills, '[]') as skills, COALESCE(t.load_count, 0) as current_load").
+	r.db.Table("project_members pm").
+		Select("pm.user_id, COALESCE(u.name, pm.user_id) as user_name, '[]' as skills, COALESCE(t.load_count, 0) as current_load").
 		Joins("LEFT JOIN users u ON u.id = pm.user_id").
-		Joins("LEFT JOIN personnel_profiles pp ON pp.user_id = pm.user_id").
-		Joins("LEFT JOIN (SELECT assignee, COUNT(*) as load_count FROM tasks WHERE status NOT IN ('done','closed') GROUP BY assignee) t ON t.assignee = pm.user_id").
+		Joins("LEFT JOIN (SELECT assignee_id, COUNT(*) as load_count FROM project_tasks WHERE status NOT IN ('completed','done','cancelled') GROUP BY assignee_id) t ON t.assignee_id = pm.user_id").
 		Where("pm.project_id = ? AND pm.status = ?", projectID, "active").
 		Scan(&members)
 	return members

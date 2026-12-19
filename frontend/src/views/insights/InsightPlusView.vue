@@ -174,7 +174,7 @@ const totalWonAmount = computed(() => (channelData.value.channels || []).reduce(
 
 function formatAmount(val) {
   if (!val) return '0'
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) return (val / 10000).toFixed(1) + t('insightPlus.tenThousandUnit')
   return Math.round(val).toLocaleString()
 }
 

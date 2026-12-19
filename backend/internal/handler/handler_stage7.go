@@ -47,6 +47,11 @@ func (h *Handler) UpdateQualification(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
+	// H5 并发写互斥：调度器管理的到期提醒阶段禁止 API 直写
+	stripProtectedFields(updates,
+		"id", "createdAt", "updatedAt",
+		"remindStage", // 调度器管理的到期提醒阶段
+	)
 	if !h.repo.UpdateQualification(c.Param("id"), updates) {
 		response.NotFound(c, "资质不存在")
 		return

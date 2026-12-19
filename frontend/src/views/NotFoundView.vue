@@ -2,11 +2,11 @@
   <div class="nf-page">
     <div class="nf-card">
       <div class="nf-code">404</div>
-      <h1 class="nf-title">页面不存在</h1>
-      <p class="nf-desc">您访问的页面不存在或已被移动，请检查地址或返回工作台。</p>
+      <h1 class="nf-title">{{ t('notFound.title') }}</h1>
+      <p class="nf-desc">{{ t('notFound.description') }}</p>
       <div class="nf-actions">
-        <button class="nf-btn nf-btn-primary" @click="goWorkbench">返回工作台</button>
-        <button class="nf-btn" @click="goBack">返回上一页</button>
+        <button class="nf-btn nf-btn-primary" @click="goWorkbench">{{ t('notFound.workbench') }}</button>
+        <button class="nf-btn" @click="goBack">{{ t('notFound.goBack') }}</button>
       </div>
     </div>
   </div>
@@ -14,7 +14,9 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const router = useRouter()
 
 function goWorkbench() {

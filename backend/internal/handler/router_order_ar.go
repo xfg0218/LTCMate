@@ -1,0 +1,102 @@
+package handler
+
+import "github.com/gin-gonic/gin"
+
+// registerOrderARRoutes 注册订单回款与应收相关路由
+// 包括：订单 CRUD/明细、发票 CRUD、回款记录、应收、审批/对账/核销/催收、
+// 坏账/计提/发货/关闭/预测/导出/账龄趋势/催收效果、AI 催收/坏账预测/订单审查/客户 AI
+func (h *Handler) registerOrderARRoutes(auth *gin.RouterGroup) {
+	// ── Phase 3: Orders & Collection (订单回款) ──
+	auth.GET("/contracts/:id/orders", h.PermMiddleware("contract:view"), h.GetOrders)
+	auth.GET("/orders/:id", h.PermMiddleware("contract:view"), h.GetOrder)
+	auth.POST("/contracts/:id/orders", h.PermMiddleware("contract:edit"), h.CreateOrder)
+	auth.PUT("/orders/:id", h.PermMiddleware("contract:edit"), h.UpdateOrder)
+	auth.DELETE("/orders/:id", h.PermMiddleware("contract:edit"), h.DeleteOrder)
+	auth.GET("/orders/:id/items", h.PermMiddleware("contract:view"), h.GetOrderItems)
+	auth.POST("/orders/:id/items", h.PermMiddleware("contract:edit"), h.CreateOrderItem)
+	auth.PUT("/orders/:id/items/:iid", h.PermMiddleware("contract:edit"), h.UpdateOrderItem)
+	auth.DELETE("/orders/:id/items/:iid", h.PermMiddleware("contract:edit"), h.DeleteOrderItem)
+	auth.GET("/invoices", h.PermMiddleware("contract:view"), h.GetInvoices)
+	auth.GET("/invoices/:id", h.PermMiddleware("contract:view"), h.GetInvoice)
+	auth.POST("/invoices", h.PermMiddleware("contract:edit"), h.CreateInvoice)
+	auth.PUT("/invoices/:id", h.PermMiddleware("contract:edit"), h.UpdateInvoice)
+	auth.DELETE("/invoices/:id", h.PermMiddleware("contract:edit"), h.DeleteInvoice)
+	auth.GET("/contracts/:id/payments", h.PermMiddleware("contract:view"), h.GetPaymentRecords)
+	auth.POST("/contracts/:id/payments", h.PermMiddleware("contract:edit"), h.CreatePaymentRecord)
+	auth.PUT("/payments/:id", h.PermMiddleware("contract:edit"), h.UpdatePaymentRecord)
+	auth.DELETE("/payments/:id", h.PermMiddleware("contract:edit"), h.DeletePaymentRecord)
+	auth.GET("/accounts-receivable", h.PermMiddleware("contract:view"), h.GetAccountsReceivable)
+	auth.POST("/accounts-receivable", h.PermMiddleware("contract:edit"), h.CreateAccountsReceivable)
+	auth.PUT("/accounts-receivable/:id", h.PermMiddleware("contract:edit"), h.UpdateAccountsReceivable)
+
+	// ── 增量3：阶段9 订单回款闭环（handler_order_ar_phase9.go） ──
+	auth.POST("/orders/:id/submit-approval", h.PermMiddleware("contract:edit"), h.SubmitOrderApproval)
+	auth.POST("/orders/:id/recalc", h.PermMiddleware("contract:edit"), h.RecalcOrderTotals)
+	auth.POST("/orders/:id/signoff", h.PermMiddleware("contract:edit"), h.ConfirmOrderSignoff)
+	auth.POST("/invoices/:id/submit", h.PermMiddleware("contract:edit"), h.SubmitInvoiceApproval)
+	auth.POST("/invoices/:id/action", h.PermMiddleware("contract:edit"), h.ApplyInvoiceAction)
+	auth.POST("/invoices/:id/apply-profile", h.PermMiddleware("contract:edit"), h.ApplyInvoiceProfile)
+	auth.GET("/payment-plans", h.PermMiddleware("contract:view"), h.GetAllPaymentPlans)
+	auth.PUT("/payment-plans/:pid/tracking", h.PermMiddleware("contract:edit"), h.UpdatePaymentPlanTracking)
+	auth.GET("/dunning-records", h.PermMiddleware("contract:view"), h.GetDunningRecords)
+	auth.POST("/dunning-records", h.PermMiddleware("contract:edit"), h.CreateDunningRecord)
+	auth.PUT("/dunning-records/:id", h.PermMiddleware("contract:edit"), h.UpdateDunningRecord)
+	auth.DELETE("/dunning-records/:id", h.PermMiddleware("contract:edit"), h.DeleteDunningRecord)
+	auth.GET("/reconciliation-statements", h.PermMiddleware("contract:view"), h.GetReconciliationStatements)
+	auth.POST("/reconciliation-statements/generate", h.PermMiddleware("contract:edit"), h.GenerateReconciliationStatement)
+	auth.POST("/reconciliation-statements/:id/confirm", h.PermMiddleware("contract:edit"), h.ConfirmReconciliationStatement)
+	auth.DELETE("/reconciliation-statements/:id", h.PermMiddleware("contract:edit"), h.DeleteReconciliationStatement)
+	auth.GET("/bad-debts", h.PermMiddleware("contract:view"), h.GetBadDebts)
+	auth.POST("/bad-debts", h.PermMiddleware("contract:edit"), h.CreateBadDebt)
+	auth.PUT("/bad-debts/:id", h.PermMiddleware("contract:edit"), h.UpdateBadDebt)
+	auth.POST("/bad-debts/:id/review", h.PermMiddleware("contract:edit"), h.ReviewBadDebt)
+	auth.DELETE("/bad-debts/:id", h.PermMiddleware("contract:edit"), h.DeleteBadDebt)
+	auth.GET("/customers/:id/invoice-profiles", h.PermMiddleware("customer:view"), h.GetCustomerInvoiceProfiles)
+	auth.POST("/customers/:id/invoice-profiles", h.PermMiddleware("customer:edit"), h.CreateCustomerInvoiceProfile)
+	auth.PUT("/invoice-profiles/:pid", h.PermMiddleware("customer:edit"), h.UpdateCustomerInvoiceProfile)
+	auth.DELETE("/invoice-profiles/:pid", h.PermMiddleware("customer:edit"), h.DeleteCustomerInvoiceProfile)
+	auth.GET("/ar/collection-stats", h.PermMiddleware("contract:view"), h.GetCollectionStats)
+	auth.GET("/reports/product-analysis", h.PermMiddleware("contract:view"), h.GetProductAnalysis)
+	auth.GET("/reports/dashboard", h.PermMiddleware("insights:view"), h.GetDashboard)
+	auth.GET("/ar/aging-analysis", h.PermMiddleware("contract:view"), h.GetArAgingAnalysis)
+	auth.POST("/ar/recalculate-aging", h.PermMiddleware("contract:edit"), h.RecalculateArAging)
+	auth.POST("/ar/:id/collection-action", h.PermMiddleware("contract:edit"), h.AddCollectionAction)
+	auth.GET("/ar/alerts", h.PermMiddleware("contract:view"), h.GetArAlerts)
+	auth.GET("/all/orders", h.PermMiddleware("contract:view"), h.GetAllOrders)
+	auth.GET("/all/payments", h.PermMiddleware("contract:view"), h.GetAllPayments)
+	auth.GET("/all/support-tickets", h.PermMiddleware("customer:view"), h.GetAllSupportTickets)
+
+	// ── 增量4：阶段9 剩余事项（坏账计提/发货/关闭/凭证/预测） ──
+	auth.POST("/bad-debt-provisions/calculate", h.PermMiddleware("contract:edit"), h.CalculateBadDebtProvision)
+	auth.GET("/bad-debt-provisions", h.PermMiddleware("contract:view"), h.GetBadDebtProvisions)
+	auth.POST("/bad-debt-provisions/:id/approve", h.PermMiddleware("contract:edit"), h.ApproveBadDebtProvision)
+	auth.PUT("/orders/:id/shipping", h.PermMiddleware("contract:edit"), h.UpdateOrderShipping)
+	auth.POST("/orders/:id/confirm-delivery", h.PermMiddleware("contract:edit"), h.ConfirmDelivery)
+	auth.GET("/orders/:id/shipping-items", h.PermMiddleware("contract:view"), h.GetShippingItems)
+	auth.POST("/orders/:id/close", h.PermMiddleware("contract:edit"), h.CloseOrder)
+	auth.PUT("/payments/:id/evidence", h.PermMiddleware("contract:edit"), h.UpdatePaymentEvidence)
+	auth.GET("/ar/payment-forecast", h.PermMiddleware("contract:view"), h.GetPaymentForecast)
+	auth.GET("/invoices/export", h.PermMiddleware("contract:view"), h.ExportInvoices)
+	auth.GET("/accounts-receivable/export", h.PermMiddleware("contract:view"), h.ExportAR)
+
+	// ── Sprint10：Stage 9 增强（账龄趋势/客户维度/过滤/催收效果） ──
+	auth.GET("/ar/aging-trend", h.PermMiddleware("contract:view"), h.GetArAgingTrend)
+	auth.GET("/ar/aging-by-customer", h.PermMiddleware("contract:view"), h.GetArAgingByCustomer)
+	auth.GET("/invoices/filtered", h.PermMiddleware("contract:view"), h.GetInvoicesFiltered)
+	auth.GET("/ar/filtered", h.PermMiddleware("contract:view"), h.GetArFiltered)
+	auth.GET("/ar/collection-effectiveness", h.PermMiddleware("contract:view"), h.GetCollectionEffectiveness)
+
+	// ── Sprint12 AI Agent3：散落 AI 能力路由 ──
+	auth.POST("/dunning-records/:id/ai-script", h.PermMiddleware("contract:edit"), h.AIGenerateCollectionScript)
+	auth.POST("/ar/:id/ai-bad-debt", h.PermMiddleware("contract:view"), h.AIPredictBadDebt)
+	auth.POST("/orders/:id/ai-check", h.PermMiddleware("contract:view"), h.AICheckOrder)
+	auth.POST("/customers/:id/validate-tax-number", h.PermMiddleware("customer:edit"), h.ValidateTaxNumber)
+	auth.POST("/customers/:id/ai-churn", h.PermMiddleware("customer:view"), h.AIPredictChurn)
+	auth.POST("/customers/:id/ai-clv", h.PermMiddleware("customer:view"), h.AIPredictCLV)
+	auth.POST("/cases/ai-generate", h.PermMiddleware("customer:edit"), h.AIGenerateCase)
+	auth.POST("/contracts/:id/impact-analysis", h.PermMiddleware("contract:view"), h.AIImpactAnalysis)
+	// 补齐 Sprint12 缺失路由：AI 智能排程 / 知识问答 / 工单分类（此前已实现但未注册）
+	auth.POST("/projects/:id/ai-schedule", h.PermMiddleware("project:edit"), h.AIAutoSchedule)
+	auth.POST("/ai/knowledge-qa", h.PermMiddleware("project:view"), h.AIKnowledgeQA)
+	auth.POST("/support-tickets/:id/classify", h.PermMiddleware("ticket:edit"), h.ClassifySupportTicket)
+}

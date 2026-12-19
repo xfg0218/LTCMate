@@ -31,22 +31,27 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore, api } from '@/stores/app'
 import BrandLogo from '@/components/BrandLogo.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
 
 const password = ref('')
 const confirmPassword = ref('')
-const error = ref('')
+const errorKey = ref('')
+const serverError = ref('')
+const error = computed(() => serverError.value || (errorKey.value ? t(errorKey.value) : ''))
 const loading = ref(false)
 
 const valid = computed(() => password.value.length >= 8 && password.value === confirmPassword.value)
 
 async function submit() {
-  error.value = ''
+  errorKey.value = ''
+  serverError.value = ''
   if (!valid.value) return
   loading.value = true
   try {
@@ -54,14 +59,15 @@ async function submit() {
     appStore.markPasswordChanged()
     router.push('/workbench')
   } catch (e) {
-    error.value = e.response?.data?.message || '修改失败'
+    serverError.value = e.response?.data?.message || ''
+    errorKey.value = 'force.view.updateFailed'
   } finally {
     loading.value = false
   }
 }
 
-function handleLogout() {
-  appStore.logout()
+async function handleLogout() {
+  await appStore.logout()
   router.push('/login')
 }
 </script>

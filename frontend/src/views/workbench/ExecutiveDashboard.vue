@@ -4,10 +4,10 @@
     <div class="exec-header">
       <div>
         <h1 class="exec-title">{{ greeting }},{{ appStore.userName }}</h1>
-        <p class="exec-sub">{{ periodLabel }} · 经营驾驶舱 · 数据截至 {{ refreshedAt || '—' }}</p>
+        <p class="exec-sub">{{ periodLabel }} · {{ $t('workbench.exec.dashboard') }} · {{ $t('workbench.exec.dataAsOf') }} {{ refreshedAt || '—' }}</p>
       </div>
       <button class="btn btn-outline btn-sm" :disabled="loading" @click="loadAll">
-        {{ loading ? '刷新中...' : '↻ 刷新数据' }}
+        {{ loading ? $t('workbench.exec.refreshing') : $t('workbench.exec.refresh') }}
       </button>
     </div>
 
@@ -20,35 +20,35 @@
       <!-- L1 核心 KPI 带 -->
       <div class="exec-kpis">
         <div class="exec-kpi">
-          <div class="exec-kpi-label">本月回款</div>
+          <div class="exec-kpi-label">{{ $t('workbench.exec.monthlyRevenue') }}</div>
           <div class="exec-kpi-value">{{ fmtMoney(kpi.monthlyRevenue) }}</div>
           <div class="exec-kpi-foot" :class="yoy >= 0 ? 'up' : 'down'">
-            <span>{{ yoy >= 0 ? '▲' : '▼' }} 同比 {{ Math.abs(yoy) }}%</span><span>季度 {{ fmtMoney(kpi.quarterlyRevenue) }}</span>
+            <span>{{ yoy >= 0 ? '▲' : '▼' }} {{ $t('workbench.exec.yoy', { n: Math.abs(yoy) }) }}</span><span>{{ $t('workbench.exec.quarterly', { v: fmtMoney(kpi.quarterlyRevenue) }) }}</span>
           </div>
           <div class="exec-kpi-spark" aria-hidden="true"><i v-for="(v, i) in sparkOf(trend)" :key="i" :style="{ height: v + '%' }"></i></div>
         </div>
         <div class="exec-kpi accent">
-          <div class="exec-kpi-label">在手商机</div>
+          <div class="exec-kpi-label">{{ $t('workbench.exec.pipelineInHand') }}</div>
           <div class="exec-kpi-value">{{ fmtMoney(insights.totalPipeline || 0) }}</div>
-          <div class="exec-kpi-foot"><span>{{ insights.activeOpps || 0 }} 个活跃商机</span><span>赢率 {{ insights.winRate || 0 }}%</span></div>
+          <div class="exec-kpi-foot"><span>{{ $t('workbench.exec.activeOppsCount', { n: insights.activeOpps || 0 }) }}</span><span>{{ $t('workbench.exec.winRatePct', { n: insights.winRate || 0 }) }}</span></div>
         </div>
         <div class="exec-kpi">
-          <div class="exec-kpi-label">累计回款</div>
+          <div class="exec-kpi-label">{{ $t('workbench.exec.totalRevenue') }}</div>
           <div class="exec-kpi-value">{{ fmtMoney(kpi.totalRevenue) }}</div>
-          <div class="exec-kpi-foot"><span>客单 {{ fmtMoney(insights.avgDealSize || 0) }}</span><span>周期 {{ insights.avgCycle || 0 }} 天</span></div>
+          <div class="exec-kpi-foot"><span>{{ $t('workbench.exec.avgDeal', { v: fmtMoney(insights.avgDealSize || 0) }) }}</span><span>{{ $t('workbench.exec.avgCycle', { n: insights.avgCycle || 0 }) }}</span></div>
         </div>
         <div class="exec-kpi" :class="overdueAmount > 0 ? 'danger' : ''">
-          <div class="exec-kpi-label">逾期应收</div>
+          <div class="exec-kpi-label">{{ $t('workbench.exec.overdueReceivable') }}</div>
           <div class="exec-kpi-value">{{ fmtMoney(overdueAmount) }}</div>
           <div class="exec-kpi-foot" :class="overdueCount > 0 ? 'down' : ''">
-            <span>{{ overdueCount }} 笔逾期</span><span>临期 {{ upcomingCount }} 笔</span>
+            <span>{{ $t('workbench.exec.overdueCount', { n: overdueCount }) }}</span><span>{{ $t('workbench.exec.upcomingCount', { n: upcomingCount }) }}</span>
           </div>
         </div>
         <div class="exec-kpi">
-          <div class="exec-kpi-label">经营大盘</div>
+          <div class="exec-kpi-label">{{ $t('workbench.exec.businessOverview') }}</div>
           <div class="exec-kpi-foot col">
-            <span><b>{{ kpi.customerCount }}</b> 客户 · <b>{{ kpi.activeProjects }}</b> 在途项目</span>
-            <span>本年赢单 {{ insights.wonCount || 0 }} / 丢单 {{ insights.lostCount || 0 }}</span>
+            <span><b>{{ kpi.customerCount }}</b> {{ $t('workbench.exec.customers') }} · <b>{{ kpi.activeProjects }}</b> {{ $t('workbench.exec.activeProjects') }}</span>
+            <span>{{ $t('workbench.exec.yearWonLost', { won: insights.wonCount || 0, lost: insights.lostCount || 0 }) }}</span>
           </div>
         </div>
       </div>
@@ -56,7 +56,7 @@
       <!-- L2 漏斗 + 趋势 -->
       <div class="exec-row exec-row-2">
         <section class="exec-card">
-          <header class="exec-card-h"><h2>销售漏斗 · 阶段分布</h2><span class="exec-chip">商机数 / 金额</span></header>
+          <header class="exec-card-h"><h2>{{ $t('workbench.exec.funnelTitle') }}</h2><span class="exec-chip">{{ $t('workbench.exec.funnelChip') }}</span></header>
           <div class="exec-funnel">
             <div v-for="s in funnel" :key="s.key" class="exec-funnel-item">
               <span class="exec-funnel-name">{{ stageName(s.key) }}</span>
@@ -65,20 +65,20 @@
               </div>
               <span class="exec-funnel-meta">{{ s.count }} · {{ fmtMoney(s.amount, true) }}</span>
             </div>
-            <p v-if="!funnel.length" class="exec-empty">暂无商机数据</p>
+            <p v-if="!funnel.length" class="exec-empty">{{ $t('workbench.exec.noFunnelData') }}</p>
           </div>
         </section>
 
         <section class="exec-card">
-          <header class="exec-card-h"><h2>回款趋势 · 近 6 个月</h2></header>
+          <header class="exec-card-h"><h2>{{ $t('workbench.exec.trendTitle') }}</h2></header>
           <div class="exec-trend" aria-hidden="true">
             <div class="exec-trend-bars">
               <div v-for="m in trend" :key="m.month" class="exec-trend-col" :title="`${m.month} · ¥${fmtNum(m.amount)}`">
                 <div class="exec-trend-bar" :style="{ height: trendHeight(m.amount) }"></div>
-                <span class="exec-trend-m">{{ m.month?.slice(5) }}月</span>
+                <span class="exec-trend-m">{{ $t('workbench.exec.monthLabel', { m: m.month?.slice(5) }) }}</span>
               </div>
             </div>
-            <p v-if="!trend.length" class="exec-empty">暂无回款记录</p>
+            <p v-if="!trend.length" class="exec-empty">{{ $t('workbench.exec.noTrendData') }}</p>
           </div>
         </section>
       </div>
@@ -87,8 +87,8 @@
       <div class="exec-row exec-row-2">
         <section class="exec-card">
           <header class="exec-card-h">
-            <h2>待审批决策</h2>
-            <span class="exec-chip" :class="pendingApprovals.length ? 'hot' : ''">{{ pendingApprovals.length }} 项待处理</span>
+            <h2>{{ $t('workbench.exec.pendingDecisions') }}</h2>
+            <span class="exec-chip" :class="pendingApprovals.length ? 'hot' : ''">{{ $t('workbench.exec.pendingCount', { n: pendingApprovals.length }) }}</span>
           </header>
           <ul class="exec-approve">
             <li v-for="a in pendingApprovals.slice(0, 6)" :key="a.id">
@@ -101,24 +101,24 @@
                 <span class="exec-approve-go">→</span>
               </router-link>
             </li>
-            <li v-if="!pendingApprovals.length" class="exec-empty">🎉 无待审批事项</li>
+            <li v-if="!pendingApprovals.length" class="exec-empty">{{ $t('workbench.exec.noApprovals') }}</li>
           </ul>
         </section>
 
         <section class="exec-card">
           <header class="exec-card-h">
-            <h2>风险雷达</h2>
-            <span class="exec-chip" :class="arAlerts.length ? 'hot' : ''">{{ arAlerts.length }} 条预警</span>
+            <h2>{{ $t('workbench.exec.riskRadar') }}</h2>
+            <span class="exec-chip" :class="arAlerts.length ? 'hot' : ''">{{ $t('workbench.exec.alertCount', { n: arAlerts.length }) }}</span>
           </header>
           <ul class="exec-risk">
             <li v-for="r in arAlerts.slice(0, 6)" :key="r.id">
-              <span class="exec-risk-tag" :class="r.level">{{ r.type === 'upcoming' ? '临期' : '逾期' }}</span>
+              <span class="exec-risk-tag" :class="r.level">{{ r.type === 'upcoming' ? $t('workbench.exec.upcoming') : $t('workbench.exec.overdue') }}</span>
               <div class="exec-risk-body">
-                <strong>{{ fmtMoney(r.amount) }} <em class="exec-risk-days">{{ r.type === 'upcoming' ? `${r.daysUntilDue} 天后到期` : `逾期 ${r.daysOverdue || '?'} 天` }}</em></strong>
+                <strong>{{ fmtMoney(r.amount) }} <em class="exec-risk-days">{{ r.type === 'upcoming' ? $t('workbench.exec.dueInDays', { n: r.daysUntilDue }) : $t('workbench.exec.overdueDays', { n: r.daysOverdue || '?' }) }}</em></strong>
                 <span>{{ r.message }}</span>
               </div>
             </li>
-            <li v-if="!arAlerts.length" class="exec-empty">✓ 无应收预警</li>
+            <li v-if="!arAlerts.length" class="exec-empty">{{ $t('workbench.exec.noArAlerts') }}</li>
           </ul>
         </section>
       </div>
@@ -126,9 +126,9 @@
       <!-- L4 本月签约 + 团队排行 -->
       <div class="exec-row exec-row-2">
         <section class="exec-card">
-          <header class="exec-card-h"><h2>本月签约合同</h2><span class="exec-chip">{{ recentContracts.length }} 单</span></header>
+          <header class="exec-card-h"><h2>{{ $t('workbench.exec.monthContracts') }}</h2><span class="exec-chip">{{ $t('workbench.exec.contractCount', { n: recentContracts.length }) }}</span></header>
           <table class="exec-table">
-            <thead><tr><th>合同</th><th>客户</th><th class="num">金额</th><th>签约日</th></tr></thead>
+            <thead><tr><th>{{ $t('workbench.exec.colContract') }}</th><th>{{ $t('workbench.exec.colCustomer') }}</th><th class="num">{{ $t('workbench.exec.colAmount') }}</th><th>{{ $t('workbench.exec.colSignDate') }}</th></tr></thead>
             <tbody>
               <tr v-for="c in recentContracts" :key="c.id">
                 <td class="exec-td-strong">{{ c.name }}</td>
@@ -136,13 +136,13 @@
                 <td class="num">{{ fmtMoney(c.amount) }}</td>
                 <td class="muted">{{ c.signDate }}</td>
               </tr>
-              <tr v-if="!recentContracts.length"><td colspan="4" class="exec-empty">本月暂无签约</td></tr>
+              <tr v-if="!recentContracts.length"><td colspan="4" class="exec-empty">{{ $t('workbench.exec.noContracts') }}</td></tr>
             </tbody>
           </table>
         </section>
 
         <section class="exec-card">
-          <header class="exec-card-h"><h2>团队业绩排行</h2></header>
+          <header class="exec-card-h"><h2>{{ $t('workbench.exec.teamRank') }}</h2></header>
           <ul class="exec-rank">
             <li v-for="(r, i) in leaderboard.slice(0, 8)" :key="r.name">
               <span class="exec-rank-no" :class="i < 3 ? 'top' : ''">{{ i + 1 }}</span>
@@ -150,7 +150,7 @@
               <div class="exec-rank-bar"><div class="exec-rank-fill" :style="{ width: rankWidth(r) }"></div></div>
               <span class="exec-rank-val">{{ fmtMoney(r.amount, true) }}</span>
             </li>
-            <li v-if="!leaderboard.length" class="exec-empty">暂无业绩数据</li>
+            <li v-if="!leaderboard.length" class="exec-empty">{{ $t('workbench.exec.noRankData') }}</li>
           </ul>
         </section>
       </div>
@@ -160,8 +160,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore, api } from '@/stores/app'
 
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 
 const loading = ref(true)
@@ -171,10 +173,10 @@ const arAlerts = ref([])
 const pendingApprovals = ref([])
 const refreshedAt = ref('')
 
-const stageLabels = {
-  discovery: '线索发现', qualification: '资格确认', proposal: '方案报价', negotiation: '商务谈判', closed_won: '赢单', closed_lost: '丢单'
-}
-const typeLabels = { contract_sign: '合同签署', quotation_approve: '报价审批', order_confirm: '订单确认', invoice_issue: '开票审批', bid_decision: '投标决策', custom: '自定义' }
+const stageLabels = computed(() => ({
+  discovery: t('workbench.exec.stageDiscovery'), qualification: t('workbench.exec.stageQualification'), proposal: t('workbench.exec.stageProposal'), negotiation: t('workbench.exec.stageNegotiation'), closed_won: t('workbench.exec.stageWon'), closed_lost: t('workbench.exec.stageLost')
+}))
+const typeLabels = computed(() => ({ contract_sign: t('workbench.exec.typeContractSign'), quotation_approve: t('workbench.exec.typeQuotationApprove'), order_confirm: t('workbench.exec.typeOrderConfirm'), invoice_issue: t('workbench.exec.typeInvoiceIssue'), bid_decision: t('workbench.exec.typeBidDecision'), custom: t('workbench.exec.typeCustom') }))
 
 const funnel = computed(() => insights.value.funnel || [])
 const trend = computed(() => (insights.value.revenueTrend || []).slice(-6))
@@ -184,8 +186,8 @@ const yoy = computed(() => Number(kpi.value.yoyGrowth || 0).toFixed(1))
 const overdueAmount = computed(() => arAlerts.value.filter(a => a.type !== 'upcoming').reduce((s, a) => s + (a.amount || 0), 0))
 const overdueCount = computed(() => arAlerts.value.filter(a => a.type !== 'upcoming').length)
 const upcomingCount = computed(() => arAlerts.value.filter(a => a.type === 'upcoming').length)
-const greeting = computed(() => { const h = new Date().getHours(); return h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好' })
-const periodLabel = computed(() => { const d = new Date(); return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 · 第 ${Math.ceil(d.getDate() / 7)} 周` })
+const greeting = computed(() => { const h = new Date().getHours(); return h < 12 ? t('workbench.exec.goodMorning') : h < 18 ? t('workbench.exec.goodAfternoon') : t('workbench.exec.goodEvening') })
+const periodLabel = computed(() => { const d = new Date(); return t('workbench.exec.periodLabel', { y: d.getFullYear(), m: d.getMonth() + 1, w: Math.ceil(d.getDate() / 7) }) })
 
 async function loadAll() {
   loading.value = true
@@ -206,11 +208,15 @@ onMounted(loadAll)
 function fmtNum(n) { return Number(n || 0).toLocaleString() }
 function fmtMoney(n, compact = false) {
   const v = Number(n || 0)
-  if (compact || v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + ' 万'
+  if (compact || v >= 10000) {
+    return String(locale.value).startsWith('zh')
+      ? (v / 10000).toFixed(1).replace(/\.0$/, '') + ' ' + t('workbench.exec.unitWan')
+      : (v / 1000).toFixed(0) + 'K'
+  }
   return '¥' + v.toLocaleString()
 }
-function stageName(k) { return stageLabels[k] || k }
-function approvalTypeLabel(t) { return typeLabels[t] || t || '通用' }
+function stageName(k) { return stageLabels.value[k] || k }
+function approvalTypeLabel(type) { return typeLabels.value[type] || type || t('workbench.exec.typeGeneral') }
 function funnelWidth(s) { const max = Math.max(1, ...funnel.value.map(f => f.amount || f.count || 0)); return Math.max(4, ((s.amount || s.count || 0) / max) * 100) + '%' }
 function trendHeight(v) { const max = Math.max(1, ...trend.value.map(m => m.amount || 0)); return Math.max(6, ((v || 0) / max) * 100) + '%' }
 function rankWidth(r) { const max = Math.max(1, ...leaderboard.value.map(x => x.amount || 0)); return Math.max(4, ((r.amount || 0) / max) * 100) + '%' }

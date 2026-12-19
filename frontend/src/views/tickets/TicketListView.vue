@@ -3,32 +3,32 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ $t('ticket.title') }}</h1>
-        <p class="page-subtitle">SLA 计时 · 超时自动升级 · 投诉专流 · 满意度闭环</p>
+        <p class="page-subtitle">{{ $t('ticket.ui.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-ghost" @click="openSlaConfig">SLA 配置</button>
+        <button class="btn btn-ghost" @click="openSlaConfig">{{ $t('ticket.ui.slaConfig') }}</button>
         <button v-perm="'ticket:create'" class="btn btn-primary" @click="openCreate">+ {{ $t('ticket.add') }}</button>
       </div>
     </div>
 
     <div class="tab-bar">
-      <div class="tab-item" :class="{ active: activeTab === 'tickets' }" @click="switchTab('tickets')">工单管理</div>
-      <div class="tab-item" :class="{ active: activeTab === 'handover' }" @click="switchTab('handover')">运维交接</div>
-      <div class="tab-item" :class="{ active: activeTab === 'opslog' }" @click="switchTab('opslog')">日常运维</div>
-      <div class="tab-item" :class="{ active: activeTab === 'change' }" @click="switchTab('change')">售后变更</div>
-      <div class="tab-item" :class="{ active: activeTab === 'incident' }" @click="switchTab('incident')">事故复盘</div>
-      <div class="tab-item" :class="{ active: activeTab === 'stats' }" @click="switchTab('stats')">工单统计</div>
-      <div class="tab-item" :class="{ active: activeTab === 'survey' }" @click="switchTab('survey')">满意度调查</div>
+      <div class="tab-item" :class="{ active: activeTab === 'tickets' }" @click="switchTab('tickets')">{{ $t('ticket.ui.management') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'handover' }" @click="switchTab('handover')">{{ $t('ticket.ui.handover') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'opslog' }" @click="switchTab('opslog')">{{ $t('ticket.ui.operations') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'change' }" @click="switchTab('change')">{{ $t('ticket.ui.changes') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'incident' }" @click="switchTab('incident')">{{ $t('ticket.ui.incidents') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'stats' }" @click="switchTab('stats')">{{ $t('ticket.ui.statistics') }}</div>
+      <div class="tab-item" :class="{ active: activeTab === 'survey' }" @click="switchTab('survey')">{{ $t('ticket.ui.surveys') }}</div>
     </div>
 
     <!-- ═══════ 工单管理 Tab ═══════ -->
     <template v-if="activeTab === 'tickets'">
       <div class="contract-summary">
         <div class="stat-card"><div class="stat-label">{{ $t('ticket.total') }}</div><div class="stat-value">{{ tickets.length }}</div></div>
-        <div class="stat-card danger"><div class="stat-label">未解决</div><div class="stat-value">{{ stats.open || 0 }}</div></div>
-        <div class="stat-card warning"><div class="stat-label">SLA 违约</div><div class="stat-value">{{ stats.breached || 0 }}</div></div>
-        <div class="stat-card info"><div class="stat-label">SLA 达成率</div><div class="stat-value">{{ stats.slaCompliancePct || '100.0' }}%</div></div>
-        <div class="stat-card accent"><div class="stat-label">投诉工单</div><div class="stat-value">{{ complaintCount }}</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('ticket.ui.unresolved') }}</div><div class="stat-value">{{ stats.open || 0 }}</div></div>
+        <div class="stat-card warning"><div class="stat-label">{{ $t('ticket.ui.slaBreach') }}</div><div class="stat-value">{{ stats.breached || 0 }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('ticket.ui.slaCompliance') }}</div><div class="stat-value">{{ stats.slaCompliancePct || '100.0' }}%</div></div>
+        <div class="stat-card accent"><div class="stat-label">{{ $t('ticket.ui.complaints') }}</div><div class="stat-value">{{ complaintCount }}</div></div>
       </div>
 
       <div class="customer-filters">
@@ -41,7 +41,7 @@
         <div class="filter-chip" :class="{ active: statusFilter === 'in_progress' }" @click="statusFilter = 'in_progress'">{{ $t('ticket.status_in_progress') }}</div>
         <div class="filter-chip" :class="{ active: statusFilter === 'resolved' }" @click="statusFilter = 'resolved'">{{ $t('ticket.status_resolved') }}</div>
         <div class="filter-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">{{ $t('ticket.status_closed') }}</div>
-        <div class="filter-chip" :class="{ active: statusFilter === 'complaint' }" @click="statusFilter = 'complaint'">投诉专流</div>
+        <div class="filter-chip" :class="{ active: statusFilter === 'complaint' }" @click="statusFilter = 'complaint'">{{ $t('ticket.ui.complaintFlow') }}</div>
       </div>
 
       <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
@@ -52,36 +52,36 @@
             <thead>
               <tr>
                 <th>{{ $t('ticket.number') }}</th><th>{{ $t('ticket.title') }}</th><th>{{ $t('ticket.customer') }}</th><th>{{ $t('ticket.priority') }}</th>
-                <th>{{ $t('ticket.type') }}</th><th>SLA 剩余</th><th>级别</th><th>{{ $t('ticket.status') }}</th><th>{{ $t('ticket.createdAt') }}</th><th></th>
+                <th>{{ $t('ticket.type') }}</th><th>{{ $t('ticket.ui.slaRemaining') }}</th><th>{{ $t('ticket.ui.level') }}</th><th>{{ $t('ticket.status') }}</th><th>{{ $t('ticket.createdAt') }}</th><th></th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="t in filteredTickets" :key="t.id">
-                <td><span style="font-family:var(--font-mono);font-size:12px">{{ t.ticketNumber }}</span></td>
+              <tr v-for="ticket in filteredTickets" :key="ticket.id">
+                <td><span style="font-family:var(--font-mono);font-size:12px">{{ ticket.ticketNumber }}</span></td>
                 <td>
-                  {{ t.title }}
-                  <span v-if="t.ticketType === 'complaint' && t.complaintLevel" class="badge badge-danger" style="margin-left:6px">{{ complaintLevelLabel(t.complaintLevel) }}</span>
+                  {{ ticket.title }}
+                  <span v-if="ticket.ticketType === 'complaint' && ticket.complaintLevel" class="badge badge-danger" style="margin-left:6px">{{ complaintLevelLabel(ticket.complaintLevel) }}</span>
                 </td>
-                <td>{{ customerName(t.customerId) }}</td>
-                <td><span class="badge" :class="priorityBadge(t.priority)">{{ t.priority }}</span></td>
-                <td>{{ ticketTypeLabel(t.ticketType) }}</td>
+                <td>{{ customerName(ticket.customerId) }}</td>
+                <td><span class="badge" :class="priorityBadge(ticket.priority)">{{ ticket.priority }}</span></td>
+                <td>{{ ticketTypeLabel(ticket.ticketType) }}</td>
                 <td>
-                  <span v-if="!t.slaDueAt">-</span>
-                  <span v-else-if="isTerminal(t)">已终结</span>
-                  <span v-else class="sla-cell" :class="slaClass(t)">
-                    {{ slaCountdown(t) }}
-                    <span v-if="t.slaBreached" class="badge badge-danger" style="margin-left:4px">违约</span>
+                  <span v-if="!ticket.slaDueAt">-</span>
+                  <span v-else-if="isTerminal(ticket)">{{ $t('ticket.ui.terminal') }}</span>
+                  <span v-else class="sla-cell" :class="slaClass(ticket)">
+                    {{ slaCountdownLabel(ticket) }}
+                    <span v-if="ticket.slaBreached" class="badge badge-danger" style="margin-left:4px">{{ $t('ticket.ui.breached') }}</span>
                   </span>
                 </td>
-                <td><span class="badge" :class="t.escalationLevel >= 2 ? 'badge-danger' : t.escalationLevel === 1 ? 'badge-warning' : 'badge-default'">L{{ (t.escalationLevel || 0) + 1 }}</span></td>
-                <td><span class="badge" :class="ticketStatusBadge(t.status)">{{ ticketStatusLabel(t.status) }}</span></td>
-                <td style="font-size:12px">{{ t.createdAt?.slice(0, 16) }}</td>
+                <td><span class="badge" :class="ticket.escalationLevel >= 2 ? 'badge-danger' : ticket.escalationLevel === 1 ? 'badge-warning' : 'badge-default'">L{{ (ticket.escalationLevel || 0) + 1 }}</span></td>
+                <td><span class="badge" :class="ticketStatusBadge(ticket.status)">{{ ticketStatusLabel(ticket.status) }}</span></td>
+                <td style="font-size:12px">{{ ticket.createdAt?.slice(0, 16) }}</td>
                 <td style="white-space:nowrap">
-                  <button class="btn-ghost btn-sm btn-ai" title="AI 分类" @click="handleAIClassify(t)">🤖</button>
-                  <button v-if="t.status === 'open'" v-perm="'ticket:assign'" class="btn-ghost btn-sm" title="受理响应" @click="handleRespond(t)">响应</button>
-                  <button v-if="t.status === 'resolved'" class="btn-ghost btn-sm" title="客户验证" @click="openVerify(t)">验证</button>
-                  <button class="btn-ghost btn-sm" @click="openEdit(t)">✎</button>
-                  <button class="btn-ghost btn-sm" @click="handleDelete(t.id)">✕</button>
+                  <button class="btn-ghost btn-sm btn-ai" :title="$t('ticket.ui.aiClassify')" @click="handleAIClassify(ticket)">🤖</button>
+                  <button v-if="ticket.status === 'open'" v-perm="'ticket:assign'" class="btn-ghost btn-sm" :title="$t('ticket.ui.respondTitle')" @click="handleRespond(ticket)">{{ $t('ticket.ui.respond') }}</button>
+                  <button v-if="ticket.status === 'resolved'" class="btn-ghost btn-sm" :title="$t('ticket.ui.customerVerify')" @click="openVerify(ticket)">{{ $t('ticket.ui.verify') }}</button>
+                  <button class="btn-ghost btn-sm" @click="openEdit(ticket)">✎</button>
+                  <button class="btn-ghost btn-sm" @click="handleDelete(ticket.id)">✕</button>
                 </td>
               </tr>
               <tr v-if="!filteredTickets.length"><td colspan="10" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.noData') }}</td></tr>
@@ -95,14 +95,14 @@
     <template v-if="activeTab === 'handover'">
       <div class="tab-toolbar">
         <select class="form-input" style="width:260px" v-model="handoverProjectId" @change="loadHandovers">
-          <option value="">选择项目...</option>
+          <option value="">{{ $t('ticket.ui.selectProject') }}</option>
           <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
-        <button class="btn btn-primary" :disabled="!handoverProjectId" @click="openHandoverModal">+ 新建交接</button>
+        <button class="btn btn-primary" :disabled="!handoverProjectId" @click="openHandoverModal">+ {{ $t('ticket.ui.newHandover') }}</button>
       </div>
       <div class="table-wrap" v-if="handoverProjectId">
         <table class="table">
-          <thead><tr><th>标题</th><th>交接经理</th><th>运维经理</th><th>交接日期</th><th>状态</th><th>创建时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('ticket.ui.title') }}</th><th>{{ $t('ticket.ui.handoverManager') }}</th><th>{{ $t('ticket.ui.opsManager') }}</th><th>{{ $t('ticket.ui.handoverDate') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('ticket.createdAt') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="h in opsHandovers" :key="h.id" :class="{ 'row-selected': selectedHandover?.id === h.id }" style="cursor:pointer" @click="selectHandover(h)">
               <td>{{ h.title }}</td>
@@ -112,20 +112,20 @@
               <td><span class="badge" :class="{ 'badge-default': h.status === 'draft', 'badge-warning': h.status === 'submitted', 'badge-success': h.status === 'accepted' }">{{ handoverStatusLabel(h.status) }}</span></td>
               <td style="font-size:12px">{{ h.createdAt?.slice(0, 16) }}</td>
               <td style="white-space:nowrap">
-                <button v-if="h.status === 'submitted'" class="btn-ghost btn-sm" @click.stop="acceptHandover(h.id)">审批通过</button>
-                <button v-if="h.status === 'draft'" class="btn-ghost btn-sm" @click.stop="submitHandover(h)">提交</button>
+                <button v-if="h.status === 'submitted'" class="btn-ghost btn-sm" @click.stop="acceptHandover(h.id)">{{ $t('ticket.ui.approved') }}</button>
+                <button v-if="h.status === 'draft'" class="btn-ghost btn-sm" @click.stop="submitHandover(h)">{{ $t('ticket.ui.submit') }}</button>
               </td>
             </tr>
-            <tr v-if="!opsHandovers.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无交接记录</td></tr>
+            <tr v-if="!opsHandovers.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noHandovers') }}</td></tr>
           </tbody>
         </table>
       </div>
 
       <div v-if="selectedHandover" style="margin-top:16px">
-        <h3 style="margin-bottom:8px">交接检查清单 — {{ selectedHandover.title }}</h3>
+        <h3 style="margin-bottom:8px">{{ $t('ticket.ui.handoverChecklist') }} — {{ selectedHandover.title }}</h3>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th style="width:40px">✓</th><th>分类</th><th>检查项</th><th>备注</th></tr></thead>
+            <thead><tr><th style="width:40px">✓</th><th>{{ $t('ticket.ui.category') }}</th><th>{{ $t('ticket.ui.checklistItem') }}</th><th>{{ $t('ticket.ui.remark') }}</th></tr></thead>
             <tbody>
               <tr v-for="item in handoverItems" :key="item.id">
                 <td><input type="checkbox" :checked="item.checkStatus === 'checked'" @change="toggleHandoverItem(item)" /></td>
@@ -133,33 +133,33 @@
                 <td>{{ item.item }}</td>
                 <td style="font-size:12px;color:var(--text-secondary)">{{ item.remark || '-' }}</td>
               </tr>
-              <tr v-if="!handoverItems.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">暂无检查项</td></tr>
+              <tr v-if="!handoverItems.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noChecklist') }}</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div style="margin-top:20px">
-        <h3>应急预案管理</h3>
+        <h3>{{ $t('ticket.ui.emergencyPlans') }}</h3>
         <div class="tab-toolbar" style="margin-top:8px">
           <select class="form-input" style="width:260px" v-model="emergencyCustomerId" @change="loadEmergencyPlans">
-            <option value="">选择客户...</option>
+            <option value="">{{ $t('ticket.ui.selectCustomerHint') }}</option>
             <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
-          <button class="btn btn-primary" :disabled="!emergencyCustomerId" @click="openEmergencyModal">+ 新建预案</button>
+          <button class="btn btn-primary" :disabled="!emergencyCustomerId" @click="openEmergencyModal">+ {{ $t('ticket.ui.newPlan') }}</button>
         </div>
         <div class="table-wrap" v-if="emergencyCustomerId">
           <table class="table">
-            <thead><tr><th>场景</th><th>联系人</th><th>电话</th><th>预计时长</th><th></th></tr></thead>
+            <thead><tr><th>{{ $t('ticket.ui.scenario') }}</th><th>{{ $t('ticket.ui.contact') }}</th><th>{{ $t('ticket.ui.phone') }}</th><th>{{ $t('ticket.ui.duration') }}</th><th></th></tr></thead>
             <tbody>
               <tr v-for="ep in emergencyPlans" :key="ep.id">
                 <td>{{ ep.scenario }}</td>
                 <td>{{ ep.contactPerson || '-' }}</td>
                 <td>{{ ep.phone || '-' }}</td>
-                <td>{{ ep.estimatedDuration ? ep.estimatedDuration + '分钟' : '-' }}</td>
+                <td>{{ ep.estimatedDuration ? $t('ticket.ui.minutes', { count: ep.estimatedDuration }) : '-' }}</td>
                 <td><button class="btn-ghost btn-sm" @click="deleteEmergency(ep.id)">✕</button></td>
               </tr>
-              <tr v-if="!emergencyPlans.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">暂无预案</td></tr>
+              <tr v-if="!emergencyPlans.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noPlans') }}</td></tr>
             </tbody>
           </table>
         </div>
@@ -170,28 +170,28 @@
     <template v-if="activeTab === 'opslog'">
       <div class="tab-toolbar">
         <select class="form-input" style="width:260px" v-model="opsProjectId" @change="loadOpsLogs">
-          <option value="">选择项目...</option>
+          <option value="">{{ $t('ticket.ui.selectProject') }}</option>
           <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
         <select class="form-input" style="width:160px" v-model="opsTypeFilter" @change="loadOpsLogs">
-          <option value="">全部类型</option>
-          <option value="inspection">巡检</option>
-          <option value="alert">告警</option>
-          <option value="backup">备份</option>
-          <option value="patch">补丁</option>
-          <option value="capacity">容量</option>
-          <option value="drill">演练</option>
+          <option value="">{{ $t('ticket.ui.allTypes') }}</option>
+          <option value="inspection">{{ $t('ticket.ui.inspection') }}</option>
+          <option value="alert">{{ $t('ticket.ui.alert') }}</option>
+          <option value="backup">{{ $t('ticket.ui.backup') }}</option>
+          <option value="patch">{{ $t('ticket.ui.patch') }}</option>
+          <option value="capacity">{{ $t('ticket.ui.capacity') }}</option>
+          <option value="drill">{{ $t('ticket.ui.drill') }}</option>
         </select>
-        <button class="btn btn-primary" :disabled="!opsProjectId" @click="openOpsLogModal">+ 新建运维日志</button>
+        <button class="btn btn-primary" :disabled="!opsProjectId" @click="openOpsLogModal">+ {{ $t('ticket.ui.newOpsLog') }}</button>
       </div>
       <div class="contract-summary" v-if="opsProjectId" style="margin-top:12px">
-        <div class="stat-card"><div class="stat-label">本月巡检</div><div class="stat-value">{{ opsStats.inspection || 0 }}</div></div>
-        <div class="stat-card warning"><div class="stat-label">告警处理</div><div class="stat-value">{{ opsStats.alert || 0 }}</div></div>
-        <div class="stat-card info"><div class="stat-label">备份成功率</div><div class="stat-value">{{ opsStats.backupRate || '100' }}%</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('ticket.ui.monthlyInspections') }}</div><div class="stat-value">{{ opsStats.inspection || 0 }}</div></div>
+        <div class="stat-card warning"><div class="stat-label">{{ $t('ticket.ui.alertsHandled') }}</div><div class="stat-value">{{ opsStats.alert || 0 }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('ticket.ui.backupRate') }}</div><div class="stat-value">{{ opsStats.backupRate || '100' }}%</div></div>
       </div>
       <div class="table-wrap" v-if="opsProjectId">
         <table class="table">
-          <thead><tr><th>类型</th><th>标题</th><th>执行人</th><th>时间</th><th>结果</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('ticket.type') }}</th><th>{{ $t('ticket.ui.title') }}</th><th>{{ $t('ticket.ui.executor') }}</th><th>{{ $t('ticket.ui.time') }}</th><th>{{ $t('ticket.ui.result') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="log in opsLogs" :key="log.id">
               <td><span class="badge badge-info">{{ opsTypeLabel(log.logType) }}</span></td>
@@ -203,7 +203,7 @@
                 <button class="btn-ghost btn-sm" @click="deleteOpsLog(log.id)">✕</button>
               </td>
             </tr>
-            <tr v-if="!opsLogs.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无运维日志</td></tr>
+            <tr v-if="!opsLogs.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noOpsLogs') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -213,23 +213,23 @@
     <template v-if="activeTab === 'change'">
       <div class="tab-toolbar">
         <select class="form-input" style="width:260px" v-model="changeCustomerId" @change="loadChangeRequests">
-          <option value="">选择客户...</option>
+          <option value="">{{ $t('ticket.ui.selectCustomerHint') }}</option>
           <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
         <select class="form-input" style="width:160px" v-model="changeStatusFilter" @change="loadChangeRequests">
-          <option value="">全部状态</option>
-          <option value="draft">草稿</option>
-          <option value="pending_ccb">待CCB审批</option>
-          <option value="approved">已批准</option>
-          <option value="rejected">已拒绝</option>
-          <option value="implemented">已实施</option>
-          <option value="closed">已关闭</option>
+          <option value="">{{ $t('ticket.ui.allStatuses') }}</option>
+          <option value="draft">{{ $t('ticket.ui.draft') }}</option>
+          <option value="pending_ccb">{{ $t('ticket.ui.pendingCcb') }}</option>
+          <option value="approved">{{ $t('ticket.ui.changeApproved') }}</option>
+          <option value="rejected">{{ $t('ticket.ui.rejected') }}</option>
+          <option value="implemented">{{ $t('ticket.ui.implemented') }}</option>
+          <option value="closed">{{ $t('ticket.status_closed') }}</option>
         </select>
-        <button class="btn btn-primary" :disabled="!changeCustomerId" @click="openChangeModal">+ 新建变更请求</button>
+        <button class="btn btn-primary" :disabled="!changeCustomerId" @click="openChangeModal">+ {{ $t('ticket.ui.newChange') }}</button>
       </div>
       <div class="table-wrap" v-if="changeCustomerId">
         <table class="table">
-          <thead><tr><th>标题</th><th>变更类型</th><th>关联项目</th><th>状态</th><th>提交人</th><th>创建时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('ticket.ui.title') }}</th><th>{{ $t('ticket.ui.changeType') }}</th><th>{{ $t('ticket.ui.project') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('ticket.ui.requestedBy') }}</th><th>{{ $t('ticket.createdAt') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="cr in changeRequests" :key="cr.id">
               <td>{{ cr.title }}</td>
@@ -239,12 +239,12 @@
               <td>{{ cr.requestedBy || '-' }}</td>
               <td style="font-size:12px">{{ cr.createdAt?.slice(0, 16) }}</td>
               <td style="white-space:nowrap">
-                <button v-if="cr.status === 'draft'" class="btn-ghost btn-sm" @click="updateChangeStatus(cr, 'pending_ccb')">提交审批</button>
-                <button v-if="cr.status === 'approved'" class="btn-ghost btn-sm" @click="updateChangeStatus(cr, 'implemented')">标记实施</button>
+                <button v-if="cr.status === 'draft'" class="btn-ghost btn-sm" @click="updateChangeStatus(cr, 'pending_ccb')">{{ $t('ticket.ui.submitApproval') }}</button>
+                <button v-if="cr.status === 'approved'" class="btn-ghost btn-sm" @click="updateChangeStatus(cr, 'implemented')">{{ $t('ticket.ui.markImplemented') }}</button>
                 <button class="btn-ghost btn-sm" @click="editChangeRequest(cr)">✎</button>
               </td>
             </tr>
-            <tr v-if="!changeRequests.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无变更请求</td></tr>
+            <tr v-if="!changeRequests.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noChanges') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -254,27 +254,27 @@
     <template v-if="activeTab === 'incident'">
       <div class="tab-toolbar">
         <select class="form-input" style="width:260px" v-model="incidentProjectId" @change="loadIncidents">
-          <option value="">选择项目...</option>
+          <option value="">{{ $t('ticket.ui.selectProject') }}</option>
           <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
         <select class="form-input" style="width:160px" v-model="incidentSeverityFilter" @change="loadIncidents">
-          <option value="">全部严重级</option>
-          <option value="critical">严重</option>
-          <option value="major">较重</option>
-          <option value="minor">轻微</option>
+          <option value="">{{ $t('ticket.ui.allSeverities') }}</option>
+          <option value="critical">{{ $t('ticket.ui.critical') }}</option>
+          <option value="major">{{ $t('ticket.ui.major') }}</option>
+          <option value="minor">{{ $t('ticket.ui.minor') }}</option>
         </select>
-        <button class="btn btn-primary" :disabled="!incidentProjectId" @click="openIncidentModal">+ 新建事故报告</button>
+        <button class="btn btn-primary" :disabled="!incidentProjectId" @click="openIncidentModal">+ {{ $t('ticket.ui.newIncident') }}</button>
       </div>
       <div class="table-wrap" v-if="incidentProjectId">
         <table class="table">
-          <thead><tr><th>标题</th><th>事故类型</th><th>严重级</th><th>状态</th><th>停机时长</th><th>影响用户</th><th>检测时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('ticket.ui.title') }}</th><th>{{ $t('ticket.ui.incidentType') }}</th><th>{{ $t('ticket.ui.severity') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('ticket.ui.downtime') }}</th><th>{{ $t('ticket.ui.affectedUsers') }}</th><th>{{ $t('ticket.ui.detectedAt') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="inc in incidentReports" :key="inc.id">
               <td>{{ inc.title }}</td>
               <td>{{ incidentTypeLabel(inc.incidentType) }}</td>
               <td><span class="badge" :class="{ 'badge-danger': inc.severity === 'critical', 'badge-warning': inc.severity === 'major', 'badge-info': inc.severity === 'minor' }">{{ incidentSeverityLabel(inc.severity) }}</span></td>
               <td><span class="badge" :class="incidentStatusBadge(inc.status)">{{ incidentStatusLabel(inc.status) }}</span></td>
-              <td>{{ inc.downtimeMinutes ? inc.downtimeMinutes + '分钟' : '-' }}</td>
+              <td>{{ inc.downtimeMinutes ? $t('ticket.ui.minutes', { count: inc.downtimeMinutes }) : '-' }}</td>
               <td>{{ inc.affectedUsers || '-' }}</td>
               <td style="font-size:12px">{{ inc.detectedAt?.slice(0, 16) || '-' }}</td>
               <td style="white-space:nowrap">
@@ -282,16 +282,16 @@
                 <button class="btn-ghost btn-sm" @click="deleteIncident(inc.id)">✕</button>
               </td>
             </tr>
-            <tr v-if="!incidentReports.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">暂无事故报告</td></tr>
+            <tr v-if="!incidentReports.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noIncidents') }}</td></tr>
           </tbody>
         </table>
       </div>
       <div v-if="selectedIncident" style="margin-top:16px">
-        <h3>5Why 分析 — {{ selectedIncident.title }}</h3>
+        <h3>{{ $t('ticket.ui.fiveWhy') }} — {{ selectedIncident.title }}</h3>
         <div class="incident-detail">
-          <div class="form-group"><label>根本原因</label><p>{{ selectedIncident.rootCause || '未填写' }}</p></div>
-          <div class="form-group"><label>影响分析</label><p>{{ selectedIncident.impactAnalysis || '未填写' }}</p></div>
-          <div class="form-group"><label>预防措施</label><p>{{ selectedIncident.preventiveActions || '未填写' }}</p></div>
+          <div class="form-group"><label>{{ $t('ticket.ui.rootCause') }}</label><p>{{ selectedIncident.rootCause || $t('ticket.ui.notFilled') }}</p></div>
+          <div class="form-group"><label>{{ $t('ticket.ui.impact') }}</label><p>{{ selectedIncident.impactAnalysis || $t('ticket.ui.notFilled') }}</p></div>
+          <div class="form-group"><label>{{ $t('ticket.ui.prevention') }}</label><p>{{ selectedIncident.preventiveActions || $t('ticket.ui.notFilled') }}</p></div>
         </div>
       </div>
     </template>
@@ -299,13 +299,13 @@
     <!-- ═══════ 工单统计 Tab ═══════ -->
     <template v-if="activeTab === 'stats'">
       <div class="contract-summary">
-        <div class="stat-card"><div class="stat-label">总工单</div><div class="stat-value">{{ tickets.length }}</div></div>
-        <div class="stat-card danger"><div class="stat-label">未解决</div><div class="stat-value">{{ stats.open || 0 }}</div></div>
-        <div class="stat-card info"><div class="stat-label">SLA 达成率</div><div class="stat-value">{{ stats.slaCompliancePct || '100.0' }}%</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('ticket.ui.total') }}</div><div class="stat-value">{{ tickets.length }}</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('ticket.ui.unresolved') }}</div><div class="stat-value">{{ stats.open || 0 }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('ticket.ui.slaCompliance') }}</div><div class="stat-value">{{ stats.slaCompliancePct || '100.0' }}%</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
         <div class="stats-panel">
-          <h3>按类型分布</h3>
+          <h3>{{ $t('ticket.ui.typeDistribution') }}</h3>
           <div class="bar-chart">
             <div v-for="item in typeDistribution" :key="item.label" class="bar-row">
               <span class="bar-label">{{ item.label }}</span>
@@ -315,7 +315,7 @@
           </div>
         </div>
         <div class="stats-panel">
-          <h3>按优先级分布</h3>
+          <h3>{{ $t('ticket.ui.priorityDistribution') }}</h3>
           <div class="bar-chart">
             <div v-for="item in priorityDistribution" :key="item.label" class="bar-row">
               <span class="bar-label">{{ item.label }}</span>
@@ -326,19 +326,19 @@
         </div>
       </div>
       <div class="stats-panel" style="margin-top:16px">
-        <h3>近 6 月趋势（创建 vs 解决）</h3>
+        <h3>{{ $t('ticket.ui.trend') }}</h3>
         <div class="trend-chart">
           <div v-for="m in trendData" :key="m.month" class="trend-col">
             <div class="trend-bars">
-              <div class="trend-bar created" :style="{ height: m.createdPx + 'px' }" :title="'创建: ' + m.created"></div>
-              <div class="trend-bar resolved" :style="{ height: m.resolvedPx + 'px' }" :title="'解决: ' + m.resolved"></div>
+              <div class="trend-bar created" :style="{ height: m.createdPx + 'px' }" :title="$t('ticket.ui.created') + ': ' + m.created"></div>
+              <div class="trend-bar resolved" :style="{ height: m.resolvedPx + 'px' }" :title="$t('ticket.ui.resolved') + ': ' + m.resolved"></div>
             </div>
             <span class="trend-label">{{ m.month }}</span>
           </div>
         </div>
         <div style="display:flex;gap:16px;margin-top:8px;font-size:12px">
-          <span><span style="display:inline-block;width:12px;height:12px;background:#3b82f6;border-radius:2px;vertical-align:middle"></span> 创建</span>
-          <span><span style="display:inline-block;width:12px;height:12px;background:#10b981;border-radius:2px;vertical-align:middle"></span> 解决</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:#3b82f6;border-radius:2px;vertical-align:middle"></span> {{ $t('ticket.ui.created') }}</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:#10b981;border-radius:2px;vertical-align:middle"></span> {{ $t('ticket.ui.resolved') }}</span>
         </div>
       </div>
     </template>
@@ -347,27 +347,27 @@
     <template v-if="activeTab === 'survey'">
       <div class="tab-toolbar">
         <select class="form-input" style="width:260px" v-model="surveyCustomerId" @change="loadSurveys">
-          <option value="">选择客户...</option>
+          <option value="">{{ $t('ticket.ui.selectCustomerHint') }}</option>
           <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
         <select class="form-input" style="width:160px" v-model="surveyTypeFilter" @change="loadSurveys">
-          <option value="">全部类型</option>
+          <option value="">{{ $t('ticket.ui.allTypes') }}</option>
           <option value="NPS">NPS</option>
           <option value="CSAT">CSAT</option>
           <option value="CES">CES</option>
           <option value="QBR">QBR</option>
         </select>
-        <button class="btn btn-primary" :disabled="!surveyCustomerId" @click="openSurveyModal">+ 新建调查</button>
+        <button class="btn btn-primary" :disabled="!surveyCustomerId" @click="openSurveyModal">+ {{ $t('ticket.ui.newSurvey') }}</button>
       </div>
       <div v-if="surveyCustomerId && surveys.length" class="contract-summary" style="margin-top:12px">
-        <div class="stat-card"><div class="stat-label">NPS 得分</div><div class="stat-value">{{ npsScore }}</div></div>
-        <div class="stat-card info"><div class="stat-label">推荐者</div><div class="stat-value">{{ npsBreakdown.promoters }}</div></div>
-        <div class="stat-card warning"><div class="stat-label">被动者</div><div class="stat-value">{{ npsBreakdown.passives }}</div></div>
-        <div class="stat-card danger"><div class="stat-label">贬损者</div><div class="stat-value">{{ npsBreakdown.detractors }}</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('ticket.ui.npsScore') }}</div><div class="stat-value">{{ npsScore }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('ticket.ui.promoters') }}</div><div class="stat-value">{{ npsBreakdown.promoters }}</div></div>
+        <div class="stat-card warning"><div class="stat-label">{{ $t('ticket.ui.passives') }}</div><div class="stat-value">{{ npsBreakdown.passives }}</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('ticket.ui.detractors') }}</div><div class="stat-value">{{ npsBreakdown.detractors }}</div></div>
       </div>
       <div class="table-wrap" v-if="surveyCustomerId">
         <table class="table">
-          <thead><tr><th>调查类型</th><th>评分</th><th>反馈</th><th>创建时间</th></tr></thead>
+          <thead><tr><th>{{ $t('ticket.ui.surveyType') }}</th><th>{{ $t('ticket.ui.score') }}</th><th>{{ $t('ticket.ui.feedback') }}</th><th>{{ $t('ticket.createdAt') }}</th></tr></thead>
           <tbody>
             <tr v-for="s in filteredSurveys" :key="s.id">
               <td><span class="badge badge-info">{{ s.surveyType || s.type || '-' }}</span></td>
@@ -375,7 +375,7 @@
               <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">{{ s.feedback || s.comment || '-' }}</td>
               <td style="font-size:12px">{{ s.createdAt?.slice(0, 16) }}</td>
             </tr>
-            <tr v-if="!filteredSurveys.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">暂无调查记录</td></tr>
+            <tr v-if="!filteredSurveys.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noSurveys') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -421,14 +421,28 @@
               </select>
             </div>
             <div class="form-group"><label>{{ $t('ticket.assignee') }}</label><input class="form-input" v-model="form.assigneeId" /></div>
-            <div class="form-group" v-if="!editing"><label>{{ $t('ticket.sla') }}（留空按 SLA 配置自动计算）</label><input class="form-input" type="datetime-local" v-model="form.slaDueAt" /></div>
-            <div class="form-group" v-else><label>{{ $t('ticket.sla') }}</label><span>等待期间暂停计时，恢复后自动顺延；截止时间由系统维护。</span></div>
+            <div class="form-group" v-if="!editing"><label>{{ $t('ticket.sla') }}{{ $t('ticket.ui.slaAutoHint') }}</label><input class="form-input" type="datetime-local" v-model="form.slaDueAt" /></div>
+            <div class="form-group" v-else><label>{{ $t('ticket.sla') }}</label><span>{{ $t('ticket.ui.slaPauseHint') }}</span></div>
           </div>
           <div class="form-group" v-if="!editing"><label>{{ $t('ticket.customer') }} *</label>
-            <select class="form-input" v-model="form.customerId">
-              <option value="" disabled>选择客户</option>
+            <select class="form-input" v-model="form.customerId" @change="form.contractId = ''; form.projectId = ''">
+              <option value="" disabled>{{ $t('ticket.ui.selectCustomer') }}</option>
               <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
+          </div>
+          <div class="form-grid2" v-if="!editing">
+            <div class="form-group"><label>{{ $t('ticket.ui.contract') }}</label>
+              <select class="form-input" v-model="form.contractId" :disabled="!form.customerId">
+                <option value="">{{ $t('ticket.ui.selectContract') }}</option>
+                <option v-for="ct in customerContracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
+              </select>
+            </div>
+            <div class="form-group"><label>{{ $t('ticket.ui.project') }}</label>
+              <select class="form-input" v-model="form.projectId" :disabled="!form.customerId">
+                <option value="">{{ $t('ticket.ui.selectProject') }}</option>
+                <option v-for="p in customerProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </div>
           </div>
           <div class="form-group" v-if="!editing"><label>{{ $t('ticket.type') }}</label>
             <select class="form-input" v-model="form.ticketType">
@@ -436,9 +450,9 @@
               <option value="complaint">{{ $t('ticket.type_complaint') }}</option><option value="consultation">{{ $t('ticket.type_consultation') }}</option>
             </select>
           </div>
-          <div class="form-group" v-if="form.ticketType === 'complaint'"><label>投诉级别</label>
+          <div class="form-group" v-if="form.ticketType === 'complaint'"><label>{{ $t('ticket.ui.complaintLevel') }}</label>
             <select class="form-input" v-model="form.complaintLevel">
-              <option value="normal">一般投诉</option><option value="serious">严重投诉</option><option value="major">重大投诉（升级管理层）</option>
+              <option value="normal">{{ $t('ticket.ui.normalComplaint') }}</option><option value="serious">{{ $t('ticket.ui.seriousComplaint') }}</option><option value="major">{{ $t('ticket.ui.majorComplaint') }}</option>
             </select>
           </div>
           <div class="form-group"><label>{{ $t('ticket.resolution') }}</label><textarea class="form-input" v-model="form.resolution" rows="3"></textarea></div>
@@ -453,26 +467,27 @@
     <!-- 客户验证弹窗 -->
     <div v-if="showVerify" class="modal-overlay" @click.self="showVerify = false">
       <div class="modal">
-        <div class="modal-header"><h2>客户验证 · {{ verifyForm.title }}</h2><button class="btn-ghost" @click="showVerify = false">✕</button></div>
+        <div class="modal-header"><h2>{{ $t('ticket.ui.customerVerify') }} · {{ verifyForm.title }}</h2><button class="btn-ghost" @click="showVerify = false">✕</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>验证结果</label>
+          <div class="form-group"><label>{{ $t('ticket.ui.verifyResult') }}</label>
             <select class="form-input" v-model="verifyForm.result">
-              <option value="pass">通过（关单并评价）</option>
-              <option value="fail">不通过（重新打开）</option>
+              <option value="pass">{{ $t('ticket.ui.verifyPass') }}</option>
+              <option value="fail">{{ $t('ticket.ui.verifyFail') }}</option>
             </select>
           </div>
           <template v-if="verifyForm.result === 'pass'">
-            <div class="form-group"><label>满意度评分（1-5）</label>
+            <div class="form-group"><label>{{ $t('ticket.ui.satisfactionScore') }}</label>
               <select class="form-input" v-model.number="verifyForm.satisfactionScore">
-                <option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option>
+                <option :value="0">{{ $t('ticket.ui.notRated') }}</option>
+                <option v-for="n in 5" :key="n" :value="n">{{ $t('ticket.ui.points', { count: n }) }}</option>
               </select>
             </div>
-            <div class="form-group"><label>满意度意见</label><textarea class="form-input" v-model="verifyForm.satisfactionComment" rows="2"></textarea></div>
+            <div class="form-group"><label>{{ $t('ticket.ui.satisfactionComment') }}</label><textarea class="form-input" v-model="verifyForm.satisfactionComment" rows="2"></textarea></div>
           </template>
         </div>
         <div class="modal-footer">
           <button class="btn btn-ghost" @click="showVerify = false">{{ $t('common.cancel') }}</button>
-          <button class="btn btn-primary" @click="handleVerify">确认</button>
+          <button class="btn btn-primary" @click="handleVerify">{{ $t('common.confirm') }}</button>
         </div>
       </div>
     </div>
@@ -480,11 +495,11 @@
     <!-- SLA 配置弹窗 -->
     <div v-if="showSla" class="modal-overlay" @click.self="showSla = false">
       <div class="modal" style="max-width:720px">
-        <div class="modal-header"><h2>SLA 配置（响应/解决时限）</h2><button class="btn-ghost" @click="showSla = false">✕</button></div>
+        <div class="modal-header"><h2>{{ $t('ticket.ui.slaConfigTitle') }}</h2><button class="btn-ghost" @click="showSla = false">✕</button></div>
         <div class="modal-body">
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>名称</th><th>级别</th><th>响应(分钟)</th><th>解决(分钟)</th><th>支持时段</th><th></th></tr></thead>
+              <thead><tr><th>{{ $t('common.name') }}</th><th>{{ $t('ticket.ui.level') }}</th><th>{{ $t('ticket.ui.responseMinutes') }}</th><th>{{ $t('ticket.ui.resolutionMinutes') }}</th><th>{{ $t('ticket.ui.supportHours') }}</th><th></th></tr></thead>
               <tbody>
                 <tr v-for="s in slaConfigs" :key="s.id">
                   <td>{{ s.name }}</td><td>{{ s.priority }}</td>
@@ -492,25 +507,25 @@
                   <td>{{ s.supportHours || '-' }}</td>
                   <td><button class="btn-ghost btn-sm" @click="editSla(s)">✎</button></td>
                 </tr>
-                <tr v-if="!slaConfigs.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">暂无配置（创建工单时不计时）</td></tr>
+                <tr v-if="!slaConfigs.length"><td colspan="6" style="text-align:center;color:var(--text-tertiary)">{{ $t('ticket.ui.noSlaConfig') }}</td></tr>
               </tbody>
             </table>
           </div>
           <div class="form-grid2" style="margin-top:12px">
-            <div class="form-group"><label>名称</label><input class="form-input" v-model="slaForm.name" /></div>
-            <div class="form-group"><label>级别</label>
+            <div class="form-group"><label>{{ $t('common.name') }}</label><input class="form-input" v-model="slaForm.name" /></div>
+            <div class="form-group"><label>{{ $t('ticket.ui.level') }}</label>
               <select class="form-input" v-model="slaForm.priority"><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select>
             </div>
-            <div class="form-group"><label>响应时限(分钟)</label><input class="form-input" type="number" v-model.number="slaForm.responseTimeMin" /></div>
-            <div class="form-group"><label>解决时限(分钟)</label><input class="form-input" type="number" v-model.number="slaForm.resolutionTimeMin" /></div>
-            <div class="form-group"><label>支持时段</label>
-              <select class="form-input" v-model="slaForm.supportHours"><option value="5x8">5x8 工作日</option><option value="7x8">7x8</option><option value="7x24">7x24 全天候</option></select>
+            <div class="form-group"><label>{{ $t('ticket.ui.responseLimit') }}</label><input class="form-input" type="number" v-model.number="slaForm.responseTimeMin" /></div>
+            <div class="form-group"><label>{{ $t('ticket.ui.resolutionLimit') }}</label><input class="form-input" type="number" v-model.number="slaForm.resolutionTimeMin" /></div>
+            <div class="form-group"><label>{{ $t('ticket.ui.supportHours') }}</label>
+              <select class="form-input" v-model="slaForm.supportHours"><option value="5x8">{{ $t('ticket.ui.weekdays') }}</option><option value="7x8">7x8</option><option value="7x24">{{ $t('ticket.ui.allDay') }}</option></select>
             </div>
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-ghost" @click="showSla = false">{{ $t('common.cancel') }}</button>
-          <button class="btn btn-primary" @click="saveSla" :disabled="!slaForm.name">保存配置</button>
+          <button class="btn btn-primary" @click="saveSla" :disabled="!slaForm.name">{{ $t('ticket.ui.saveConfig') }}</button>
         </div>
       </div>
     </div>
@@ -522,10 +537,25 @@ import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useI18n } from 'vue-i18n'
+import { useToast } from '@/composables/useToast'
+import { contractsOfCustomer, projectsOfCustomer } from '@/utils/ownership'
 import { isTerminal, isOverdue, slaCountdown, slaClass, ticketStatusOptions, ticketEditPayload } from './ticketSla'
 
 const { t } = useI18n()
 const store = useDataStore()
+const toast = useToast()
+
+// Keep the shared SLA clock calculations unchanged; localize only their display output.
+function slaCountdownLabel(ticket) {
+  return slaCountdown(ticket)
+    .replace(/^已关闭$/, () => t('ticket.status_closed'))
+    .replace(/^已解决$/, () => t('ticket.status_resolved'))
+    .replace(/^已暂停（历史起点未记录）$/, () => t('ticket.ui.pausedLegacy'))
+    .replace(/^已暂停$/, () => t('ticket.ui.paused'))
+    .replace(/^已暂停 · 暂停前已超时 (.+)$/, (_, duration) => t('ticket.ui.pausedOverdue', { duration }))
+    .replace(/^已超时 (.+)$/, (_, duration) => t('ticket.ui.overdue', { duration }))
+    .replace(/^已暂停 · 剩余 (.+)$/, (_, duration) => t('ticket.ui.pausedRemaining', { duration }))
+}
 
 // ── 公共状态 ──
 const loading = ref(false)
@@ -533,6 +563,9 @@ const activeTab = ref('tickets')
 const customers = ref([])
 const customerMap = ref({})
 const projects = ref([])
+const contracts = ref([])
+const customerContracts = computed(() => contractsOfCustomer(contracts.value, form.value.customerId))
+const customerProjects = computed(() => projectsOfCustomer(projects.value, form.value.customerId))
 
 // ── 工单 Tab ──
 const search = ref('')
@@ -580,8 +613,10 @@ const surveyTypeFilter = ref('')
 
 // ── 通用弹窗 ──
 const showGenericModal = ref(false)
-const genericModalTitle = ref('')
-const genericModalFields = ref([])
+const genericModalTitleFactory = ref(() => '')
+const genericModalFieldsFactory = ref(() => [])
+const genericModalTitle = computed(() => genericModalTitleFactory.value())
+const genericModalFields = computed(() => genericModalFieldsFactory.value())
 const genericModalSave = ref(null)
 const genericForm = ref({})
 
@@ -590,17 +625,17 @@ const filteredTickets = computed(() => {
   let list = tickets.value
   if (search.value) {
     const s = search.value.toLowerCase()
-    list = list.filter(t => t.title?.toLowerCase().includes(s) || t.ticketNumber?.toLowerCase().includes(s))
+    list = list.filter(ticket => ticket.title?.toLowerCase().includes(s) || ticket.ticketNumber?.toLowerCase().includes(s))
   }
-  if (statusFilter.value === 'complaint') list = list.filter(t => t.ticketType === 'complaint')
-  else if (statusFilter.value !== 'all') list = list.filter(t => t.status === statusFilter.value)
+  if (statusFilter.value === 'complaint') list = list.filter(ticket => ticket.ticketType === 'complaint')
+  else if (statusFilter.value !== 'all') list = list.filter(ticket => ticket.status === statusFilter.value)
   return list
 })
-const complaintCount = computed(() => tickets.value.filter(t => t.ticketType === 'complaint').length)
+const complaintCount = computed(() => tickets.value.filter(ticket => ticket.ticketType === 'complaint').length)
 
 const typeDistribution = computed(() => {
   const map = {}
-  tickets.value.forEach(t => { const k = t.ticketType || 'other'; map[k] = (map[k] || 0) + 1 })
+  tickets.value.forEach(ticket => { const k = ticket.ticketType || 'other'; map[k] = (map[k] || 0) + 1 })
   const max = Math.max(...Object.values(map), 1)
   const colors = { incident: '#ef4444', request: '#3b82f6', complaint: '#f59e0b', consultation: '#10b981', other: '#6b7280' }
   return Object.entries(map).map(([k, v]) => ({ label: ticketTypeLabel(k), count: v, pct: Math.round(v / max * 100), color: colors[k] || '#6b7280' }))
@@ -608,7 +643,7 @@ const typeDistribution = computed(() => {
 
 const priorityDistribution = computed(() => {
   const map = {}
-  tickets.value.forEach(t => { const k = t.priority || 'P2'; map[k] = (map[k] || 0) + 1 })
+  tickets.value.forEach(ticket => { const k = ticket.priority || 'P2'; map[k] = (map[k] || 0) + 1 })
   const max = Math.max(...Object.values(map), 1)
   const colors = { P0: '#ef4444', P1: '#f59e0b', P2: '#3b82f6', P3: '#6b7280' }
   return Object.entries(map).sort().map(([k, v]) => ({ label: k, count: v, pct: Math.round(v / max * 100), color: colors[k] || '#6b7280' }))
@@ -622,9 +657,9 @@ const trendData = computed(() => {
     const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
     months.push({ month: key.slice(2), created: 0, resolved: 0, createdPx: 0, resolvedPx: 0 })
   }
-  tickets.value.forEach(t => {
-    const cm = t.createdAt?.slice(0, 7)
-    const rm = t.resolvedAt?.slice(0, 7)
+  tickets.value.forEach(ticket => {
+    const cm = ticket.createdAt?.slice(0, 7)
+    const rm = ticket.resolvedAt?.slice(0, 7)
     const ci = months.findIndex(m => m.month === cm?.slice(2))
     if (ci >= 0) months[ci].created++
     const ri = months.findIndex(m => m.month === rm?.slice(2))
@@ -672,34 +707,47 @@ function switchTab(tab) {
 // ── 工单 CRUD ──
 function customerName(id) { return customerMap.value[id] || (id ? id.slice(0, 8) : '-') }
 function ticketTypeLabel(v) { return { incident: t('ticket.type_incident'), request: t('ticket.type_request'), complaint: t('ticket.type_complaint'), consultation: t('ticket.type_consultation'), change: t('ticket.type_change') }[v] || v }
-function ticketStatusLabel(s) { return { open: t('ticket.status_open'), in_progress: t('ticket.status_in_progress'), waiting: t('ticket.status_waiting'), resolved: t('ticket.status_resolved'), closed: t('ticket.status_closed'), escalated: '已升级', verified: '已验证', reopened: '重新打开', assigned: '已分配' }[s] || s }
+function ticketStatusLabel(s) { return { open: t('ticket.status_open'), in_progress: t('ticket.status_in_progress'), waiting: t('ticket.status_waiting'), resolved: t('ticket.status_resolved'), closed: t('ticket.status_closed'), escalated: t('ticket.ui.escalated'), verified: t('ticket.ui.verified'), reopened: t('ticket.ui.reopened'), assigned: t('ticket.ui.assigned') }[s] || s }
 function ticketStatusBadge(s) { return { open: 'badge-danger', in_progress: 'badge-warning', waiting: 'badge-info', resolved: 'badge-success', closed: 'badge-default', escalated: 'badge-danger', verified: 'badge-success', reopened: 'badge-warning', assigned: 'badge-info' }[s] || 'badge-default' }
 function priorityBadge(p) { return { P0: 'badge-danger', P1: 'badge-warning', P2: 'badge-info', P3: 'badge-default', urgent: 'badge-danger', high: 'badge-warning', medium: 'badge-info', low: 'badge-default' }[p] || 'badge-default' }
-function complaintLevelLabel(l) { return { normal: '一般', serious: '严重', major: '重大' }[l] || l }
+function complaintLevelLabel(l) { return { normal: t('ticket.ui.normal'), serious: t('ticket.ui.critical'), major: t('ticket.ui.majorComplaintLevel') }[l] || l }
 
-function openEdit(t) { editing.value = true; form.value = { ...t, originalStatus: t.status }; showModal.value = true }
+function openEdit(ticket) { editing.value = true; form.value = { ...ticket, originalStatus: ticket.status }; showModal.value = true }
 function openCreate() { editing.value = false; form.value = { status: 'open', priority: 'P2', ticketType: 'incident', complaintLevel: 'normal' }; showModal.value = true }
 async function handleSave() {
   const payload = editing.value ? ticketEditPayload(form.value) : { ...form.value }
   if (payload.slaDueAt && payload.slaDueAt.includes('T')) payload.slaDueAt = new Date(payload.slaDueAt).toISOString()
-  if (editing.value) {
-    await store.updateSupportTicket(form.value.id, payload)
-  } else {
-    await api.post(`/customers/${payload.customerId}/support-tickets`, payload)
+  try {
+    if (editing.value) {
+      await store.updateSupportTicket(form.value.id, payload)
+    } else {
+      // #30 建单前相似工单预检：提示可能重复的未关闭工单，由用户决定是否继续
+      try {
+        const sim = await api.get(`/customers/${payload.customerId}/support-tickets/similar`, { params: { title: payload.title } })
+        const similar = sim.data?.data || []
+        if (similar.length > 0) {
+          const lines = similar.map(x => `${x.ticketNumber || x.id} ${x.title}`).join('\n')
+          if (!window.confirm(t('ticket.ui.similarHint', { count: similar.length }) + '\n' + lines)) return
+        }
+      } catch { /* 预检失败不阻断建单 */ }
+      await api.post(`/customers/${payload.customerId}/support-tickets`, payload)
+    }
+    showModal.value = false
+    await loadData()
+  } catch (e) {
+    toast.error(e.response?.data?.message || e.message || t('common.saveFailed'))
   }
-  showModal.value = false
-  await loadData()
 }
 async function handleDelete(id) {
   if (!confirm(t('common.confirmDelete'))) return
   await api.delete(`/support-tickets/${id}`)
   await loadData()
 }
-async function handleRespond(t) {
-  await api.post(`/support-tickets/${t.id}/respond`, {})
+async function handleRespond(ticket) {
+  await api.post(`/support-tickets/${ticket.id}/respond`, {})
   await loadData()
 }
-function openVerify(t) { verifyForm.value = { id: t.id, title: t.title, result: 'pass', satisfactionScore: 5, satisfactionComment: '' }; showVerify.value = true }
+function openVerify(ticket) { verifyForm.value = { id: ticket.id, title: ticket.title, result: 'pass', satisfactionScore: 0, satisfactionComment: '' }; showVerify.value = true }
 async function handleVerify() {
   await api.post(`/support-tickets/${verifyForm.value.id}/verify`, {
     result: verifyForm.value.result,
@@ -726,17 +774,19 @@ async function saveSla() {
 async function loadData() {
   loading.value = true
   try {
-    const [tkRes, stRes, custRes, projRes] = await Promise.all([
+    const [tkRes, stRes, custRes, projRes, ctRes] = await Promise.all([
       api.get('/all/support-tickets'),
       api.get('/support-tickets/stats'),
       api.get('/customers'),
       api.get('/projects'),
+      api.get('/contracts'),
     ])
     tickets.value = tkRes.data?.data || []
     stats.value = stRes.data?.data || {}
     customers.value = custRes.data?.data || []
     customerMap.value = Object.fromEntries(customers.value.map(c => [c.id, c.name]))
     projects.value = projRes.data?.data || []
+    contracts.value = ctRes.data?.data || []
   } catch (e) { /* 保持空态 */ }
   loading.value = false
 }
@@ -765,17 +815,17 @@ function toggleHandoverItem(item) {
   store.updateOpsHandoverItem(item.id, { checkStatus: newStatus })
   item.checkStatus = newStatus
 }
-function handoverStatusLabel(s) { return { draft: '草稿', submitted: '已提交', accepted: '已接收' }[s] || s }
-function handoverCategoryLabel(c) { return { document: '文档', config: '配置', access: '权限', credential: '凭据', training: '培训', monitoring: '监控' }[c] || c }
+function handoverStatusLabel(s) { return { draft: t('ticket.ui.draft'), submitted: t('ticket.ui.submitted'), accepted: t('ticket.ui.accepted') }[s] || s }
+function handoverCategoryLabel(c) { return { document: t('ticket.ui.document'), config: t('ticket.ui.config'), access: t('ticket.ui.access'), credential: t('ticket.ui.credential'), training: t('ticket.ui.training'), monitoring: t('ticket.ui.monitoring') }[c] || c }
 
 function openHandoverModal() {
-  genericModalTitle.value = '新建运维交接'
-  genericModalFields.value = [
-    { key: 'title', label: '交接标题', type: 'text', required: true },
-    { key: 'handoverManager', label: '交接经理', type: 'text' },
-    { key: 'opsManager', label: '运维经理', type: 'text' },
-    { key: 'handoverDate', label: '交接日期', type: 'date' },
-    { key: 'remark', label: '备注', type: 'textarea' },
+  genericModalTitleFactory.value = () => t('ticket.ui.newOpsHandover')
+  genericModalFieldsFactory.value = () => [
+    { key: 'title', label: t('ticket.ui.handoverTitle'), type: 'text', required: true },
+    { key: 'handoverManager', label: t('ticket.ui.handoverManager'), type: 'text' },
+    { key: 'opsManager', label: t('ticket.ui.opsManager'), type: 'text' },
+    { key: 'handoverDate', label: t('ticket.ui.handoverDate'), type: 'date' },
+    { key: 'remark', label: t('ticket.ui.remark'), type: 'textarea' },
   ]
   genericForm.value = {}
   genericModalSave.value = async () => {
@@ -790,12 +840,12 @@ async function loadEmergencyPlans() {
   emergencyPlans.value = await store.fetchEmergencyPlans(emergencyCustomerId.value)
 }
 function openEmergencyModal() {
-  genericModalTitle.value = '新建应急预案'
-  genericModalFields.value = [
-    { key: 'scenario', label: '场景', type: 'text', required: true },
-    { key: 'contactPerson', label: '联系人', type: 'text' },
-    { key: 'phone', label: '电话', type: 'text' },
-    { key: 'estimatedDuration', label: '预计时长(分钟)', type: 'number' },
+  genericModalTitleFactory.value = () => t('ticket.ui.newEmergencyPlan')
+  genericModalFieldsFactory.value = () => [
+    { key: 'scenario', label: t('ticket.ui.scenario'), type: 'text', required: true },
+    { key: 'contactPerson', label: t('ticket.ui.contact'), type: 'text' },
+    { key: 'phone', label: t('ticket.ui.phone'), type: 'text' },
+    { key: 'estimatedDuration', label: t('ticket.ui.durationMinutes'), type: 'number' },
   ]
   genericForm.value = {}
   genericModalSave.value = async () => {
@@ -805,7 +855,7 @@ function openEmergencyModal() {
   showGenericModal.value = true
 }
 async function deleteEmergency(id) {
-  if (!confirm('确认删除此预案？')) return
+  if (!confirm(t('ticket.ui.deletePlan'))) return
   await store.deleteEmergencyPlan(id)
   await loadEmergencyPlans()
 }
@@ -830,19 +880,19 @@ async function loadOpsLogs() {
     })(),
   }
 }
-function opsTypeLabel(v) { return { inspection: '巡检', alert: '告警', backup: '备份', patch: '补丁', capacity: '容量', drill: '演练' }[v] || v }
+function opsTypeLabel(v) { return { inspection: t('ticket.ui.inspection'), alert: t('ticket.ui.alert'), backup: t('ticket.ui.backup'), patch: t('ticket.ui.patch'), capacity: t('ticket.ui.capacity'), drill: t('ticket.ui.drill') }[v] || v }
 function openOpsLogModal() {
-  genericModalTitle.value = '新建运维日志'
-  genericModalFields.value = [
-    { key: 'logType', label: '类型', type: 'select', required: true, options: [
-      { value: 'inspection', label: '巡检' }, { value: 'alert', label: '告警' },
-      { value: 'backup', label: '备份' }, { value: 'patch', label: '补丁' },
-      { value: 'capacity', label: '容量' }, { value: 'drill', label: '演练' },
+  genericModalTitleFactory.value = () => t('ticket.ui.newOpsLog')
+  genericModalFieldsFactory.value = () => [
+    { key: 'logType', label: t('ticket.type'), type: 'select', required: true, options: [
+      { value: 'inspection', label: t('ticket.ui.inspection') }, { value: 'alert', label: t('ticket.ui.alert') },
+      { value: 'backup', label: t('ticket.ui.backup') }, { value: 'patch', label: t('ticket.ui.patch') },
+      { value: 'capacity', label: t('ticket.ui.capacity') }, { value: 'drill', label: t('ticket.ui.drill') },
     ]},
-    { key: 'title', label: '标题', type: 'text', required: true },
-    { key: 'executor', label: '执行人', type: 'text' },
-    { key: 'executedAt', label: '执行时间', type: 'date' },
-    { key: 'result', label: '结果', type: 'textarea' },
+    { key: 'title', label: t('ticket.ui.title'), type: 'text', required: true },
+    { key: 'executor', label: t('ticket.ui.executor'), type: 'text' },
+    { key: 'executedAt', label: t('ticket.ui.executedAt'), type: 'date' },
+    { key: 'result', label: t('ticket.ui.result'), type: 'textarea' },
   ]
   genericForm.value = {}
   genericModalSave.value = async () => {
@@ -852,7 +902,7 @@ function openOpsLogModal() {
   showGenericModal.value = true
 }
 async function deleteOpsLog(id) {
-  if (!confirm('确认删除？')) return
+  if (!confirm(t('common.confirmDelete'))) return
   await store.deleteOperationLog(id)
   await loadOpsLogs()
 }
@@ -864,19 +914,19 @@ async function loadChangeRequests() {
   if (changeStatusFilter.value) crs = crs.filter(c => c.status === changeStatusFilter.value)
   changeRequests.value = crs
 }
-function changeTypeLabel(v) { return { config: '配置变更', feature: '功能变更', infra: '基础设施', access: '权限变更', other: '其他' }[v] || v || '-' }
-function changeStatusLabel(s) { return { draft: '草稿', pending_ccb: '待CCB审批', approved: '已批准', rejected: '已拒绝', implemented: '已实施', closed: '已关闭' }[s] || s }
+function changeTypeLabel(v) { return { config: t('ticket.ui.configChange'), feature: t('ticket.ui.featureChange'), infra: t('ticket.ui.infrastructure'), access: t('ticket.ui.accessChange'), other: t('common.other') }[v] || v || '-' }
+function changeStatusLabel(s) { return { draft: t('ticket.ui.draft'), pending_ccb: t('ticket.ui.pendingCcb'), approved: t('ticket.ui.changeApproved'), rejected: t('ticket.ui.rejected'), implemented: t('ticket.ui.implemented'), closed: t('ticket.status_closed') }[s] || s }
 function changeStatusBadge(s) { return { draft: 'badge-default', pending_ccb: 'badge-warning', approved: 'badge-success', rejected: 'badge-danger', implemented: 'badge-info', closed: 'badge-default' }[s] || 'badge-default' }
 function openChangeModal() {
-  genericModalTitle.value = '新建变更请求'
-  genericModalFields.value = [
-    { key: 'title', label: '标题', type: 'text', required: true },
-    { key: 'changeType', label: '变更类型', type: 'select', options: [
-      { value: 'config', label: '配置变更' }, { value: 'feature', label: '功能变更' },
-      { value: 'infra', label: '基础设施' }, { value: 'access', label: '权限变更' }, { value: 'other', label: '其他' },
+  genericModalTitleFactory.value = () => t('ticket.ui.newChange')
+  genericModalFieldsFactory.value = () => [
+    { key: 'title', label: t('ticket.ui.title'), type: 'text', required: true },
+    { key: 'changeType', label: t('ticket.ui.changeType'), type: 'select', options: [
+      { value: 'config', label: t('ticket.ui.configChange') }, { value: 'feature', label: t('ticket.ui.featureChange') },
+      { value: 'infra', label: t('ticket.ui.infrastructure') }, { value: 'access', label: t('ticket.ui.accessChange') }, { value: 'other', label: t('common.other') },
     ]},
-    { key: 'reason', label: '变更原因', type: 'textarea' },
-    { key: 'requestedBy', label: '提交人', type: 'text' },
+    { key: 'reason', label: t('ticket.ui.changeReason'), type: 'textarea' },
+    { key: 'requestedBy', label: t('ticket.ui.requestedBy'), type: 'text' },
   ]
   genericForm.value = { customerId: changeCustomerId.value }
   genericModalSave.value = async () => {
@@ -886,14 +936,14 @@ function openChangeModal() {
   showGenericModal.value = true
 }
 function editChangeRequest(cr) {
-  genericModalTitle.value = '编辑变更请求'
-  genericModalFields.value = [
-    { key: 'title', label: '标题', type: 'text', required: true },
-    { key: 'changeType', label: '变更类型', type: 'select', options: [
-      { value: 'config', label: '配置变更' }, { value: 'feature', label: '功能变更' },
-      { value: 'infra', label: '基础设施' }, { value: 'access', label: '权限变更' }, { value: 'other', label: '其他' },
+  genericModalTitleFactory.value = () => t('ticket.ui.editChange')
+  genericModalFieldsFactory.value = () => [
+    { key: 'title', label: t('ticket.ui.title'), type: 'text', required: true },
+    { key: 'changeType', label: t('ticket.ui.changeType'), type: 'select', options: [
+      { value: 'config', label: t('ticket.ui.configChange') }, { value: 'feature', label: t('ticket.ui.featureChange') },
+      { value: 'infra', label: t('ticket.ui.infrastructure') }, { value: 'access', label: t('ticket.ui.accessChange') }, { value: 'other', label: t('common.other') },
     ]},
-    { key: 'reason', label: '变更原因', type: 'textarea' },
+    { key: 'reason', label: t('ticket.ui.changeReason'), type: 'textarea' },
   ]
   genericForm.value = { ...cr }
   genericModalSave.value = async () => {
@@ -915,29 +965,29 @@ async function loadIncidents() {
   incidentReports.value = incs
   selectedIncident.value = null
 }
-function incidentTypeLabel(v) { return { outage: '宕机', performance: '性能劣化', data_loss: '数据丢失', security: '安全事件', config_error: '配置错误', other: '其他' }[v] || v || '-' }
-function incidentSeverityLabel(s) { return { critical: '严重', major: '较重', minor: '轻微' }[s] || s }
-function incidentStatusLabel(s) { return { open: '待处理', investigating: '调查中', resolved: '已解决', postmortem_done: '复盘完成' }[s] || s }
+function incidentTypeLabel(v) { return { outage: t('ticket.ui.outage'), performance: t('ticket.ui.performance'), data_loss: t('ticket.ui.dataLoss'), security: t('ticket.ui.security'), config_error: t('ticket.ui.configError'), other: t('common.other') }[v] || v || '-' }
+function incidentSeverityLabel(s) { return { critical: t('ticket.ui.critical'), major: t('ticket.ui.major'), minor: t('ticket.ui.minor') }[s] || s }
+function incidentStatusLabel(s) { return { open: t('ticket.status_open'), investigating: t('ticket.ui.investigating'), resolved: t('ticket.resolved'), postmortem_done: t('ticket.ui.postmortemDone') }[s] || s }
 function incidentStatusBadge(s) { return { open: 'badge-danger', investigating: 'badge-warning', resolved: 'badge-success', postmortem_done: 'badge-info' }[s] || 'badge-default' }
 function openIncidentModal() {
-  genericModalTitle.value = '新建事故报告'
-  genericModalFields.value = [
-    { key: 'title', label: '标题', type: 'text', required: true },
-    { key: 'incidentType', label: '事故类型', type: 'select', options: [
-      { value: 'outage', label: '宕机' }, { value: 'performance', label: '性能劣化' },
-      { value: 'data_loss', label: '数据丢失' }, { value: 'security', label: '安全事件' },
-      { value: 'config_error', label: '配置错误' }, { value: 'other', label: '其他' },
+  genericModalTitleFactory.value = () => t('ticket.ui.newIncident')
+  genericModalFieldsFactory.value = () => [
+    { key: 'title', label: t('ticket.ui.title'), type: 'text', required: true },
+    { key: 'incidentType', label: t('ticket.ui.incidentType'), type: 'select', options: [
+      { value: 'outage', label: t('ticket.ui.outage') }, { value: 'performance', label: t('ticket.ui.performance') },
+      { value: 'data_loss', label: t('ticket.ui.dataLoss') }, { value: 'security', label: t('ticket.ui.security') },
+      { value: 'config_error', label: t('ticket.ui.configError') }, { value: 'other', label: t('common.other') },
     ]},
-    { key: 'severity', label: '严重级', type: 'select', options: [
-      { value: 'critical', label: '严重' }, { value: 'major', label: '较重' }, { value: 'minor', label: '轻微' },
+    { key: 'severity', label: t('ticket.ui.severity'), type: 'select', options: [
+      { value: 'critical', label: t('ticket.ui.critical') }, { value: 'major', label: t('ticket.ui.major') }, { value: 'minor', label: t('ticket.ui.minor') },
     ]},
-    { key: 'detectedAt', label: '检测时间', type: 'date' },
-    { key: 'resolvedAt', label: '解决时间', type: 'date' },
-    { key: 'downtimeMinutes', label: '停机时长(分钟)', type: 'number' },
-    { key: 'affectedUsers', label: '影响用户数', type: 'number' },
-    { key: 'rootCause', label: '根本原因（5Why）', type: 'textarea' },
-    { key: 'impactAnalysis', label: '影响分析', type: 'textarea' },
-    { key: 'preventiveActions', label: '预防措施', type: 'textarea' },
+    { key: 'detectedAt', label: t('ticket.ui.detectedAt'), type: 'date' },
+    { key: 'resolvedAt', label: t('ticket.ui.resolvedAt'), type: 'date' },
+    { key: 'downtimeMinutes', label: t('ticket.ui.downtimeMinutes'), type: 'number' },
+    { key: 'affectedUsers', label: t('ticket.ui.affectedUserCount'), type: 'number' },
+    { key: 'rootCause', label: t('ticket.ui.rootCauseWhy'), type: 'textarea' },
+    { key: 'impactAnalysis', label: t('ticket.ui.impact'), type: 'textarea' },
+    { key: 'preventiveActions', label: t('ticket.ui.prevention'), type: 'textarea' },
   ]
   genericForm.value = { projectId: incidentProjectId.value }
   genericModalSave.value = async () => {
@@ -950,7 +1000,7 @@ function editIncident(inc) {
   selectedIncident.value = inc
 }
 async function deleteIncident(id) {
-  if (!confirm('确认删除？')) return
+  if (!confirm(t('common.confirmDelete'))) return
   await store.deleteIncidentReport(id)
   await loadIncidents()
 }
@@ -961,14 +1011,14 @@ async function loadSurveys() {
   surveys.value = await store.fetchCustomerSurveys(surveyCustomerId.value)
 }
 function openSurveyModal() {
-  genericModalTitle.value = '新建满意度调查'
-  genericModalFields.value = [
-    { key: 'surveyType', label: '调查类型', type: 'select', required: true, options: [
+  genericModalTitleFactory.value = () => t('ticket.ui.newSatisfactionSurvey')
+  genericModalFieldsFactory.value = () => [
+    { key: 'surveyType', label: t('ticket.ui.surveyType'), type: 'select', required: true, options: [
       { value: 'NPS', label: 'NPS' }, { value: 'CSAT', label: 'CSAT' },
       { value: 'CES', label: 'CES' }, { value: 'QBR', label: 'QBR' },
     ]},
-    { key: 'score', label: '评分（0-10）', type: 'number' },
-    { key: 'feedback', label: '反馈', type: 'textarea' },
+    { key: 'score', label: t('ticket.ui.scoreRange'), type: 'number' },
+    { key: 'feedback', label: t('ticket.ui.feedback'), type: 'textarea' },
   ]
   genericForm.value = {}
   genericModalSave.value = async () => {
@@ -994,8 +1044,8 @@ async function handleAIClassify(ticket) {
       ticket.ticketType = result.type || ticket.ticketType
       ticket.priority = result.priority || ticket.priority
     }
-    alert('AI 分类完成')
-  } catch (e) { alert('AI 分类失败') }
+    alert(t('ticket.ui.aiClassified'))
+  } catch (e) { alert(t('ticket.ui.aiClassifyFailed')) }
 }
 </script>
 

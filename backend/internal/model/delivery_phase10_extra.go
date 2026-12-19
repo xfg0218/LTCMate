@@ -166,26 +166,6 @@ type ProjectClosure struct {
 
 func (ProjectClosure) TableName() string { return "project_closures" }
 
-// ── 项目工时管理（#413） ──
-
-// TimeEntry 工时记录
-type TimeEntry struct {
-	ID         string  `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID  string  `json:"projectId" gorm:"size:64;not null;index"`
-	TaskID     string  `json:"taskId,omitempty" gorm:"size:64"`
-	UserID     string  `json:"userId" gorm:"size:64;not null;index"`
-	UserName   string  `json:"userName,omitempty" gorm:"size:128"`
-	Date       string  `json:"date" gorm:"size:32;not null"`
-	Hours      float64 `json:"hours" gorm:"type:decimal(5,1);not null"`
-	Description string `json:"description,omitempty" gorm:"type:text"`
-	Status     string  `json:"status" gorm:"size:32;default:pending;index"` // pending/approved/rejected
-	ApprovedBy string  `json:"approvedBy,omitempty" gorm:"size:64"`
-	CreatedAt  string  `json:"createdAt" gorm:"size:32"`
-	UpdatedAt  string  `json:"updatedAt" gorm:"size:32"`
-}
-
-func (TimeEntry) TableName() string { return "time_entries" }
-
 // ── 采购管理（#412） ──
 
 // Procurement 采购记录

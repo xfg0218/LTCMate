@@ -6,37 +6,37 @@
         <p class="page-subtitle">{{ $t('workbench.subtitle', { name: appStore.userName }) }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" @click="$router.push('/admin/users')">用户管理</button>
+        <button class="btn btn-primary" @click="$router.push('/admin/users')">{{ $t('admin.userManagement') }}</button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
       <!-- Stats Row -->
       <div class="workbench-grid">
         <div class="stat-card">
-          <div class="stat-label">总用户数</div>
+          <div class="stat-label">{{ $t('admin.totalUsers') }}</div>
           <div class="stat-value">{{ totalUsers }}</div>
-          <div class="stat-change up">{{ activeUsers }} 活跃</div>
+          <div class="stat-change up">{{ $t('workbench.admin.activeCount', { n: activeUsers }) }}</div>
         </div>
         <div class="stat-card accent">
-          <div class="stat-label">系统角色</div>
+          <div class="stat-label">{{ $t('workbench.admin.systemRoles') }}</div>
           <div class="stat-value">{{ totalRoles }}</div>
-          <div class="stat-change up">{{ customRoles }} 自定义</div>
+          <div class="stat-change up">{{ $t('workbench.admin.customCount', { n: customRoles }) }}</div>
         </div>
         <div class="stat-card info">
-          <div class="stat-label">今日登录</div>
+          <div class="stat-label">{{ $t('workbench.admin.todayLogins') }}</div>
           <div class="stat-value">{{ todayLogins }}</div>
-          <div class="stat-change up">较昨日 +12%</div>
+          <div class="stat-change up">{{ $t('workbench.admin.vsYesterday') }}</div>
         </div>
         <div class="stat-card danger">
-          <div class="stat-label">系统告警</div>
+          <div class="stat-label">{{ $t('workbench.admin.systemAlerts') }}</div>
           <div class="stat-value">{{ systemAlerts }}</div>
-          <div class="stat-change down">需要处理</div>
+          <div class="stat-change down">{{ $t('workbench.needsAction') }}</div>
         </div>
       </div>
 
@@ -46,19 +46,19 @@
           <!-- Recent Users -->
           <div class="workbench-section">
             <div class="workbench-section-title">
-              最近活跃用户
-              <button class="btn-ghost btn-sm" @click="$router.push('/admin/users')">查看全部 →</button>
+              {{ $t('workbench.admin.recentActiveUsers') }}
+              <button class="btn-ghost btn-sm" @click="$router.push('/admin/users')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th>用户名</th>
-                      <th>姓名</th>
-                      <th>角色</th>
-                      <th>最后登录</th>
-                      <th>状态</th>
+                      <th>{{ $t('admin.username') }}</th>
+                      <th>{{ $t('admin.name') }}</th>
+                      <th>{{ $t('admin.role') }}</th>
+                      <th>{{ $t('workbench.admin.colLastLogin') }}</th>
+                      <th>{{ $t('common.status') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -67,7 +67,7 @@
                       <td>{{ user.name }}</td>
                       <td><span class="badge badge-info">{{ user.roleName }}</span></td>
                       <td>{{ user.lastLogin }}</td>
-                      <td><span class="badge" :class="user.status === 1 ? 'badge-success' : 'badge-danger'">{{ user.status === 1 ? '正常' : '禁用' }}</span></td>
+                      <td><span class="badge" :class="user.status === 1 ? 'badge-success' : 'badge-danger'">{{ user.status === 1 ? $t('workbench.admin.statusNormal') : $t('admin.disabled') }}</span></td>
                     </tr>
                   </tbody>
                 </table>
@@ -78,27 +78,27 @@
           <!-- System Overview -->
           <div class="workbench-section">
             <div class="workbench-section-title">
-              系统概览
-              <button class="btn-ghost btn-sm" @click="$router.push('/admin/config')">系统配置 →</button>
+              {{ $t('workbench.admin.systemOverview') }}
+              <button class="btn-ghost btn-sm" @click="$router.push('/admin/config')">{{ $t('workbench.admin.systemConfig') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
                 <div class="system-grid">
                   <div class="system-item">
-                    <div class="system-label">数据库状态</div>
-                    <div class="system-value success">正常</div>
+                    <div class="system-label">{{ $t('workbench.admin.dbStatus') }}</div>
+                    <div class="system-value success">{{ $t('workbench.admin.statusNormal') }}</div>
                   </div>
                   <div class="system-item">
-                    <div class="system-label">API 响应时间</div>
+                    <div class="system-label">{{ $t('workbench.admin.apiResponseTime') }}</div>
                     <div class="system-value">128ms</div>
                   </div>
                   <div class="system-item">
-                    <div class="system-label">存储使用</div>
+                    <div class="system-label">{{ $t('workbench.admin.storageUsage') }}</div>
                     <div class="system-value">45%</div>
                   </div>
                   <div class="system-item">
-                    <div class="system-label">备份状态</div>
-                    <div class="system-value success">已备份</div>
+                    <div class="system-label">{{ $t('workbench.admin.backupStatus') }}</div>
+                    <div class="system-value success">{{ $t('workbench.admin.backedUp') }}</div>
                   </div>
                 </div>
               </div>
@@ -111,25 +111,25 @@
           <!-- Quick Actions -->
           <div class="card">
             <div class="card-header">
-              <h3>快捷操作</h3>
+              <h3>{{ $t('workbench.admin.quickActions') }}</h3>
             </div>
             <div class="card-body">
               <div class="quick-actions">
                 <button class="quick-action-btn" @click="$router.push('/admin/users')">
                   <span>👥</span>
-                  <span>用户管理</span>
+                  <span>{{ $t('admin.userManagement') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/admin/roles')">
                   <span>🔐</span>
-                  <span>角色管理</span>
+                  <span>{{ $t('admin.roleManagement') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/admin/audit-logs')">
                   <span>📋</span>
-                  <span>审计日志</span>
+                  <span>{{ $t('admin.auditLog') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/admin/config')">
                   <span>⚙️</span>
-                  <span>系统配置</span>
+                  <span>{{ $t('workbench.admin.systemConfig') }}</span>
                 </button>
               </div>
             </div>
@@ -138,8 +138,8 @@
           <!-- Recent Audit Logs -->
           <div class="card" style="margin-top: var(--sp-4)">
             <div class="card-header">
-              <h3>最近操作日志</h3>
-              <button class="btn-ghost btn-sm" @click="$router.push('/admin/audit-logs')">查看全部 →</button>
+              <h3>{{ $t('workbench.admin.recentLogs') }}</h3>
+              <button class="btn-ghost btn-sm" @click="$router.push('/admin/audit-logs')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-body">
               <div class="log-list">
@@ -148,7 +148,7 @@
                   <div class="log-meta">{{ log.username }} · {{ log.time }}</div>
                 </div>
                 <div v-if="!recentLogs.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">
-                  暂无日志
+                  {{ $t('workbench.admin.noLogs') }}
                 </div>
               </div>
             </div>
@@ -161,13 +161,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { useDataStore } from '@/stores/data'
-import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const appStore = useAppStore()
-const dataStore = useDataStore()
-const toast = useToast()
 const loading = ref(true)
 
 const totalUsers = computed(() => 25)
@@ -178,28 +176,23 @@ const todayLogins = computed(() => 42)
 const systemAlerts = computed(() => 3)
 
 const recentUsers = computed(() => [
-  { id: 1, username: 'zhangwei', name: '张伟', roleName: '销售人员', lastLogin: '10分钟前', status: 1 },
-  { id: 2, username: 'lina', name: '李娜', roleName: '销售人员', lastLogin: '30分钟前', status: 1 },
-  { id: 3, username: 'wanglei', name: '王磊', roleName: '项目经理', lastLogin: '1小时前', status: 1 },
-  { id: 4, username: 'zhaomin', name: '赵敏', roleName: '售前顾问', lastLogin: '2小时前', status: 1 },
-  { id: 5, username: 'director', name: '陈总', roleName: '销售总监', lastLogin: '3小时前', status: 1 },
+  { id: 1, username: 'zhangwei', name: t('workbench.admin.demoName1'), roleName: t('workbench.admin.demoRoleSales'), lastLogin: t('workbench.admin.minsAgo', { n: 10 }), status: 1 },
+  { id: 2, username: 'lina', name: t('workbench.admin.demoName2'), roleName: t('workbench.admin.demoRoleSales'), lastLogin: t('workbench.admin.minsAgo', { n: 30 }), status: 1 },
+  { id: 3, username: 'wanglei', name: t('workbench.admin.demoName3'), roleName: t('workbench.admin.demoRolePM'), lastLogin: t('workbench.admin.hoursAgo', { n: 1 }), status: 1 },
+  { id: 4, username: 'zhaomin', name: t('workbench.admin.demoName4'), roleName: t('workbench.admin.demoRolePresales'), lastLogin: t('workbench.admin.hoursAgo', { n: 2 }), status: 1 },
+  { id: 5, username: 'director', name: t('workbench.admin.demoName5'), roleName: t('workbench.admin.demoRoleDirector'), lastLogin: t('workbench.admin.hoursAgo', { n: 3 }), status: 1 },
 ])
 
 const recentLogs = computed(() => [
-  { id: 1, action: '创建用户', username: 'admin', time: '10分钟前' },
-  { id: 2, action: '修改角色权限', username: 'admin', time: '30分钟前' },
-  { id: 3, action: '导出数据', username: 'director', time: '1小时前' },
-  { id: 4, action: '登录系统', username: 'zhangwei', time: '2小时前' },
+  { id: 1, action: t('workbench.admin.logCreateUser'), username: 'admin', time: t('workbench.admin.minsAgo', { n: 10 }) },
+  { id: 2, action: t('workbench.admin.logUpdateRolePerms'), username: 'admin', time: t('workbench.admin.minsAgo', { n: 30 }) },
+  { id: 3, action: t('workbench.admin.logExportData'), username: 'director', time: t('workbench.admin.hoursAgo', { n: 1 }) },
+  { id: 4, action: t('workbench.admin.logLogin'), username: 'zhangwei', time: t('workbench.admin.hoursAgo', { n: 2 }) },
 ])
 
-onMounted(async () => {
-  try {
-    await dataStore.fetchAll()
-  } catch (e) {
-    toast.error('加载数据失败')
-  } finally {
-    loading.value = false
-  }
+onMounted(() => {
+  // 本视图仅渲染静态概览数据，无需拉取业务实体。
+  loading.value = false
 })
 </script>
 

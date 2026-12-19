@@ -17,16 +17,16 @@
       <!-- Back link -->
       <router-link to="/quotations" class="back-link">&larr; {{ t('common.back') }}</router-link>
 
-      <PageHeader :title="quotation.title || '未命名报价'" :subtitle="headerSubtitle">
+      <PageHeader :title="quotation.title || t('quotation.untitled')" :subtitle="headerSubtitle">
         <StatusBadge :status="quotation.status" :labels="statusLabels" :type="statusType" />
         <button class="btn btn-outline" @click="openEditModal">{{ t('quotation.edit') }}</button>
-        <button class="btn btn-outline" @click="openPdfHtml">PDF 打印版</button>
-        <button class="btn btn-outline" @click="handleGeneratePPT">PPT 大纲</button>
+        <button class="btn btn-outline" @click="openPdfHtml">{{ t('quotation.pdfPrint') }}</button>
+        <button class="btn btn-outline" @click="handleGeneratePPT">{{ t('quotation.pptOutline') }}</button>
         <button v-if="quotation.status === 'draft' || quotation.status === 'rejected'" class="btn btn-primary" @click="handleSubmitApproval">
-          提交审批
+          {{ t('quotation.submitApproval') }}
         </button>
         <span v-if="quotation.status === 'pending_approval'" class="approval-hint">
-          ⏳ 审批进行中，请到「审批管理」处理
+          ⏳ {{ t('quotation.approvalInProgress') }}
         </span>
         <button v-if="quotation.status === 'approved'" class="btn btn-primary" @click="handleSendToCustomer">
           {{ t('quotation.status_sent') }}
@@ -42,7 +42,7 @@
           :class="{ active: activeTab === tab.key }"
           @click="activeTab = tab.key"
         >
-          {{ tab.raw ? tab.label : t(tab.label) }}
+          {{ t(tab.label) }}
         </button>
       </div>
 
@@ -94,11 +94,11 @@
                 <span class="info-value">{{ quotation.paymentTerms || '-' }}</span>
               </div>
               <div class="info-item">
-                <span class="info-label">报价说明/假设</span>
+                <span class="info-label">{{ t('quotation.notesAndAssumptions') }}</span>
                 <span class="info-value">{{ quotation.assumptions || quotation.scopeIncluded || '-' }}</span>
               </div>
               <div class="info-item" v-if="quotation.opportunityId">
-                <span class="info-label">关联商机</span>
+                <span class="info-label">{{ t('quotation.linkedOpportunity') }}</span>
                 <span class="info-value">
                   <router-link :to="`/opportunities/${quotation.opportunityId}`" class="table-link">
                     {{ getOpportunityName(quotation.opportunityId) }}
@@ -110,13 +110,13 @@
                 <span class="info-value">{{ quotation.notes }}</span>
               </div>
               <div class="info-item" v-if="quotation.floorAmount != null || quotation.targetAmount != null">
-                <span class="info-label">谈判目标（#194）</span>
+                <span class="info-label">{{ t('quotation.negotiationTargets') }}</span>
                 <span class="info-value">
-                  底线 &yen;{{ formatNumber(quotation.floorAmount) }} / 目标 &yen;{{ formatNumber(quotation.targetAmount) }}
+                  {{ t('quotation.floorAndTarget', { floor: formatNumber(quotation.floorAmount), target: formatNumber(quotation.targetAmount) }) }}
                 </span>
               </div>
               <div class="info-item" v-if="quotation.negoStrategy">
-                <span class="info-label">谈判策略</span>
+                <span class="info-label">{{ t('quotation.negotiationStrategy') }}</span>
                 <span class="info-value">{{ quotation.negoStrategy }}</span>
               </div>
             </div>
@@ -150,7 +150,7 @@
                   <td class="col-num">{{ item.quantity }}</td>
                   <td>{{ item.unit || '-' }}</td>
                   <td class="col-num">&yen;{{ formatNumber(item.unitPrice) }}</td>
-                  <td class="col-num">{{ item.isCustom ? '定制' : '标准' }}</td>
+                  <td class="col-num">{{ item.isCustom ? t('quotation.customItem') : t('quotation.standardItem') }}</td>
                   <td class="col-num" style="font-weight:600">&yen;{{ formatNumber(item.subtotal != null ? item.subtotal : calcItemTotal(item)) }}</td>
                   <td class="col-actions">
                     <button class="btn-ghost btn-sm" @click="openItemModal(item)">{{ t('common.edit') }}</button>
@@ -294,27 +294,27 @@
                     <span class="nego-field-value">{{ nego.topic || '-' }}</span>
                   </div>
                   <div class="nego-field" v-if="nego.content">
-                    <span class="nego-field-label">谈判内容</span>
+                    <span class="nego-field-label">{{ t('quotation.negotiationContent') }}</span>
                     <span class="nego-field-value">{{ nego.content }}</span>
                   </div>
                   <div class="nego-field">
-                    <span class="nego-field-label">达成共识</span>
+                    <span class="nego-field-label">{{ t('quotation.consensus') }}</span>
                     <span class="nego-field-value">{{ nego.consensus || '-' }}</span>
                   </div>
                   <div class="nego-field">
-                    <span class="nego-field-label">分歧点</span>
+                    <span class="nego-field-label">{{ t('quotation.disagreement') }}</span>
                     <span class="nego-field-value">{{ nego.disagreement || '-' }}</span>
                   </div>
                   <div class="nego-field">
                     <span class="nego-field-label">{{ t('negotiation.concession') }}</span>
-                    <span class="nego-field-value">&yen;{{ formatNumber(nego.concession) }}{{ nego.concessionType ? `（${nego.concessionType}）` : '' }}</span>
+                    <span class="nego-field-value">&yen;{{ formatNumber(nego.concession) }}{{ nego.concessionType ? ` (${concessionTypeLabel(nego.concessionType)})` : '' }}</span>
                   </div>
                   <div class="nego-field">
                     <span class="nego-field-label">{{ t('negotiation.exchange') }}</span>
                     <span class="nego-field-value">{{ nego.exchangeTerms || '-' }}</span>
                   </div>
                   <div class="nego-field" v-if="nego.participants">
-                    <span class="nego-field-label">参与人</span>
+                    <span class="nego-field-label">{{ t('quotation.participants') }}</span>
                     <span class="nego-field-value">{{ nego.participants }}</span>
                   </div>
                   <div class="nego-field" v-if="nego.nextRoundTime">
@@ -324,9 +324,9 @@
                 </div>
               </div>
               <div v-if="negotiations.length" class="nego-summary">
-                累计让步：<b>&yen;{{ formatNumber(totalConcession) }}</b>
+                {{ t('quotation.totalConcession') }}: <b>&yen;{{ formatNumber(totalConcession) }}</b>
                 <span v-if="quotation.floorAmount != null" style="margin-left:12px;">
-                  距底线空间：&yen;{{ formatNumber(Math.max(0, (quotation.finalAmount || 0) - quotation.floorAmount - totalConcession)) }}
+                  {{ t('quotation.roomToFloor') }}: &yen;{{ formatNumber(Math.max(0, (quotation.finalAmount || 0) - quotation.floorAmount - totalConcession)) }}
                 </span>
               </div>
             </div>
@@ -339,40 +339,40 @@
       <div v-show="activeTab === 'tracking'" class="tab-content">
         <div class="card">
           <div class="card-header">
-            <h3>客户阅读跟踪</h3>
-            <button class="btn btn-outline btn-sm" @click="copyTrackLink">复制客户跟踪链接</button>
+            <h3>{{ t('quotation.customerReadTracking') }}</h3>
+            <button class="btn btn-outline btn-sm" @click="copyTrackLink">{{ t('quotation.copyTrackLink') }}</button>
           </div>
           <div class="card-body">
             <div class="info-grid" style="margin-bottom:var(--sp-4)">
               <div class="info-item">
-                <span class="info-label">打开/查看次数</span>
+                <span class="info-label">{{ t('quotation.openCount') }}</span>
                 <span class="info-value" style="font-size:18px;font-weight:700;color:var(--primary)">{{ readSummary.openCount || 0 }}</span>
               </div>
               <div class="info-item">
-                <span class="info-label">最近阅读</span>
-                <span class="info-value">{{ readSummary.lastReadAt || '暂无' }}</span>
+                <span class="info-label">{{ t('quotation.lastRead') }}</span>
+                <span class="info-value">{{ readSummary.lastReadAt || t('quotation.notYet') }}</span>
               </div>
             </div>
             <table class="table" v-if="readEvents.length">
               <thead>
-                <tr><th>时间</th><th>事件</th><th>渠道</th><th>客户</th><th>来源 IP</th><th>设备</th></tr>
+                <tr><th>{{ t('quotation.eventTime') }}</th><th>{{ t('quotation.event') }}</th><th>{{ t('quotation.channel') }}</th><th>{{ t('quotation.customer') }}</th><th>{{ t('quotation.sourceIp') }}</th><th>{{ t('quotation.device') }}</th></tr>
               </thead>
               <tbody>
                 <tr v-for="ev in readEvents" :key="ev.id">
                   <td>{{ formatTime(ev.createdAt) }}</td>
                   <td>
                     <span class="badge" :class="ev.eventType === 'sent' ? 'badge-info' : 'badge-success'">
-                      {{ { sent: '已发送', opened: '客户打开', viewed: '查看打印版' }[ev.eventType] || ev.eventType }}
+                      {{ readEventLabel(ev.eventType) }}
                     </span>
                   </td>
-                  <td>{{ { email: '邮件', link: '链接', wechat: '微信', print: '打印版' }[ev.channel] || ev.channel || '-' }}</td>
+                  <td>{{ readChannelLabel(ev.channel) }}</td>
                   <td>{{ ev.customerName || '-' }}</td>
                   <td>{{ ev.ip || '-' }}</td>
                   <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ev.device || '-' }}</td>
                 </tr>
               </tbody>
             </table>
-            <EmptyState v-else title="暂无阅读记录；发送报价单或客户打开跟踪链接后自动记录" />
+            <EmptyState v-else :title="t('quotation.noReadEvents')" />
           </div>
         </div>
       </div>
@@ -380,39 +380,39 @@
       <!-- Tab: ROI 测算（#203） -->
       <div v-show="activeTab === 'roi'" class="tab-content">
         <div class="card">
-          <div class="card-header"><h3>ROI 计算器（客户视角回报测算）</h3></div>
+          <div class="card-header"><h3>{{ t('quotation.roiCalculator') }}</h3></div>
           <div class="card-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">年节省成本（元）</label>
+                <label class="form-label">{{ t('quotation.annualSaving') }}</label>
                 <input class="form-input" type="number" min="0" v-model.number="roiForm.annualSaving" />
               </div>
               <div class="form-group">
-                <label class="form-label">效率提升（%）</label>
+                <label class="form-label">{{ t('quotation.efficiencyGain') }}</label>
                 <input class="form-input" type="number" min="0" v-model.number="roiForm.efficiencyGainPct" />
               </div>
               <div class="form-group">
-                <label class="form-label">年营收/产值基数（元）</label>
+                <label class="form-label">{{ t('quotation.annualRevenueBase') }}</label>
                 <input class="form-input" type="number" min="0" v-model.number="roiForm.annualRevenueBase" />
               </div>
               <div class="form-group">
-                <label class="form-label">其他年化收益（元）</label>
+                <label class="form-label">{{ t('quotation.otherAnnualBenefit') }}</label>
                 <input class="form-input" type="number" min="0" v-model.number="roiForm.otherBenefit" />
               </div>
               <div class="form-group">
-                <label class="form-label">测算周期（年）</label>
+                <label class="form-label">{{ t('quotation.calculationYears') }}</label>
                 <input class="form-input" type="number" min="1" v-model.number="roiForm.years" />
               </div>
             </div>
             <button class="btn btn-primary" @click="handleSaveROI" :disabled="submitting">
-              {{ submitting ? '...' : '计算并保存' }}
+              {{ submitting ? '...' : t('quotation.calculateAndSave') }}
             </button>
             <div v-if="roiOutputs" class="roi-result">
-              <div class="roi-item"><span>客户投资额</span><b>&yen;{{ formatNumber(roiOutputs.investment) }}</b></div>
-              <div class="roi-item"><span>预计年化收益</span><b style="color:var(--success)">&yen;{{ formatNumber(roiOutputs.annualBenefit) }}</b></div>
-              <div class="roi-item"><span>投资回收期</span><b>{{ (roiOutputs.paybackMonths || 0).toFixed(1) }} 个月</b></div>
-              <div class="roi-item"><span>{{ roiForm.years || 3 }} 年总收益</span><b>&yen;{{ formatNumber(roiOutputs.totalBenefit) }}</b></div>
-              <div class="roi-item"><span>{{ roiForm.years || 3 }} 年 ROI</span><b :style="{ color: roiOutputs.roi3yPct >= 0 ? 'var(--success)' : 'var(--danger)' }">{{ (roiOutputs.roi3yPct || 0).toFixed(0) }}%</b></div>
+              <div class="roi-item"><span>{{ t('quotation.customerInvestment') }}</span><b>&yen;{{ formatNumber(roiOutputs.investment) }}</b></div>
+              <div class="roi-item"><span>{{ t('quotation.estimatedAnnualBenefit') }}</span><b style="color:var(--success)">&yen;{{ formatNumber(roiOutputs.annualBenefit) }}</b></div>
+              <div class="roi-item"><span>{{ t('quotation.paybackPeriod') }}</span><b>{{ t('quotation.months', { count: (roiOutputs.paybackMonths || 0).toFixed(1) }) }}</b></div>
+              <div class="roi-item"><span>{{ t('quotation.totalBenefitYears', { years: roiForm.years || 3 }) }}</span><b>&yen;{{ formatNumber(roiOutputs.totalBenefit) }}</b></div>
+              <div class="roi-item"><span>{{ t('quotation.roiYears', { years: roiForm.years || 3 }) }}</span><b :style="{ color: roiOutputs.roi3yPct >= 0 ? 'var(--success)' : 'var(--danger)' }">{{ (roiOutputs.roi3yPct || 0).toFixed(0) }}%</b></div>
             </div>
           </div>
         </div>
@@ -423,12 +423,12 @@
         <div v-if="showPptModal" class="modal-overlay" @click.self="showPptModal = false">
           <div class="modal" style="max-width:720px">
             <div class="modal-header">
-              <h3>报价方案 PPT 大纲</h3>
+              <h3>{{ t('quotation.pptOutlineTitle') }}</h3>
               <button class="modal-close" @click="showPptModal = false">×</button>
             </div>
             <div class="modal-body">
               <div v-for="(sl, i) in pptSlides" :key="i" class="ppt-slide">
-                <div class="ppt-slide-no">第 {{ i + 1 }} 页</div>
+                <div class="ppt-slide-no">{{ t('quotation.slideNumber', { number: i + 1 }) }}</div>
                 <div class="ppt-slide-title">{{ sl.title }}</div>
                 <ul>
                   <li v-for="(b, j) in sl.bullets" :key="j">{{ b }}</li>
@@ -436,8 +436,8 @@
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn btn-outline" @click="copyPptText">复制大纲文本</button>
-              <button class="btn btn-primary" @click="showPptModal = false">关闭</button>
+              <button class="btn btn-outline" @click="copyPptText">{{ t('quotation.copyOutline') }}</button>
+              <button class="btn btn-primary" @click="showPptModal = false">{{ t('quotation.close') }}</button>
             </div>
           </div>
         </div>
@@ -468,14 +468,14 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">定价策略</label>
+                  <label class="form-label">{{ t('quotation.pricingStrategy') }}</label>
                   <select class="form-input" v-model="editForm.pricingStrategy">
                     <option value="">—</option>
-                    <option value="penetration">渗透定价</option>
-                    <option value="skimming">撇脂定价</option>
-                    <option value="competitive">竞争定价</option>
-                    <option value="value">价值定价</option>
-                    <option value="bundled">组合定价</option>
+                    <option value="penetration">{{ t('quotation.pricing_penetration') }}</option>
+                    <option value="skimming">{{ t('quotation.pricing_skimming') }}</option>
+                    <option value="competitive">{{ t('quotation.pricing_competitive') }}</option>
+                    <option value="value">{{ t('quotation.pricing_value') }}</option>
+                    <option value="bundled">{{ t('quotation.pricing_bundled') }}</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -489,38 +489,38 @@
                     <option value="negotiating">{{ t('quotation.status_negotiating') }}</option>
                     <option value="confirmed">{{ t('quotation.status_confirmed') }}</option>
                     <option value="contract">{{ t('quotation.status_contract') }}</option>
-                    <option value="expired">已过期</option>
+                    <option value="expired">{{ t('quotation.status_expired') }}</option>
                   </select>
                 </div>
               </div>
               <div class="form-group">
                 <label class="form-label">{{ t('quotation.paymentTerms') }}</label>
-                <input class="form-input" v-model="editForm.paymentTerms" placeholder="如：3-3-3-1" />
+                <input class="form-input" v-model="editForm.paymentTerms" :placeholder="t('quotation.paymentTermsPlaceholder')" />
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">谈判底线价（内部保密，#194）</label>
+                  <label class="form-label">{{ t('quotation.floorAmount') }}</label>
                   <input class="form-input" type="number" min="0" step="0.01" v-model.number="editForm.floorAmount" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">谈判目标价（#194）</label>
+                  <label class="form-label">{{ t('quotation.targetAmount') }}</label>
                   <input class="form-input" type="number" min="0" step="0.01" v-model.number="editForm.targetAmount" />
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">谈判策略与让步节奏（#194）</label>
-                <textarea class="form-input" rows="2" v-model="editForm.negoStrategy" placeholder="如：先价值后价格；每轮让步不超过 3%，换取付款条件改善"></textarea>
+                <label class="form-label">{{ t('quotation.strategyAndConcessions') }}</label>
+                <textarea class="form-input" rows="2" v-model="editForm.negoStrategy" :placeholder="t('quotation.strategyPlaceholder')"></textarea>
               </div>
               <div class="form-group">
-                <label class="form-label">报价范围（包含）</label>
+                <label class="form-label">{{ t('quotation.scopeIncluded') }}</label>
                 <textarea class="form-input" rows="2" v-model="editForm.scopeIncluded"></textarea>
               </div>
               <div class="form-group">
-                <label class="form-label">报价范围（排除项）</label>
+                <label class="form-label">{{ t('quotation.scopeExcluded') }}</label>
                 <textarea class="form-input" rows="2" v-model="editForm.scopeExcluded"></textarea>
               </div>
               <div class="form-group">
-                <label class="form-label">假设条件</label>
+                <label class="form-label">{{ t('quotation.assumptions') }}</label>
                 <textarea class="form-input" rows="2" v-model="editForm.assumptions"></textarea>
               </div>
               <div class="form-group">
@@ -550,17 +550,17 @@
               <!-- Product picker -->
               <div class="product-picker-bar" v-if="!editingItemId">
                 <button class="btn btn-sm btn-outline" @click="toggleProductPicker">
-                  📦 从产品目录选择
+                  📦 {{ t('quotation.selectFromCatalog') }}
                 </button>
                 <span v-if="itemForm.productId" class="selected-product-hint">
-                  已选: {{ itemForm.productCode }}
+                  {{ t('quotation.selectedProduct', { code: itemForm.productCode }) }}
                 </span>
               </div>
               <div v-if="showProductPicker" class="product-picker-list">
                 <div class="product-picker-search">
-                  <input class="form-input" v-model="productSearch" placeholder="搜索产品..." @input="fetchProductList" />
+                  <input class="form-input" v-model="productSearch" :placeholder="t('quotation.searchProducts')" @input="fetchProductList" />
                 </div>
-                <div v-if="productList.length === 0" class="product-picker-empty">暂无匹配产品</div>
+                <div v-if="productList.length === 0" class="product-picker-empty">{{ t('quotation.noMatchingProducts') }}</div>
                 <div
                   v-for="p in productList"
                   :key="p.id"
@@ -585,20 +585,20 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">条目分类</label>
+                  <label class="form-label">{{ t('quotation.itemCategory') }}</label>
                   <select class="form-input" v-model="itemForm.category">
-                    <option value="software">软件产品</option>
-                    <option value="hardware">硬件设备</option>
-                    <option value="service">实施服务</option>
-                    <option value="custom_dev">定制开发</option>
-                    <option value="training">培训服务</option>
-                    <option value="maintenance">运维服务</option>
-                    <option value="other">其他</option>
+                    <option value="software">{{ t('quotation.category_software') }}</option>
+                    <option value="hardware">{{ t('quotation.category_hardware') }}</option>
+                    <option value="service">{{ t('quotation.category_service') }}</option>
+                    <option value="custom_dev">{{ t('quotation.category_custom_dev') }}</option>
+                    <option value="training">{{ t('quotation.category_training') }}</option>
+                    <option value="maintenance">{{ t('quotation.category_maintenance') }}</option>
+                    <option value="other">{{ t('quotation.category_other') }}</option>
                   </select>
                 </div>
                 <div class="form-group">
                   <label class="form-label">{{ t('quotation.itemUnit') }}</label>
-                  <input class="form-input" v-model="itemForm.unit" placeholder="套 / 个 / 人天" />
+                  <input class="form-input" v-model="itemForm.unit" :placeholder="t('quotation.unitPlaceholder')" />
                 </div>
               </div>
               <div class="form-row">
@@ -653,45 +653,45 @@
                 <input class="form-input" v-model="negoForm.topic" />
               </div>
               <div class="form-group">
-                <label class="form-label">谈判内容</label>
+                <label class="form-label">{{ t('quotation.negotiationContent') }}</label>
                 <textarea class="form-input" rows="2" v-model="negoForm.content"></textarea>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">达成共识</label>
+                  <label class="form-label">{{ t('quotation.consensus') }}</label>
                   <textarea class="form-input" rows="2" v-model="negoForm.consensus"></textarea>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">分歧点</label>
+                  <label class="form-label">{{ t('quotation.disagreement') }}</label>
                   <textarea class="form-input" rows="2" v-model="negoForm.disagreement"></textarea>
                 </div>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">{{ t('negotiation.concession') }}（金额）</label>
+                  <label class="form-label">{{ t('quotation.concessionAmount') }}</label>
                   <input class="form-input" type="number" min="0" step="0.01" v-model.number="negoForm.concession" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">让步类型</label>
+                  <label class="form-label">{{ t('quotation.concessionType') }}</label>
                   <select class="form-input" v-model="negoForm.concessionType">
                     <option value="">—</option>
-                    <option value="price">价格</option>
-                    <option value="terms">条款</option>
-                    <option value="service">服务</option>
+                    <option value="price">{{ t('quotation.concession_price') }}</option>
+                    <option value="terms">{{ t('quotation.concession_terms') }}</option>
+                    <option value="service">{{ t('quotation.concession_service') }}</option>
                   </select>
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">{{ t('negotiation.exchange') }}（交换条件）</label>
+                <label class="form-label">{{ t('negotiation.exchange') }}</label>
                 <input class="form-input" v-model="negoForm.exchangeTerms" />
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">参与人</label>
+                  <label class="form-label">{{ t('quotation.participants') }}</label>
                   <input class="form-input" v-model="negoForm.participants" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">下一轮时间</label>
+                  <label class="form-label">{{ t('quotation.nextRoundTime') }}</label>
                   <input class="form-input" type="date" v-model="negoForm.nextRoundTime" />
                 </div>
               </div>
@@ -721,7 +721,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const dataStore = useDataStore()
@@ -752,19 +752,19 @@ const tabs = [
   { key: 'versions', label: 'quotation.versions' },
   { key: 'cost', label: 'costEstimation.title' },
   { key: 'negotiations', label: 'negotiation.title' },
-  { key: 'tracking', label: '阅读跟踪', raw: true },
-  { key: 'roi', label: 'ROI 测算', raw: true },
+  { key: 'tracking', label: 'quotation.readTracking' },
+  { key: 'roi', label: 'quotation.roiCalculation' },
 ]
 
 // ── Cost Fields（与后端 cost_estimations 七项成本对齐，#177）──
 const costFields = [
-  { key: 'laborCost', label: '人力成本' },
-  { key: 'hardwareCost', label: '硬件成本' },
-  { key: 'softwareCost', label: '软件成本' },
-  { key: 'outsourcing', label: '外包成本' },
-  { key: 'travelCost', label: '差旅成本' },
-  { key: 'managementCost', label: '管理成本' },
-  { key: 'riskReserve', label: '风险储备' },
+  { key: 'laborCost', label: 'quotation.cost_labor' },
+  { key: 'hardwareCost', label: 'quotation.cost_hardware' },
+  { key: 'softwareCost', label: 'quotation.cost_software' },
+  { key: 'outsourcing', label: 'quotation.cost_outsourcing' },
+  { key: 'travelCost', label: 'quotation.cost_travel' },
+  { key: 'managementCost', label: 'quotation.cost_management' },
+  { key: 'riskReserve', label: 'quotation.cost_riskReserve' },
 ]
 
 // ── Computed ──
@@ -789,7 +789,7 @@ const statusLabels = computed(() => ({
   negotiating: t('quotation.status_negotiating'),
   confirmed: t('quotation.status_confirmed'),
   contract: t('quotation.status_contract'),
-  expired: '已过期',
+  expired: t('quotation.status_expired'),
 }))
 
 const statusType = computed(() => {
@@ -856,7 +856,7 @@ const hasCostData = computed(() => !!costData.value)
 // ── Helpers ──
 function formatNumber(val) {
   const n = Number(val) || 0
-  return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return n.toLocaleString(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function calcItemTotal(item) {
@@ -878,6 +878,15 @@ function formatTime(v) {
   if (!v) return '-'
   return String(v).replace('T', ' ').slice(0, 16)
 }
+function readEventLabel(value) {
+  return ['sent', 'opened', 'viewed'].includes(value) ? t(`quotation.readEvent_${value}`) : value
+}
+function readChannelLabel(value) {
+  return ['email', 'link', 'wechat', 'print'].includes(value) ? t(`quotation.readChannel_${value}`) : value || '-'
+}
+function concessionTypeLabel(value) {
+  return ['price', 'terms', 'service'].includes(value) ? t(`quotation.concession_${value}`) : value
+}
 
 // ── 阶段6补强方法 ──
 async function openPdfHtml() {
@@ -898,9 +907,9 @@ function trackLink() {
 async function copyTrackLink() {
   try {
     await navigator.clipboard.writeText(trackLink())
-    toast.success('已复制客户跟踪链接，客户打开即自动记录阅读事件')
+    toast.success(t('quotation.trackLinkCopied'))
   } catch (e) {
-    toast.error('复制失败：' + trackLink())
+    toast.error(t('quotation.copyLinkFailed', { link: trackLink() }))
   }
 }
 
@@ -927,7 +936,7 @@ async function handleSaveROI() {
   try {
     const calc = await dataStore.saveQuotationROICalc(route.params.id, { ...roiForm })
     try { roiOutputs.value = JSON.parse(calc?.outputs || 'null') } catch (e) { roiOutputs.value = null }
-    toast.success('ROI 测算已保存')
+    toast.success(t('quotation.roiSaved'))
   } catch (e) {
     toast.error(e.response?.data?.message || t('message.networkError'))
   } finally {
@@ -946,12 +955,12 @@ async function handleGeneratePPT() {
 }
 
 async function copyPptText() {
-  const text = pptSlides.value.map((sl, i) => `第 ${i + 1} 页：${sl.title}\n${sl.bullets.map(b => '  - ' + b).join('\n')}`).join('\n\n')
+  const text = pptSlides.value.map((sl, i) => `${t('quotation.slideHeading', { number: i + 1, title: sl.title })}\n${sl.bullets.map(b => '  - ' + b).join('\n')}`).join('\n\n')
   try {
     await navigator.clipboard.writeText(text)
-    toast.success('已复制 PPT 大纲文本')
+    toast.success(t('quotation.pptCopied'))
   } catch (e) {
-    toast.error('复制失败')
+    toast.error(t('quotation.copyFailed'))
   }
 }
 
@@ -1022,7 +1031,7 @@ onMounted(async () => {
   loading.value = true
   try {
     if (!dataStore.loaded) {
-      try { await dataStore.fetchAll() } catch (e) { /* partial load ok */ }
+      try { await dataStore.ensure(['opportunities']) } catch (e) { /* partial load ok */ }
     }
     // Quotations are not part of fetchAll
     if (!dataStore.quotations.length) {
@@ -1046,7 +1055,7 @@ onMounted(async () => {
 async function handleSubmitApproval() {
   try {
     await dataStore.updateQuotationStatus(route.params.id, 'pending_approval')
-    toast.success('已提交审批，审批单已生成（低毛利自动升级两级审批）')
+    toast.success(t('quotation.approvalSubmitted'))
   } catch (e) {
     toast.error(e.response?.data?.message || t('message.networkError'))
   }
@@ -1241,7 +1250,7 @@ async function handleDeleteItem(item) {
 async function handleSaveCost() {
   const oppId = quotation.value?.opportunityId
   if (!oppId) {
-    toast.error('该报价单未关联商机，无法保存成本测算')
+    toast.error(t('quotation.costOpportunityRequired'))
     return
   }
   submitting.value = true
@@ -1317,7 +1326,7 @@ function openNegoModal(nego = null) {
 async function handleSaveNego() {
   const oppId = quotation.value?.opportunityId
   if (!oppId) {
-    toast.error('该报价单未关联商机，无法记录谈判')
+    toast.error(t('quotation.negotiationOpportunityRequired'))
     return
   }
   submitting.value = true

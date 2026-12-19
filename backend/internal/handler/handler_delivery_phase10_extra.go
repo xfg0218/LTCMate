@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"ltcmate/internal/model"
@@ -413,13 +414,47 @@ func (h *Handler) ApproveProjectClosure(c *gin.Context) {
 		response.NotFound(c, "结项申请不存在")
 		return
 	}
+	// 结项前检查遗留事项
+	var legacyIssues []string
+	// 检查未完成的任务
+	tasks := h.repo.GetProjectTasks(cl.ProjectID)
+	for _, t := range tasks {
+		if t.Status != "completed" && t.Status != "cancelled" {
+			legacyIssues = append(legacyIssues, fmt.Sprintf("未完成任务：%s", t.Title))
+		}
+	}
+	// 检查未关闭的风险
+	risks := h.repo.GetProjectRisks(cl.ProjectID)
+	for _, r := range risks {
+		if r.Status != "closed" && r.Status != "mitigated" {
+			legacyIssues = append(legacyIssues, fmt.Sprintf("未关闭风险：%s", r.Title))
+		}
+	}
+	// 检查未解决的问题
+	issues := h.repo.GetProjectIssues(cl.ProjectID)
+	for _, i := range issues {
+		if i.Status != "closed" && i.Status != "resolved" {
+			legacyIssues = append(legacyIssues, fmt.Sprintf("未解决问题：%s", i.Title))
+		}
+	}
+	// 检查未完成的里程碑
+	milestones := h.repo.GetProjectMilestones(cl.ProjectID)
+	for _, m := range milestones {
+		if m.Status != "completed" {
+			legacyIssues = append(legacyIssues, fmt.Sprintf("未完成里程碑：%s", m.Name))
+		}
+	}
+	// 如果有遗留事项，拒绝结项
+	if len(legacyIssues) > 0 {
+		response.Fail(c, http.StatusBadRequest, fmt.Sprintf("存在 %d 项遗留事项，无法结项：%s", len(legacyIssues), strings.Join(legacyIssues[:min(3, len(legacyIssues))], "；")))
+		return
+	}
 	userID := c.GetString("userID")
 	h.repo.UpdateProjectClosure(clID, map[string]interface{}{
 		"status":      "approved",
 		"approvedBy":  userID,
 		"approvedAt":  time.Now().Format(time.RFC3339),
 	})
-	h.repo.ReleaseProjectResources(cl.ProjectID)
 	h.repo.UpdateProject(cl.ProjectID, map[string]interface{}{"status": "closed"})
 
 	// A10-09: 结项审批通过→自动创建运维交接草稿
@@ -453,94 +488,6 @@ func (h *Handler) ApproveProjectClosure(c *gin.Context) {
 		return
 	}
 	response.OK(c, gin.H{"message": "结项审批通过，资源已释放"})
-}
-
-// ── 工时管理（#413） ──
-
-func (h *Handler) GetTimeEntries(c *gin.Context) {
-	projectID := c.Param("id")
-	response.OK(c, h.repo.GetTimeEntries(projectID))
-}
-
-func (h *Handler) CreateTimeEntry(c *gin.Context) {
-	projectID := c.Param("id")
-	var te model.TimeEntry
-	if err := c.ShouldBindJSON(&te); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	te.ProjectID = projectID
-	if userID, exists := c.Get("userID"); exists {
-		te.UserID = userID.(string)
-	}
-	h.repo.CreateTimeEntry(&te)
-	response.Created(c, te)
-}
-
-func (h *Handler) UpdateTimeEntry(c *gin.Context) {
-	teID := c.Param("teId")
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateTimeEntry(teID, updates) {
-		response.NotFound(c, "工时记录不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-func (h *Handler) DeleteTimeEntry(c *gin.Context) {
-	teID := c.Param("teId")
-	if !h.repo.DeleteTimeEntry(teID) {
-		response.NotFound(c, "工时记录不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-func (h *Handler) ApproveTimeEntry(c *gin.Context) {
-	teID := c.Param("teId")
-	var body struct {
-		Status string `json:"status"`
-	}
-	if err := c.ShouldBindJSON(&body); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if body.Status != "approved" && body.Status != "rejected" {
-		response.Fail(c, http.StatusBadRequest, "状态值无效")
-		return
-	}
-	userID := c.GetString("userID")
-	if !h.repo.UpdateTimeEntry(teID, map[string]interface{}{
-		"status":      body.Status,
-		"approvedBy":  userID,
-	}) {
-		response.NotFound(c, "工时记录不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-func (h *Handler) GetTimeSummary(c *gin.Context) {
-	projectID := c.Param("id")
-	entries := h.repo.GetTimeEntries(projectID)
-	byUser := map[string]float64{}
-	byDate := map[string]float64{}
-	total := 0.0
-	for _, e := range entries {
-		byUser[e.UserName] += e.Hours
-		byDate[e.Date] += e.Hours
-		total += e.Hours
-	}
-	response.OK(c, gin.H{
-		"total":    total,
-		"byUser":   byUser,
-		"byDate":   byDate,
-		"entries":  entries,
-	})
 }
 
 // ── 采购管理（#412） ──

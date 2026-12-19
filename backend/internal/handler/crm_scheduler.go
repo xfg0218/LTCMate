@@ -3,6 +3,8 @@ package handler
 import (
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -42,9 +44,11 @@ func (h *Handler) RunCRMJobs() {
 	envRecycled := h.runPresalesEnvSweep()
 	approvalTimeouts := h.runApprovalTimeoutSweep()
 	followUps := h.runFollowUpReminderSweep()
-	if stalled+churned+quotEvents+bidEvents+announcements+qualAlerts+contractEvents+automated+envRecycled+approvalTimeouts+followUps > 0 {
-		log.Printf("[CRM] scheduler: stallAlerts=%d churnChanges=%d quotationEvents=%d bidEvents=%d announcements=%d qualAlerts=%d contractEvents=%d automation=%d envRecycled=%d approvalTimeouts=%d followUps=%d",
-			stalled, churned, quotEvents, bidEvents, announcements, qualAlerts, contractEvents, automated, envRecycled, approvalTimeouts, followUps)
+	reconciled := h.reconcileApprovalBusinessSweep()
+	cleaned := h.runTempFileCleanup()
+	if stalled+churned+quotEvents+bidEvents+announcements+qualAlerts+contractEvents+automated+envRecycled+approvalTimeouts+followUps+reconciled+cleaned > 0 {
+		log.Printf("[CRM] scheduler: stallAlerts=%d churnChanges=%d quotationEvents=%d bidEvents=%d announcements=%d qualAlerts=%d contractEvents=%d automation=%d envRecycled=%d approvalTimeouts=%d followUps=%d reconciled=%d tempFilesCleaned=%d",
+			stalled, churned, quotEvents, bidEvents, announcements, qualAlerts, contractEvents, automated, envRecycled, approvalTimeouts, followUps, reconciled, cleaned)
 	}
 }
 
@@ -413,7 +417,11 @@ func (h *Handler) runContractSweep() int {
 		daysLeft := int(end.Sub(now).Hours() / 24)
 		if daysLeft < 0 {
 			if ct.ExpiryRemindStage != "X" {
-				h.repo.UpdateContract(ct.ID, map[string]interface{}{"expiry_remind_stage": "X", "status": "expired"})
+				// H5 乐观条件：仅当状态仍为 signed/completed 时才置 expired，
+				// 避免覆盖 API 已推进的状态（如 terminated、completed→archived）
+				h.repo.UpdateContractWhere(ct.ID,
+					map[string]interface{}{"status": ct.Status},
+					map[string]interface{}{"expiry_remind_stage": "X", "status": "expired"})
 				count++
 				h.notifyUser(ct.OwnerID, "risk", "P2", "合同已到期",
 					fmt.Sprintf("合同「%s」已于 %s 到期，状态已置为已到期；如有续约意向请发起续约流程", ct.Name, ct.EndDate),
@@ -485,12 +493,14 @@ func (h *Handler) runQuotationSweep() int {
 
 		// 已过期：自动置为 expired
 		if daysLeft < 0 {
-			h.repo.UpdateQuotationStatus(quot.ID, "expired")
-			count++
-			h.notifyUser(quot.OwnerID, "risk", "P2", "报价已过期",
-				fmt.Sprintf("报价单「%s」已过有效期（%s），状态已置为已过期；如客户仍有意向请重新报价",
-					firstNonEmpty(quot.Title, quot.QuotNumber), quot.ValidUntil),
-				"/quotations", quot.ID, "quotation")
+			// H5 乐观条件：仅当状态仍为扫描时值才变更，避免覆盖 API 已推进的状态
+			if h.repo.UpdateQuotationStatusWhere(quot.ID, quot.Status, "expired") {
+				count++
+				h.notifyUser(quot.OwnerID, "risk", "P2", "报价已过期",
+					fmt.Sprintf("报价单「%s」已过有效期（%s），状态已置为已过期；如客户仍有意向请重新报价",
+						firstNonEmpty(quot.Title, quot.QuotNumber), quot.ValidUntil),
+					"/quotations", quot.ID, "quotation")
+			}
 			continue
 		}
 
@@ -559,7 +569,8 @@ func (h *Handler) runStageStallSweep() int {
 		if newLevel != opp.StallAlertLevel {
 			updates["stall_alert_level"] = newLevel
 		}
-		h.repo.UpdateOpportunity(opp.ID, updates)
+		// H5 乐观条件：仅当阶段未变时才写入，避免与 API 的阶段推进并发冲突
+		h.repo.UpdateOpportunityWhere(opp.ID, map[string]interface{}{"stage": opp.Stage}, updates)
 
 		// 仅在级别升级时通知（幂等防骚扰）
 		if stallLevelRank[newLevel] <= stallLevelRank[opp.StallAlertLevel] {
@@ -713,6 +724,34 @@ func (h *Handler) runFollowUpReminderSweep() int {
 
 	if count > 0 {
 		log.Printf("[CRMScheduler] follow-up reminders: %d", count)
+	}
+	return count
+}
+
+// runTempFileCleanup 清理合同解析临时文件（超过 24 小时的文件）
+func (h *Handler) runTempFileCleanup() int {
+	dir := filepath.Join("uploads", "contract-parse")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0 // 目录不存在或读取失败，静默忽略
+	}
+
+	cutoff := time.Now().Add(-24 * time.Hour)
+	count := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			path := filepath.Join(dir, entry.Name())
+			if err := os.Remove(path); err == nil {
+				count++
+			}
+		}
 	}
 	return count
 }

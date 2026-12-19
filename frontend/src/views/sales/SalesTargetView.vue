@@ -16,7 +16,7 @@
       <div class="tab-item" :class="{ active: tab === 'targets' }" @click="tab = 'targets'">{{ $t('salesTarget.targets') }}</div>
       <div class="tab-item" :class="{ active: tab === 'performances' }" @click="tab = 'performances'">{{ $t('salesTarget.performances') }}</div>
       <div class="tab-item" :class="{ active: tab === 'ranking' }" @click="tab = 'ranking'">{{ $t('salesTarget.ranking') }}</div>
-      <div class="tab-item" :class="{ active: tab === 'forecast' }" @click="tab = 'forecast'; loadForecasts()">预测 vs 目标</div>
+      <div class="tab-item" :class="{ active: tab === 'forecast' }" @click="tab = 'forecast'; loadForecasts()">{{ $t('salesTarget.forecastVsTarget') }}</div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
@@ -141,46 +141,46 @@
     <template v-if="tab === 'forecast' && !loading">
       <div class="filters-bar">
         <select v-model="forecastPeriodType" class="form-input" style="width:140px">
-          <option value="quarter">季度目标</option>
-          <option value="half_year">半年目标</option>
-          <option value="year">年度目标</option>
+          <option value="quarter">{{ $t('salesTarget.quarterlyTarget') }}</option>
+          <option value="half_year">{{ $t('salesTarget.halfYearTarget') }}</option>
+          <option value="year">{{ $t('salesTarget.yearlyTarget') }}</option>
         </select>
-        <button class="btn btn-primary" @click="loadForecasts">查询</button>
+        <button class="btn btn-primary" @click="loadForecasts">{{ $t('salesTarget.query') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>负责人</th>
-              <th>周期</th>
-              <th>收入目标</th>
-              <th>在途商机</th>
-              <th>管线金额</th>
-              <th>加权预测</th>
-              <th>预测达成率</th>
-              <th>已赢单</th>
-              <th>赢单达成率</th>
+              <th>{{ $t('salesTarget.owner') }}</th>
+              <th>{{ $t('salesTarget.period') }}</th>
+              <th>{{ $t('salesTarget.revenueTarget') }}</th>
+              <th>{{ $t('salesTarget.activeOpps') }}</th>
+              <th>{{ $t('salesTarget.pipelineAmount') }}</th>
+              <th>{{ $t('salesTarget.weightedForecast') }}</th>
+              <th>{{ $t('salesTarget.forecastAttainment') }}</th>
+              <th>{{ $t('salesTarget.closedWon') }}</th>
+              <th>{{ $t('salesTarget.wonAttainment') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="f in forecasts" :key="f.targetId">
-              <td>{{ f.userName || '（团队）' }}</td>
+              <td>{{ f.userName || $t('salesTarget.team') }}</td>
               <td><span class="badge badge-info">{{ f.period }}</span></td>
               <td>¥{{ formatAmount(f.revenueTarget) }}</td>
-              <td>{{ f.oppCount }} 个</td>
+              <td>{{ $t('salesTarget.oppCount', { count: f.oppCount }) }}</td>
               <td>¥{{ formatAmount(f.pipelineAmount) }}</td>
               <td>¥{{ formatAmount(f.weightedAmount) }}</td>
               <td>
                 <span v-if="f.weightedAchievePct !== undefined" class="badge" :class="f.weightedAchievePct >= 100 ? 'badge-success' : f.weightedAchievePct >= 60 ? 'badge-warning' : 'badge-danger'">{{ f.weightedAchievePct }}%</span>
                 <span v-else style="color:var(--text-tertiary)">—</span>
               </td>
-              <td>¥{{ formatAmount(f.wonAmount) }}（{{ f.wonCount }}单）</td>
+              <td>{{ $t('salesTarget.wonAmountCount', { amount: formatAmount(f.wonAmount), count: f.wonCount }) }}</td>
               <td>
                 <span v-if="f.wonAchievePct !== undefined" class="badge" :class="f.wonAchievePct >= 100 ? 'badge-success' : f.wonAchievePct >= 60 ? 'badge-warning' : 'badge-danger'">{{ f.wonAchievePct }}%</span>
                 <span v-else style="color:var(--text-tertiary)">—</span>
               </td>
             </tr>
-            <tr v-if="!forecasts.length"><td colspan="9" style="text-align:center;color:var(--text-tertiary)">暂无该周期的销售目标，请先在"目标"页签创建</td></tr>
+            <tr v-if="!forecasts.length"><td colspan="9" style="text-align:center;color:var(--text-tertiary)">{{ $t('salesTarget.noForecastTargets') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -348,7 +348,7 @@ function getUserName(id) {
 
 function formatAmount(val) {
   if (!val) return '0'
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) return (val / 10000).toFixed(1) + t('salesTarget.tenThousandUnit')
   return Math.round(val).toLocaleString()
 }
 
@@ -405,7 +405,7 @@ async function loadForecasts() {
     forecasts.value = res.data?.data || res.data || []
   } catch (e) {
     console.error(e)
-    toast.error('加载预测对比失败')
+    toast.error(t('salesTarget.forecastLoadFailed'))
   }
 }
 

@@ -28,7 +28,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const loading = ref(false)
 
@@ -40,8 +42,8 @@ function stageName(key) {
 
 function formatAmount(v) {
   const n = Number(v) || 0
-  if (n >= 100000000) return (n / 100000000).toFixed(1) + '亿'
-  if (n >= 10000) return (n / 10000).toFixed(1) + '万'
+  if (n >= 100000000) return (n / 100000000).toFixed(1) + t('mobile.hundredMillionUnit')
+  if (n >= 10000) return (n / 10000).toFixed(1) + t('mobile.tenThousandUnit')
   return String(n)
 }
 

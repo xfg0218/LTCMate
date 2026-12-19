@@ -27,22 +27,22 @@
         </ul>
         <!-- 安全概览 -->
         <div class="pf-security">
-          <h4 class="pf-sec-title">账户安全</h4>
+          <h4 class="pf-sec-title">{{ $t('profile.settingsView.accountSecurity') }}</h4>
           <div class="pf-sec-row">
-            <span>双因子认证 TOTP</span>
+            <span>{{ $t('profile.settingsView.totp') }}</span>
             <span class="pf-sec-state" :class="appStore.user?.totpEnabled ? 'on' : 'off'">
               {{ appStore.user?.totpEnabled ? $t('profile.totpEnabled') : $t('profile.totpNotSet') }}
             </span>
           </div>
           <div class="pf-sec-row">
-            <span>账户状态</span>
-            <span class="pf-sec-state on">正常</span>
+            <span>{{ $t('profile.settingsView.accountStatus') }}</span>
+            <span class="pf-sec-state on">{{ $t('profile.settingsView.normal') }}</span>
           </div>
           <div class="pf-sec-bar">
             <div class="pf-sec-fill" :style="{ width: securityScore + '%' }" :class="securityScore >= 80 ? 'good' : securityScore >= 40 ? 'mid' : 'low'"></div>
           </div>
           <p class="pf-sec-hint">
-            {{ appStore.user?.totpEnabled ? '安全状况良好' : '建议启用双因子认证提升账户安全' }}
+            {{ appStore.user?.totpEnabled ? $t('profile.settingsView.securityGood') : $t('profile.settingsView.enableTotpHint') }}
           </p>
         </div>
       </aside>
@@ -60,7 +60,7 @@
         <section class="pf-card">
           <header class="pf-card-h">
             <h3><span class="pf-ic">👤</span>{{ $t('profile.editInfo') }}</h3>
-            <span class="pf-card-sub">姓名 / 邮箱 / 电话将用于通知与协作</span>
+            <span class="pf-card-sub">{{ $t('profile.settingsView.contactHint') }}</span>
           </header>
           <div class="pf-grid2">
             <div class="form-group">
@@ -89,7 +89,7 @@
               <label class="form-label">{{ $t('profile.newPassword') }}</label>
               <div class="pf-pw-wrap">
                 <input class="form-input pf-pw-input" :type="showPwd ? 'text' : 'password'" v-model="form.password" />
-                <button type="button" class="pf-eye" :aria-label="showPwd ? '隐藏密码' : '显示密码'" @click="showPwd = !showPwd">{{ showPwd ? '🙈' : '👁' }}</button>
+                <button type="button" class="pf-eye" :aria-label="showPwd ? $t('profile.settingsView.hidePassword') : $t('profile.settingsView.showPassword')" @click="showPwd = !showPwd">{{ showPwd ? '🙈' : '👁' }}</button>
               </div>
               <div v-if="form.password" class="pwd-strength">
                 <div class="pwd-strength-bar">
@@ -99,13 +99,13 @@
                   {{ $t(`admin.passwordStrength.${pwdStrength.level}`) }}
                 </span>
               </div>
-              <p class="pf-policy" :class="{ ok: meetsPolicy }">≥8 位,含大小写字母与数字</p>
+              <p class="pf-policy" :class="{ ok: meetsPolicy }">{{ $t('profile.settingsView.passwordPolicy') }}</p>
             </div>
             <div class="form-group">
               <label class="form-label">{{ $t('profile.confirmPassword') }}</label>
               <input class="form-input" :type="showPwd ? 'text' : 'password'" v-model="form.confirmPassword" />
               <span v-if="passwordMismatch" class="form-error-msg">{{ $t('profile.passwordMismatch') }}</span>
-              <span v-else-if="form.confirmPassword && !passwordMismatch" class="pf-ok-msg">✓ 两次输入一致</span>
+              <span v-else-if="form.confirmPassword && !passwordMismatch" class="pf-ok-msg">✓ {{ $t('profile.settingsView.passwordsMatch') }}</span>
             </div>
           </div>
         </section>
@@ -121,14 +121,14 @@
             <p class="pf-totp-hint">{{ $t('profile.totpHint') }}</p>
             <div v-if="totpSetup.secret" class="pf-totp-setup">
               <div class="pf-totp-secret">
-                <span class="pf-totp-secret-label">密钥</span>
+                <span class="pf-totp-secret-label">{{ $t('profile.settingsView.secret') }}</span>
                 <code>{{ totpSetup.secret }}</code>
-                <button type="button" class="pf-copy" @click="copyText(totpSetup.secret, '密钥已复制')">复制</button>
+                <button type="button" class="pf-copy" @click="copyText(totpSetup.secret, 'profile.settingsView.secretCopied')">{{ $t('profile.settingsView.copy') }}</button>
               </div>
               <div class="pf-totp-secret" style="margin-top:8px">
                 <span class="pf-totp-secret-label">otpauth</span>
                 <code class="pf-totp-url">{{ totpSetup.url }}</code>
-                <button type="button" class="pf-copy" @click="copyText(totpSetup.url, '链接已复制')">复制</button>
+                <button type="button" class="pf-copy" @click="copyText(totpSetup.url, 'profile.settingsView.linkCopied')">{{ $t('profile.settingsView.copy') }}</button>
               </div>
               <p class="pf-totp-step">{{ $t('profile.totpUrlHint') }}</p>
               <div class="pf-totp-verify">
@@ -148,7 +148,7 @@
         <div class="pf-savebar" :class="{ show: dirty }">
           <span class="pf-savebar-hint">{{ dirtyHint }}</span>
           <div>
-            <button class="btn btn-outline" :disabled="saving" @click="resetForm">放弃修改</button>
+            <button class="btn btn-outline" :disabled="saving" @click="resetForm">{{ $t('profile.settingsView.discard') }}</button>
             <button class="btn btn-primary" :disabled="saving || passwordMismatch" @click="handleSave">
               {{ saving ? $t('common.saving') : $t('common.save') }}
             </button>
@@ -161,10 +161,12 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/stores/app'
 
+const { t } = useI18n()
 const appStore = useAppStore()
 const toast = useToast()
 const showPwd = ref(false)
@@ -188,7 +190,7 @@ const dirty = computed(() =>
   form.name !== initial.name || form.email !== initial.email ||
   form.phone !== initial.phone || !!form.password || !!form.confirmPassword
 )
-const dirtyHint = computed(() => form.password ? '包含未保存的新密码' : '资料有未保存的修改')
+const dirtyHint = computed(() => form.password ? t('profile.settingsView.unsavedPassword') : t('profile.settingsView.unsavedProfile'))
 function resetForm() {
   form.name = initial.name; form.email = initial.email; form.phone = initial.phone
   form.password = ''; form.confirmPassword = ''
@@ -243,8 +245,8 @@ function formatDate(dateStr) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function copyText(text, tip) {
-  navigator.clipboard?.writeText(text).then(() => toast.success(tip)).catch(() => {})
+function copyText(text, tipKey) {
+  navigator.clipboard?.writeText(text).then(() => toast.success(t(tipKey))).catch(() => {})
 }
 
 async function handleSave() {
@@ -262,13 +264,13 @@ async function handleSave() {
     appStore.user = res.data.data
     localStorage.setItem('ltc.user', JSON.stringify(appStore.user))
     initial.name = form.name; initial.email = form.email; initial.phone = form.phone
-    toast.success('个人资料更新成功')
+    toast.success(t('profile.settingsView.updated'))
     form.password = ''
     form.confirmPassword = ''
     pwdStrength.level = 'weak'
     pwdStrength.score = 0
   } catch (e) {
-    toast.error(e.response?.data?.message || '更新失败')
+    toast.error(e.response?.data?.message || t('profile.settingsView.updateFailed'))
   } finally {
     saving.value = false
   }
@@ -287,7 +289,7 @@ async function setupTotp() {
     totpSetup.secret = res.data.data.secret
     totpSetup.url = res.data.data.url
   } catch (e) {
-    toast.error(e.response?.data?.message || 'TOTP 设置失败')
+    toast.error(e.response?.data?.message || t('profile.settingsView.totpSetupFailed'))
   } finally {
     totpSaving.value = false
   }
@@ -300,12 +302,12 @@ async function verifyTotp() {
     await api.post('/auth/totp/verify', { code: totpCode.value })
     appStore.user = { ...appStore.user, totpEnabled: true }
     localStorage.setItem('ltc.user', JSON.stringify(appStore.user))
-    toast.success('双因子认证已启用')
+    toast.success(t('profile.settingsView.totpEnabled'))
     totpSetup.secret = ''
     totpSetup.url = ''
     totpCode.value = ''
   } catch (e) {
-    toast.error(e.response?.data?.message || '验证码错误')
+    toast.error(e.response?.data?.message || t('profile.settingsView.invalidCode'))
   } finally {
     totpSaving.value = false
   }

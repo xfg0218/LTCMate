@@ -188,10 +188,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const store = useDataStore()
 const toast = useToast()
 const loading = ref(false)
@@ -212,7 +214,7 @@ function statusBadge(s) {
 
 function formatAmount(val) {
   if (!val) return '0'
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) return t('oppReview.tenThousandAmount', { amount: (val / 10000).toFixed(1) })
   return Math.round(val).toLocaleString()
 }
 
@@ -263,32 +265,32 @@ function openDetail(rev) {
 
 async function submitForm() {
   if (!form.value.title) {
-    toast.error('请填写评审会主题')
+    toast.error(t('oppReview.titleRequired'))
     return
   }
   try {
     if (modal.value.isEdit) {
       await api.put(`/opportunity-reviews/${modal.value.editId}`, form.value)
-      toast.success('更新成功')
+      toast.success(t('oppReview.updated'))
     } else {
       await api.post('/opportunity-reviews', form.value)
-      toast.success('创建成功')
+      toast.success(t('oppReview.created'))
     }
     modal.value.show = false
     await loadReviews()
   } catch (e) {
-    toast.error('操作失败')
+    toast.error(t('oppReview.operationFailed'))
   }
 }
 
 async function deleteReview(rev) {
-  if (!confirm(`确定删除评审会「${rev.title}」？`)) return
+  if (!confirm(t('oppReview.deleteConfirm', { title: rev.title }))) return
   try {
     await api.delete(`/opportunity-reviews/${rev.id}`)
-    toast.success('已删除')
+    toast.success(t('oppReview.deleted'))
     await loadReviews()
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('oppReview.deleteFailed'))
   }
 }
 
@@ -301,24 +303,24 @@ async function computeForecast() {
     const res = await api.post('/revenue-forecasts/compute', { period: forecastPeriod.value })
     currentForecast.value = store._unwrap(res)
     forecastModal.value = false
-    toast.success('预测计算完成')
+    toast.success(t('oppReview.forecastComputed'))
   } catch (e) {
-    toast.error('计算失败')
+    toast.error(t('oppReview.computeFailed'))
   }
 }
 
 async function saveForecast() {
   try {
     await api.post('/revenue-forecasts', { ...currentForecast.value, period: forecastPeriod.value })
-    toast.success('预测已保存')
+    toast.success(t('oppReview.forecastSaved'))
     await loadForecasts()
   } catch (e) {
-    toast.error('保存失败')
+    toast.error(t('oppReview.saveFailed'))
   }
 }
 
 onMounted(async () => {
-  await store.fetchAll()
+  await store.ensure(['opportunities'])
   await Promise.all([loadReviews(), loadForecasts()])
 })
 

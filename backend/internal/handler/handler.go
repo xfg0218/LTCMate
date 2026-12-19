@@ -127,7 +127,7 @@ func (h *Handler) AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 		token := strings.TrimPrefix(authHeader, "Bearer ")
-		userID, err := auth.ValidateAccessToken(token)
+		userID, tokenTV, err := auth.ValidateAccessToken(token)
 		if err != nil {
 			response.FailAbort(c, http.StatusUnauthorized, "token 无效或已过期")
 			return
@@ -135,6 +135,11 @@ func (h *Handler) AuthMiddleware() gin.HandlerFunc {
 		user := h.repo.GetUserByID(userID)
 		if user == nil || user.Status != 1 {
 			response.FailAbort(c, http.StatusUnauthorized, "用户不存在或已禁用")
+			return
+		}
+		// Token 版本校验：登出/改密后 token_version 递增，旧 token 失效
+		if tokenTV != user.TokenVersion {
+			response.FailAbort(c, http.StatusUnauthorized, "token 已失效，请重新登录")
 			return
 		}
 		c.Set("userID", user.ID)
@@ -190,1303 +195,6 @@ func (h *Handler) checkParentAccess(c *gin.Context, parentTable, parentID string
 		return false
 	}
 	return true
-}
-
-// ── Route Registration ─────────────────────
-
-func (h *Handler) RegisterRoutes(r *gin.Engine) {
-	api := r.Group("/api")
-
-	// ── Public routes ──
-	api.POST("/auth/login", h.Login)
-	api.POST("/auth/refresh", h.RefreshToken)
-	api.POST("/quotations/:id/read-track", h.TrackQuotationRead) // 客户经分享链接匿名上报阅读事件（#192）
-	api.POST("/surveys/:sid/responses", h.SubmitSurveyResponse)  // 客户经分享链接匿名填卷
-
-	// ── Protected routes ──
-	auth := api.Group("")
-	auth.Use(h.AuthMiddleware())
-	auth.Use(h.AuditMiddleware())
-	{
-		auth.GET("/auth/me", h.GetUserInfo)
-		auth.PUT("/auth/me", h.UpdateUserInfo)
-		auth.GET("/auth/menus", h.GetUserMenus)
-		auth.POST("/auth/totp/setup", h.TotpSetup)
-		auth.POST("/auth/totp/verify", h.TotpVerify)
-		auth.GET("/users/lookup", h.UserLookup)
-		// 用户基础列表（审批人/负责人下拉等通用场景；密码字段 json:"-" 不外泄）
-		auth.GET("/users", h.ListUsers)
-
-		// Business routes with permission checks
-		// Lead routes
-		auth.GET("/lead-sources", h.GetLeadSources)
-		auth.GET("/lead-stages", h.GetLeadStages)
-		auth.GET("/lead-pool", h.PermMiddleware("lead:view"), h.GetPoolLeads)
-		auth.GET("/leads/check/duplicate", h.CheckLeadDuplicate)
-		auth.GET("/leads/check/fuzzy-duplicate", h.FuzzyCheckLeadDuplicate)
-		auth.GET("/leads/dedupe-scan", h.PermMiddleware("lead:view"), h.ScanLeadDuplicates)
-		auth.POST("/leads/:id/merge", h.PermMiddleware("lead:edit"), h.MergeLeads)
-		// 转介绍与伙伴推荐奖励（#8/#7）
-		auth.GET("/referral-stats", h.PermMiddleware("lead:view"), h.GetReferralStats)
-		auth.GET("/referral-rewards", h.PermMiddleware("lead:view"), h.GetReferralRewards)
-		auth.PUT("/referral-rewards/:id", h.PermMiddleware("lead:edit"), h.UpdateReferralReward)
-		// 名录管理（#9/#14）
-		auth.GET("/resource-directories", h.PermMiddleware("lead:view"), h.GetDirectories)
-		auth.POST("/resource-directories", h.PermMiddleware("lead:edit"), h.CreateDirectory)
-		auth.PUT("/resource-directories/:id", h.PermMiddleware("lead:edit"), h.UpdateDirectory)
-		auth.DELETE("/resource-directories/:id", h.PermMiddleware("lead:edit"), h.DeleteDirectory)
-		auth.GET("/resource-directories/:id/entries", h.PermMiddleware("lead:view"), h.GetDirectoryEntries)
-		auth.POST("/resource-directories/:id/entries", h.PermMiddleware("lead:edit"), h.CreateDirectoryEntry)
-		auth.POST("/resource-directories/:id/entries/import", h.PermMiddleware("lead:edit"), h.BatchImportDirectoryEntries)
-		auth.PUT("/directory-entries/:id", h.PermMiddleware("lead:edit"), h.UpdateDirectoryEntry)
-		auth.DELETE("/directory-entries/:id", h.PermMiddleware("lead:edit"), h.DeleteDirectoryEntry)
-		auth.POST("/directory-entries/:id/to-lead", h.PermMiddleware("lead:edit"), h.ConvertDirectoryEntryToLead)
-		// 外呼管理（#11）
-		auth.GET("/outbound-tasks", h.PermMiddleware("lead:view"), h.GetOutboundTasks)
-		auth.POST("/outbound-tasks", h.PermMiddleware("lead:edit"), h.CreateOutboundTask)
-		auth.PUT("/outbound-tasks/:id", h.PermMiddleware("lead:edit"), h.UpdateOutboundTask)
-		auth.DELETE("/outbound-tasks/:id", h.PermMiddleware("lead:edit"), h.DeleteOutboundTask)
-		auth.GET("/outbound-scripts", h.PermMiddleware("lead:view"), h.GetOutboundScripts)
-		auth.POST("/outbound-scripts", h.PermMiddleware("lead:edit"), h.CreateOutboundScript)
-		auth.PUT("/outbound-scripts/:id", h.PermMiddleware("lead:edit"), h.UpdateOutboundScript)
-		auth.DELETE("/outbound-scripts/:id", h.PermMiddleware("lead:edit"), h.DeleteOutboundScript)
-		auth.GET("/call-records", h.PermMiddleware("lead:view"), h.GetCallRecords)
-		auth.POST("/call-records", h.PermMiddleware("lead:edit"), h.CreateCallRecord)
-		auth.DELETE("/call-records/:id", h.PermMiddleware("lead:edit"), h.DeleteCallRecord)
-		auth.GET("/outbound-stats", h.PermMiddleware("lead:view"), h.GetOutboundStats)
-		// EDM 邮件营销（#12）
-		auth.GET("/email-templates", h.PermMiddleware("lead:view"), h.GetEmailTemplates)
-		auth.POST("/email-templates", h.PermMiddleware("lead:edit"), h.CreateEmailTemplate)
-		auth.PUT("/email-templates/:id", h.PermMiddleware("lead:edit"), h.UpdateEmailTemplate)
-		auth.DELETE("/email-templates/:id", h.PermMiddleware("lead:edit"), h.DeleteEmailTemplate)
-		auth.GET("/edm-campaigns", h.PermMiddleware("lead:view"), h.GetEdmCampaigns)
-		auth.POST("/edm-campaigns", h.PermMiddleware("lead:edit"), h.CreateEdmCampaign)
-		auth.PUT("/edm-campaigns/:id", h.PermMiddleware("lead:edit"), h.UpdateEdmCampaign)
-		auth.DELETE("/edm-campaigns/:id", h.PermMiddleware("lead:edit"), h.DeleteEdmCampaign)
-		auth.POST("/edm-campaigns/:id/send", h.PermMiddleware("lead:edit"), h.SendEdmCampaign)
-		auth.GET("/edm-campaigns/:id/deliveries", h.PermMiddleware("lead:view"), h.GetEdmCampaignDeliveries)
-		auth.POST("/edm-campaigns/:id/simulate-opens", h.PermMiddleware("lead:edit"), h.SimulateEdmOpens)
-		auth.GET("/unsubscribes", h.PermMiddleware("lead:view"), h.GetUnsubscribes)
-		auth.POST("/unsubscribes", h.PermMiddleware("lead:edit"), h.CreateUnsubscribe)
-		auth.DELETE("/unsubscribes/:id", h.PermMiddleware("lead:edit"), h.DeleteUnsubscribe)
-		// 内容营销（#2）
-		auth.GET("/content-assets", h.PermMiddleware("lead:view"), h.GetContentAssets)
-		auth.POST("/content-assets", h.PermMiddleware("lead:edit"), h.CreateContentAsset)
-		auth.PUT("/content-assets/:id", h.PermMiddleware("lead:edit"), h.UpdateContentAsset)
-		auth.DELETE("/content-assets/:id", h.PermMiddleware("lead:edit"), h.DeleteContentAsset)
-		auth.GET("/content-assets/:id/downloads", h.PermMiddleware("lead:view"), h.GetContentDownloads)
-		auth.POST("/content-assets/:id/download", h.PermMiddleware("lead:edit"), h.CreateContentDownload)
-		auth.GET("/content-stats", h.PermMiddleware("lead:view"), h.GetContentStats)
-		// 竞品客户挖掘（#13）
-		auth.GET("/competitor-profiles", h.PermMiddleware("lead:view"), h.GetCompetitorProfiles)
-		auth.POST("/competitor-profiles", h.PermMiddleware("lead:edit"), h.CreateCompetitorProfile)
-		auth.PUT("/competitor-profiles/:id", h.PermMiddleware("lead:edit"), h.UpdateCompetitorProfile)
-		auth.DELETE("/competitor-profiles/:id", h.PermMiddleware("lead:edit"), h.DeleteCompetitorProfile)
-		auth.GET("/competitor-customers", h.PermMiddleware("lead:view"), h.GetCompetitorCustomers)
-		auth.POST("/competitor-customers", h.PermMiddleware("lead:edit"), h.CreateCompetitorCustomer)
-		auth.PUT("/competitor-customers/:id", h.PermMiddleware("lead:edit"), h.UpdateCompetitorCustomer)
-		auth.DELETE("/competitor-customers/:id", h.PermMiddleware("lead:edit"), h.DeleteCompetitorCustomer)
-		auth.GET("/competitor-reaches", h.PermMiddleware("lead:view"), h.GetCompetitorReaches)
-		auth.POST("/competitor-reaches", h.PermMiddleware("lead:edit"), h.CreateCompetitorReach)
-		auth.POST("/competitor-customers/:id/to-lead", h.PermMiddleware("lead:edit"), h.ConvertCompetitorCustomerToLead)
-		// SEO/SEM 关键词台账（#3）
-		auth.GET("/seo-keywords", h.PermMiddleware("lead:view"), h.GetSeoKeywords)
-		auth.POST("/seo-keywords", h.PermMiddleware("lead:edit"), h.CreateSeoKeyword)
-		auth.PUT("/seo-keywords/:id", h.PermMiddleware("lead:edit"), h.UpdateSeoKeyword)
-		auth.DELETE("/seo-keywords/:id", h.PermMiddleware("lead:edit"), h.DeleteSeoKeyword)
-		auth.GET("/keyword-stats", h.PermMiddleware("lead:view"), h.GetKeywordStats)
-		// 广告落地页（#1）
-		auth.GET("/landing-pages", h.PermMiddleware("lead:view"), h.GetLandingPages)
-		auth.POST("/landing-pages", h.PermMiddleware("lead:edit"), h.CreateLandingPage)
-		auth.PUT("/landing-pages/:id", h.PermMiddleware("lead:edit"), h.UpdateLandingPage)
-		auth.DELETE("/landing-pages/:id", h.PermMiddleware("lead:edit"), h.DeleteLandingPage)
-		auth.GET("/landing-pages/:id/submissions", h.PermMiddleware("lead:view"), h.GetLandingSubmissions)
-		auth.POST("/landing-pages/:id/submit", h.PermMiddleware("lead:edit"), h.CreateLandingSubmission)
-		// 社媒发布台账（#10）
-		auth.GET("/social-posts", h.PermMiddleware("lead:view"), h.GetSocialPosts)
-		auth.POST("/social-posts", h.PermMiddleware("lead:edit"), h.CreateSocialPost)
-		auth.PUT("/social-posts/:id", h.PermMiddleware("lead:edit"), h.UpdateSocialPost)
-		auth.DELETE("/social-posts/:id", h.PermMiddleware("lead:edit"), h.DeleteSocialPost)
-		auth.GET("/social-stats", h.PermMiddleware("lead:view"), h.GetSocialStats)
-		// 招投标监控 L1（#15）
-		auth.GET("/bid-sources", h.PermMiddleware("lead:view"), h.GetBidSources)
-		auth.POST("/bid-sources", h.PermMiddleware("lead:edit"), h.CreateBidSource)
-		auth.PUT("/bid-sources/:id", h.PermMiddleware("lead:edit"), h.UpdateBidSource)
-		auth.DELETE("/bid-sources/:id", h.PermMiddleware("lead:edit"), h.DeleteBidSource)
-		auth.GET("/bid-monitor-results", h.PermMiddleware("lead:view"), h.GetBidMonitorResults)
-		auth.POST("/bid-monitor-results", h.PermMiddleware("lead:edit"), h.CreateBidMonitorResult)
-		auth.PUT("/bid-monitor-results/:id", h.PermMiddleware("lead:edit"), h.UpdateBidMonitorResult)
-		auth.DELETE("/bid-monitor-results/:id", h.PermMiddleware("lead:edit"), h.DeleteBidMonitorResult)
-		auth.POST("/bid-monitor-results/:id/convert", h.PermMiddleware("lead:edit"), h.ConvertBidMonitorResult)
-		// 伙伴转介绍台账（#7）
-		auth.GET("/partner-referral-ledger", h.PermMiddleware("lead:view"), h.GetPartnerReferralLedger)
-		auth.GET("/leads", h.PermMiddleware("lead:view"), h.GetLeads)
-		auth.GET("/leads/:id", h.PermMiddleware("lead:view"), h.GetLead)
-		auth.POST("/leads", h.PermMiddleware("lead:edit"), h.CreateLead)
-		auth.PUT("/leads/:id", h.PermMiddleware("lead:edit"), h.UpdateLead)
-		auth.DELETE("/leads/:id", h.PermMiddleware("lead:edit"), h.DeleteLead)
-
-		// Lead assignment & pool
-		auth.POST("/leads/:id/assign", h.PermMiddleware("lead:edit"), h.AssignLead)
-		auth.POST("/leads/:id/claim", h.PermMiddleware("lead:edit"), h.ClaimLead)
-		auth.POST("/leads/:id/reclaim", h.PermMiddleware("lead:edit"), h.ReclaimLead)
-		auth.POST("/leads/:id/score", h.PermMiddleware("lead:edit"), h.ScoreLead)
-
-		// Lead follow-ups
-		auth.POST("/leads/:id/followups", h.PermMiddleware("lead:edit"), h.CreateLeadFollowUp)
-		auth.PUT("/leads/:id/followups/:fuId", h.PermMiddleware("lead:edit"), h.UpdateLeadFollowUp)
-		auth.DELETE("/leads/:id/followups/:fuId", h.PermMiddleware("lead:edit"), h.DeleteLeadFollowUp)
-
-		// Lead conversion
-		auth.POST("/leads/:id/convert", h.PermMiddleware("lead:edit"), h.ConvertLead)
-
-		// Lead verify / clean / autocomplete
-		auth.POST("/leads/:id/verify", h.PermMiddleware("lead:edit"), h.VerifyLead)
-		auth.POST("/leads/:id/clean", h.PermMiddleware("lead:edit"), h.CleanLead)
-		auth.POST("/leads/:id/autocomplete", h.PermMiddleware("lead:edit"), h.AutoCompleteLead)
-
-		// 增量4 获客线：营销自动化（WBS 模块2，线索获取 #1-32 / 线索培育 #33-50）
-		// 营销活动（#4-6）
-		auth.GET("/campaigns", h.PermMiddleware("lead:view"), h.GetCampaigns)
-		auth.GET("/campaigns/channel-ledger", h.PermMiddleware("lead:view"), h.GetChannelLedger)
-		auth.GET("/campaigns/:id", h.PermMiddleware("lead:view"), h.GetCampaign)
-		auth.POST("/campaigns", h.PermMiddleware("lead:edit"), h.CreateCampaign)
-		auth.PUT("/campaigns/:id", h.PermMiddleware("lead:edit"), h.UpdateCampaign)
-		auth.DELETE("/campaigns/:id", h.PermMiddleware("lead:edit"), h.DeleteCampaign)
-		auth.GET("/campaigns/:id/registrations", h.PermMiddleware("lead:view"), h.GetCampaignRegistrations)
-		auth.POST("/campaigns/:id/registrations", h.PermMiddleware("lead:edit"), h.CreateCampaignRegistration)
-		auth.PUT("/campaigns/:id/registrations/:rid", h.PermMiddleware("lead:edit"), h.UpdateCampaignRegistration)
-		auth.DELETE("/campaigns/:id/registrations/:rid", h.PermMiddleware("lead:edit"), h.DeleteCampaignRegistration)
-		auth.POST("/campaigns/:id/registrations/:rid/checkin", h.PermMiddleware("lead:edit"), h.CheckinCampaignRegistration)
-		auth.POST("/campaigns/:id/import-leads", h.PermMiddleware("lead:edit"), h.ImportCampaignLeads)
-		// 营销自动化配置与规则引擎（#22/#23/#24/#31/#33/#48/#49）
-		auth.GET("/ma-config", h.PermMiddleware("lead:view"), h.GetMAConfig)
-		auth.PUT("/ma-config", h.PermMiddleware("lead:edit"), h.UpdateMAConfig)
-		auth.GET("/lead-score-rules", h.PermMiddleware("lead:view"), h.GetLeadScoreRules)
-		auth.POST("/lead-score-rules", h.PermMiddleware("lead:edit"), h.CreateLeadScoreRule)
-		auth.PUT("/lead-score-rules/:id", h.PermMiddleware("lead:edit"), h.UpdateLeadScoreRule)
-		auth.DELETE("/lead-score-rules/:id", h.PermMiddleware("lead:edit"), h.DeleteLeadScoreRule)
-		auth.POST("/leads/:id/rescore", h.PermMiddleware("lead:edit"), h.RescoreLead)
-		auth.GET("/lead-assign-rules", h.PermMiddleware("lead:view"), h.GetLeadAssignRules)
-		auth.POST("/lead-assign-rules", h.PermMiddleware("lead:edit"), h.CreateLeadAssignRule)
-		auth.PUT("/lead-assign-rules/:id", h.PermMiddleware("lead:edit"), h.UpdateLeadAssignRule)
-		auth.DELETE("/lead-assign-rules/:id", h.PermMiddleware("lead:edit"), h.DeleteLeadAssignRule)
-		// 行为追踪与评分历史（#38/#39/#47）
-		auth.GET("/leads/:id/behaviors", h.PermMiddleware("lead:view"), h.GetLeadBehaviors)
-		auth.POST("/leads/:id/behaviors", h.PermMiddleware("lead:edit"), h.RecordLeadBehavior)
-		auth.GET("/leads/:id/score-history", h.PermMiddleware("lead:view"), h.GetLeadScoreHistory)
-		// MQL / BANT-SQL / 交接（#40-44）
-		auth.POST("/leads/:id/mql/confirm", h.PermMiddleware("lead:edit"), h.ConfirmLeadMQL)
-		auth.POST("/leads/:id/bant", h.PermMiddleware("lead:edit"), h.ConfirmLeadBANT)
-		auth.GET("/lead-handoffs", h.PermMiddleware("lead:view"), h.GetLeadHandoffs)
-		auth.POST("/leads/:id/handoff", h.PermMiddleware("lead:edit"), h.CreateLeadHandoff)
-		auth.POST("/lead-handoffs/:id/accept", h.PermMiddleware("lead:edit"), h.AcceptLeadHandoff)
-		auth.POST("/lead-handoffs/:id/return", h.PermMiddleware("lead:edit"), h.ReturnLeadHandoff)
-		auth.POST("/lead-handoffs/:id/resolve", h.PermMiddleware("lead:edit"), h.ResolveLeadHandoff)
-		// 培育流程引擎与分析（#32/#45/#46）
-		auth.GET("/nurture-flows", h.PermMiddleware("lead:view"), h.GetNurtureFlows)
-		auth.POST("/nurture-flows", h.PermMiddleware("lead:edit"), h.CreateNurtureFlow)
-		auth.PUT("/nurture-flows/:id", h.PermMiddleware("lead:edit"), h.UpdateNurtureFlow)
-		auth.DELETE("/nurture-flows/:id", h.PermMiddleware("lead:edit"), h.DeleteNurtureFlow)
-		auth.POST("/nurture-flows/:id/enroll", h.PermMiddleware("lead:edit"), h.EnrollNurtureFlow)
-		auth.GET("/nurture-executions", h.PermMiddleware("lead:view"), h.GetNurtureExecutions)
-		auth.POST("/nurture-executions/:id/run", h.PermMiddleware("lead:edit"), h.RunNurtureExecution)
-		auth.GET("/nurture-analytics", h.PermMiddleware("lead:view"), h.GetNurtureAnalytics)
-		// 阶段 2 补强：培育内容库（#34）/ 冷池（#48）/ 打开模拟（#35）
-		auth.GET("/nurture-contents", h.PermMiddleware("lead:view"), h.GetNurtureContents)
-		auth.POST("/nurture-contents", h.PermMiddleware("lead:edit"), h.CreateNurtureContent)
-		auth.PUT("/nurture-contents/:id", h.PermMiddleware("lead:edit"), h.UpdateNurtureContent)
-		auth.DELETE("/nurture-contents/:id", h.PermMiddleware("lead:edit"), h.DeleteNurtureContent)
-		auth.GET("/nurture-content-stats", h.PermMiddleware("lead:view"), h.GetNurtureContentStats)
-		auth.GET("/cold-pool", h.PermMiddleware("lead:view"), h.GetColdPoolLeads)
-		auth.POST("/cold-pool/:id/revive", h.PermMiddleware("lead:edit"), h.ReviveColdLead)
-		auth.POST("/message-deliveries/simulate-opens", h.PermMiddleware("lead:edit"), h.SimulateDeliveryOpens)
-
-		// ── 增量6: 获客闭环（消息网关/触达/A-B测试/活动ROI/AI-L3）──
-		auth.GET("/campaigns/:id/roi", h.PermMiddleware("lead:view"), h.GetCampaignROI)
-		auth.GET("/message-channels", h.PermMiddleware("lead:view"), h.GetMessageChannels)
-		auth.PUT("/message-channels/:channel", h.PermMiddleware("lead:edit"), h.UpsertMessageChannel)
-		auth.POST("/message-channels/:channel/test", h.PermMiddleware("lead:edit"), h.TestMessageChannel)
-		auth.GET("/message-deliveries", h.PermMiddleware("lead:view"), h.GetMessageDeliveries)
-		auth.GET("/message-deliveries/stats", h.PermMiddleware("lead:view"), h.GetDeliveryStats)
-		auth.POST("/message-gateway/send", h.PermMiddleware("lead:edit"), h.ManualSendMessage)
-		auth.GET("/ab-tests", h.PermMiddleware("lead:view"), h.GetABTests)
-		auth.POST("/ab-tests", h.PermMiddleware("lead:edit"), h.CreateABTest)
-		auth.PUT("/ab-tests/:id", h.PermMiddleware("lead:edit"), h.UpdateABTest)
-		auth.DELETE("/ab-tests/:id", h.PermMiddleware("lead:edit"), h.DeleteABTest)
-		auth.GET("/ab-tests/:id/stats", h.PermMiddleware("lead:view"), h.GetABTestStats)
-		auth.POST("/ab-tests/:id/simulate-opens", h.PermMiddleware("lead:edit"), h.SimulateABTestOpens)
-		auth.POST("/leads/:id/ai-score", h.PermMiddleware("lead:edit"), h.AILeadScore)
-		auth.POST("/ai/nurture-content", h.PermMiddleware("lead:edit"), h.AINurtureContent)
-		// ── 增量6: 客户生命周期与赢回（RENEW-03 #486-492）──
-		auth.GET("/lifecycle/stats", h.PermMiddleware("customer:view"), h.GetLifecycleStats)
-		auth.GET("/nps/trend", h.PermMiddleware("customer:view"), h.GetNPSTrend)
-		auth.GET("/customers/:id/nps-history", h.PermMiddleware("customer:view"), h.GetCustomerNPSHistory)
-		auth.GET("/winback-plans", h.PermMiddleware("customer:view"), h.GetWinbackPlans)
-		auth.POST("/winback-plans", h.PermMiddleware("customer:edit"), h.CreateWinbackPlan)
-		auth.PUT("/winback-plans/:id", h.PermMiddleware("customer:edit"), h.UpdateWinbackPlan)
-		auth.DELETE("/winback-plans/:id", h.PermMiddleware("customer:edit"), h.DeleteWinbackPlan)
-
-		auth.GET("/customers", h.PermMiddleware("customer:view"), h.GetCustomers)
-		auth.GET("/customers/:id", h.PermMiddleware("customer:view"), h.GetCustomer)
-		auth.GET("/customers/:id/sensitive", h.PermMiddleware("customer:view"), h.RevealCustomerSensitive)
-		auth.POST("/customers", h.PermMiddleware("customer:edit"), h.CreateCustomer)
-		auth.PUT("/customers/:id", h.PermMiddleware("customer:edit"), h.UpdateCustomer)
-		auth.DELETE("/customers/:id", h.PermMiddleware("customer:edit"), h.DeleteCustomer)
-
-		auth.POST("/customers/:id/contacts", h.PermMiddleware("customer:edit"), h.CreateContact)
-		auth.PUT("/customers/:id/contacts/:contactId", h.PermMiddleware("customer:edit"), h.UpdateContact)
-		auth.DELETE("/customers/:id/contacts/:contactId", h.PermMiddleware("customer:edit"), h.DeleteContact)
-
-		auth.POST("/customers/:id/followups", h.PermMiddleware("customer:edit"), h.CreateFollowUp)
-		auth.PUT("/customers/:id/followups/:fuId", h.PermMiddleware("customer:edit"), h.UpdateFollowUp)
-
-		// Customer dedup & merge
-		auth.GET("/customers/check/duplicate", h.CheckCustomerDuplicate)
-		auth.POST("/customers/merge", h.PermMiddleware("customer:edit"), h.MergeCustomers)
-		// 客户导入导出（#56）
-		auth.GET("/customers/export", h.PermMiddleware("customer:view"), h.ExportCustomers)
-		auth.POST("/customers/import", h.PermMiddleware("customer:edit"), h.ImportCustomers)
-		auth.DELETE("/customers/:id/followups/:fuId", h.PermMiddleware("customer:edit"), h.DeleteFollowUp)
-
-		// Customer 360 portrait & health
-		auth.GET("/customers/:id/portrait", h.PermMiddleware("customer:view"), h.GetCustomerPortrait)
-		auth.POST("/customers/:id/recalc-health", h.PermMiddleware("customer:edit"), h.RecalcCustomerHealth)
-		// 工商信息自动补全（L1 规则版，MVP v2 验收场景 1）
-		auth.POST("/customers/:id/complete-registration", h.PermMiddleware("customer:edit"), h.CompleteCustomerRegistration)
-
-		// Visit records
-		auth.GET("/customers/:id/visits", h.PermMiddleware("customer:view"), h.GetVisitRecords)
-		auth.POST("/customers/:id/visits", h.PermMiddleware("customer:edit"), h.CreateVisitRecord)
-		auth.PUT("/customers/:id/visits/:vid", h.PermMiddleware("customer:edit"), h.UpdateVisitRecord)
-		auth.DELETE("/customers/:id/visits/:vid", h.PermMiddleware("customer:edit"), h.DeleteVisitRecord)
-		// Visit plans (拜访计划)
-		auth.GET("/visit-plans", h.PermMiddleware("customer:view"), h.GetVisitPlans)
-		auth.GET("/visit-plans/upcoming", h.PermMiddleware("customer:view"), h.GetUpcomingVisitPlans)
-		auth.GET("/visit-plans/:id", h.PermMiddleware("customer:view"), h.GetVisitPlan)
-		auth.POST("/visit-plans", h.PermMiddleware("customer:edit"), h.CreateVisitPlan)
-		auth.PUT("/visit-plans/:id", h.PermMiddleware("customer:edit"), h.UpdateVisitPlan)
-		auth.DELETE("/visit-plans/:id", h.PermMiddleware("customer:edit"), h.DeleteVisitPlan)
-		auth.POST("/visit-plans/:id/approve", h.PermMiddleware("customer:edit"), h.ApproveVisitPlan)
-		auth.POST("/visit-plans/:id/complete", h.PermMiddleware("customer:edit"), h.CompleteVisitPlan)
-		// 客户关怀
-		auth.GET("/customer-cares", h.PermMiddleware("customer:view"), h.GetCustomerCares)
-		auth.GET("/customer-cares/upcoming", h.PermMiddleware("customer:view"), h.GetUpcomingCustomerCares)
-		auth.GET("/customer-cares/:id", h.PermMiddleware("customer:view"), h.GetCustomerCare)
-		auth.POST("/customer-cares", h.PermMiddleware("customer:edit"), h.CreateCustomerCare)
-		auth.PUT("/customer-cares/:id", h.PermMiddleware("customer:edit"), h.UpdateCustomerCare)
-		auth.DELETE("/customer-cares/:id", h.PermMiddleware("customer:edit"), h.DeleteCustomerCare)
-		auth.POST("/customer-cares/:id/complete", h.PermMiddleware("customer:edit"), h.CompleteCustomerCare)
-
-		// ── 阶段三补强：客户团队(#58)/价值CLV(#80)/分群(#82)/流失预警(#84) ──
-		auth.GET("/customers/:id/team", h.PermMiddleware("customer:view"), h.GetCustomerTeam)
-		auth.POST("/customers/:id/team", h.PermMiddleware("customer:edit"), h.AddCustomerTeamMember)
-		auth.DELETE("/customers/:id/team/:mid", h.PermMiddleware("customer:edit"), h.RemoveCustomerTeamMember)
-		auth.GET("/customers/:id/value", h.PermMiddleware("customer:view"), h.GetCustomerValue)
-		auth.POST("/customers/:id/refresh-churn", h.PermMiddleware("customer:edit"), h.RefreshCustomerChurn)
-		// 注意：以下两条不能挂在 /customers/* 下（与 /customers/:id 通配冲突）
-		auth.GET("/customer-value-ranking", h.PermMiddleware("customer:view"), h.GetCustomerValueRanking)
-		auth.GET("/customer-churn-alerts", h.PermMiddleware("customer:view"), h.GetCustomerChurnAlerts)
-		auth.GET("/customer-segments", h.PermMiddleware("customer:view"), h.GetCustomerSegments)
-		auth.GET("/customer-segments/:id/members", h.PermMiddleware("customer:view"), h.GetSegmentMembers)
-		auth.POST("/customer-segments", h.PermMiddleware("customer:edit"), h.CreateCustomerSegment)
-		auth.PUT("/customer-segments/:id", h.PermMiddleware("customer:edit"), h.UpdateCustomerSegment)
-		auth.DELETE("/customer-segments/:id", h.PermMiddleware("customer:edit"), h.DeleteCustomerSegment)
-
-		// ── 阶段3 补强：附件/合并/关键人/完善度/情报/行业树/标签/互访/邀请/自动化 ──
-		auth.POST("/attachments/upload", h.PermMiddleware("customer:edit"), h.UploadAttachment)
-		auth.GET("/attachments", h.PermMiddleware("customer:view"), h.ListAttachments)
-		auth.GET("/attachments/:id/download", h.PermMiddleware("customer:view"), h.DownloadAttachment)
-		auth.DELETE("/attachments/:id", h.PermMiddleware("customer:edit"), h.DeleteAttachment)
-
-		auth.POST("/customers/:id/merge", h.PermMiddleware("customer:edit"), h.MergeCustomerInto)
-		auth.GET("/customers/:id/key-contacts", h.PermMiddleware("customer:view"), h.GetKeyContactCoverage)
-		auth.POST("/customers/:id/contacts/:contactId/toggle-role", h.PermMiddleware("customer:edit"), h.ToggleContactRole)
-		auth.GET("/customers/:id/contact-change-logs", h.PermMiddleware("customer:view"), h.GetContactChangeLogs)
-		auth.GET("/customers/:id/completeness", h.PermMiddleware("customer:view"), h.GetCustomerCompleteness)
-		auth.POST("/customers/:id/tags", h.PermMiddleware("customer:edit"), h.ApplyCustomerTags)
-
-		auth.GET("/competitor-intels", h.PermMiddleware("lead:view"), h.GetCompetitorIntels)
-		auth.POST("/competitor-intels", h.PermMiddleware("lead:edit"), h.CreateCompetitorIntel)
-		auth.PUT("/competitor-intels/:id", h.PermMiddleware("lead:edit"), h.UpdateCompetitorIntel)
-		auth.DELETE("/competitor-intels/:id", h.PermMiddleware("lead:edit"), h.DeleteCompetitorIntel)
-		auth.GET("/competitor-win-loss", h.PermMiddleware("lead:view"), h.GetCompetitorWinLoss)
-
-		auth.GET("/industry-tree", h.PermMiddleware("customer:view"), h.GetIndustryTree)
-		auth.POST("/industry-tree", h.PermMiddleware("customer:edit"), h.CreateIndustryNode)
-		auth.PUT("/industry-tree/:id", h.PermMiddleware("customer:edit"), h.UpdateIndustryNode)
-		auth.DELETE("/industry-tree/:id", h.PermMiddleware("customer:edit"), h.DeleteIndustryNode)
-
-		auth.GET("/tags", h.PermMiddleware("customer:view"), h.GetTags)
-		auth.POST("/tags", h.PermMiddleware("customer:edit"), h.CreateTag)
-		auth.PUT("/tags/:id", h.PermMiddleware("customer:edit"), h.UpdateTag)
-		auth.DELETE("/tags/:id", h.PermMiddleware("customer:edit"), h.DeleteTag)
-
-		auth.GET("/executive-visits", h.PermMiddleware("customer:view"), h.GetExecutiveVisits)
-		auth.POST("/executive-visits", h.PermMiddleware("customer:edit"), h.CreateExecutiveVisit)
-		auth.PUT("/executive-visits/:id", h.PermMiddleware("customer:edit"), h.UpdateExecutiveVisit)
-		auth.DELETE("/executive-visits/:id", h.PermMiddleware("customer:edit"), h.DeleteExecutiveVisit)
-
-		auth.GET("/event-invitations", h.PermMiddleware("customer:view"), h.GetEventInvitations)
-		auth.POST("/event-invitations", h.PermMiddleware("customer:edit"), h.CreateEventInvitation)
-		auth.PUT("/event-invitations/:id", h.PermMiddleware("customer:edit"), h.UpdateEventInvitation)
-		auth.DELETE("/event-invitations/:id", h.PermMiddleware("customer:edit"), h.DeleteEventInvitation)
-
-		auth.GET("/automation-rules", h.PermMiddleware("customer:view"), h.GetAutomationRules)
-		auth.POST("/automation-rules", h.PermMiddleware("customer:edit"), h.CreateAutomationRule)
-		auth.PUT("/automation-rules/:id", h.PermMiddleware("customer:edit"), h.UpdateAutomationRule)
-		auth.DELETE("/automation-rules/:id", h.PermMiddleware("customer:edit"), h.DeleteAutomationRule)
-		auth.GET("/automation-rule-logs", h.PermMiddleware("customer:view"), h.GetAutomationRuleLogs)
-		auth.POST("/automation-rules/run", h.PermMiddleware("customer:edit"), h.RunAutomationNow)
-
-		auth.GET("/opportunities", h.PermMiddleware("opportunity:view"), h.GetOpportunities)
-		auth.GET("/opportunities/:id", h.PermMiddleware("opportunity:view"), h.GetOpportunity)
-		auth.POST("/opportunities", h.PermMiddleware("opportunity:edit"), h.CreateOpportunity)
-		auth.PUT("/opportunities/:id", h.PermMiddleware("opportunity:edit"), h.UpdateOpportunity)
-		auth.DELETE("/opportunities/:id", h.PermMiddleware("opportunity:edit"), h.DeleteOpportunity)
-		auth.POST("/opportunities/:id/stage", h.PermMiddleware("opportunity:edit"), h.MoveOpportunityStage)
-		auth.GET("/opportunity-stages", h.GetOpportunityStages)
-
-		// ── 阶段 4：赢率引擎 / 预测 vs 目标 ──
-		auth.GET("/opportunities/:id/win-rate", h.PermMiddleware("opportunity:view"), h.GetWinRateBreakdown)
-		auth.POST("/opportunities/:id/win-rate/recalc", h.PermMiddleware("opportunity:edit"), h.RecalcWinRate)
-		auth.GET("/forecasts-vs-targets", h.PermMiddleware("opportunity:view"), h.GetForecastVsTargets)
-
-		// ── BANT Assessment ──
-		auth.GET("/opportunities/:id/bant", h.PermMiddleware("opportunity:view"), h.GetBANTAssessment)
-		auth.POST("/opportunities/:id/bant", h.PermMiddleware("opportunity:edit"), h.CreateBANTAssessment)
-		auth.GET("/opportunities/:id/bant/history", h.PermMiddleware("opportunity:view"), h.GetBANTHistory)
-
-		// ── Opportunity Scores ──
-		auth.GET("/opportunities/:id/scores", h.PermMiddleware("opportunity:view"), h.GetOppScores)
-		auth.POST("/opportunities/:id/scores", h.PermMiddleware("opportunity:edit"), h.CreateOppScore)
-
-		// ── Competitors ──
-		auth.GET("/opportunities/:id/competitors", h.PermMiddleware("opportunity:view"), h.GetCompetitors)
-		auth.POST("/opportunities/:id/competitors", h.PermMiddleware("opportunity:edit"), h.CreateCompetitor)
-		auth.PUT("/opportunities/:id/competitors/:cid", h.PermMiddleware("opportunity:edit"), h.UpdateCompetitor)
-		auth.DELETE("/opportunities/:id/competitors/:cid", h.PermMiddleware("opportunity:edit"), h.DeleteCompetitor)
-
-		// ── Collaboration ──
-		auth.GET("/opportunities/:id/collaborators", h.PermMiddleware("opportunity:view"), h.GetCollaborators)
-		auth.POST("/opportunities/:id/collaborators", h.PermMiddleware("opportunity:edit"), h.AddCollaborator)
-		auth.DELETE("/opportunities/:id/collaborators/:uid", h.PermMiddleware("opportunity:edit"), h.RemoveCollaborator)
-
-		// ── Stage History ──
-		auth.GET("/opportunities/:id/stage-history", h.PermMiddleware("opportunity:view"), h.GetStageHistory)
-		auth.POST("/opportunities/:id/stage-history", h.PermMiddleware("opportunity:edit"), h.CreateStageHistory)
-
-		// ── Close Records ──
-		auth.GET("/opportunities/:id/close-records", h.PermMiddleware("opportunity:view"), h.GetCloseRecords)
-		auth.POST("/opportunities/:id/close-records", h.PermMiddleware("opportunity:edit"), h.CreateCloseRecord)
-
-		// ── Opportunity FollowUps ──
-		auth.GET("/opportunities/:id/followups", h.PermMiddleware("opportunity:view"), h.GetOppFollowUps)
-		auth.POST("/opportunities/:id/followups", h.PermMiddleware("opportunity:edit"), h.CreateOppFollowUp)
-		auth.PUT("/opportunities/:id/followups/:fid", h.PermMiddleware("opportunity:edit"), h.UpdateOppFollowUp)
-		auth.DELETE("/opportunities/:id/followups/:fid", h.PermMiddleware("opportunity:edit"), h.DeleteOppFollowUp)
-
-		// ── Resources ──
-		auth.GET("/opportunities/:id/resources", h.PermMiddleware("opportunity:view"), h.GetOppResources)
-		auth.POST("/opportunities/:id/resources", h.PermMiddleware("opportunity:edit"), h.CreateOppResource)
-		auth.PUT("/opportunities/:id/resources/:rid", h.PermMiddleware("opportunity:edit"), h.UpdateOppResource)
-		auth.DELETE("/opportunities/:id/resources/:rid", h.PermMiddleware("opportunity:edit"), h.DeleteOppResource)
-
-		// ── Requirements ──
-		auth.GET("/opportunities/:id/requirements", h.PermMiddleware("opportunity:view"), h.GetRequirements)
-		auth.POST("/opportunities/:id/requirements", h.PermMiddleware("opportunity:edit"), h.CreateRequirement)
-		auth.PUT("/opportunities/:id/requirements/:rid", h.PermMiddleware("opportunity:edit"), h.UpdateRequirement)
-		auth.DELETE("/opportunities/:id/requirements/:rid", h.PermMiddleware("opportunity:edit"), h.DeleteRequirement)
-
-		// ── Presales Tasks ──
-		auth.GET("/opportunities/:id/presales-tasks", h.PermMiddleware("opportunity:view"), h.GetPresalesTasks)
-		auth.POST("/opportunities/:id/presales-tasks", h.PermMiddleware("opportunity:edit"), h.CreatePresalesTask)
-		auth.PUT("/opportunities/:id/presales-tasks/:tid", h.PermMiddleware("opportunity:edit"), h.UpdatePresalesTask)
-		auth.DELETE("/opportunities/:id/presales-tasks/:tid", h.PermMiddleware("opportunity:edit"), h.DeletePresalesTask)
-
-		// ── Work Hours ──
-		auth.GET("/opportunities/:id/work-hours", h.PermMiddleware("opportunity:view"), h.GetWorkHours)
-		auth.POST("/opportunities/:id/work-hours", h.PermMiddleware("opportunity:edit"), h.CreateWorkHour)
-		auth.PUT("/opportunities/:id/work-hours/:wid", h.PermMiddleware("opportunity:edit"), h.UpdateWorkHour)
-		auth.DELETE("/opportunities/:id/work-hours/:wid", h.PermMiddleware("opportunity:edit"), h.DeleteWorkHour)
-
-		// ── Quotations ──
-		auth.GET("/opportunities/:id/quotations", h.PermMiddleware("opportunity:view"), h.GetQuotations)
-		auth.POST("/opportunities/:id/quotations", h.PermMiddleware("opportunity:edit"), h.CreateQuotation)
-		auth.GET("/quotations", h.PermMiddleware("opportunity:view"), h.ListAllQuotations)
-		auth.POST("/quotations", h.PermMiddleware("opportunity:edit"), h.CreateQuotation)
-		auth.GET("/quotations/:id", h.PermMiddleware("opportunity:view"), h.GetQuotation)
-		auth.PUT("/quotations/:id", h.PermMiddleware("opportunity:edit"), h.UpdateQuotation)
-		auth.DELETE("/quotations/:id", h.PermMiddleware("opportunity:edit"), h.DeleteQuotation)
-		auth.POST("/quotations/:id/status", h.PermMiddleware("opportunity:edit"), h.UpdateQuotationStatus)
-		auth.GET("/quotations/:id/items", h.PermMiddleware("opportunity:view"), h.GetQuotationItems)
-		auth.POST("/quotations/:id/items", h.PermMiddleware("opportunity:edit"), h.CreateQuotationItem)
-		auth.PUT("/quotations/:id/items/:iid", h.PermMiddleware("opportunity:edit"), h.UpdateQuotationItem)
-		auth.DELETE("/quotations/:id/items/:iid", h.PermMiddleware("opportunity:edit"), h.DeleteQuotationItem)
-		auth.GET("/quotations/:id/versions", h.PermMiddleware("opportunity:view"), h.GetQuotationVersions)
-		auth.POST("/quotations/:id/versions", h.PermMiddleware("opportunity:edit"), h.CreateQuotationVersion)
-		// ── 阶段6补强：打印版/阅读轨迹/PPT/ROI（2026-08-10） ──
-		auth.GET("/quotations/:id/pdf-html", h.PermMiddleware("opportunity:view"), h.GetQuotationPDFHTML)
-		auth.GET("/quotations/:id/read-events", h.PermMiddleware("opportunity:view"), h.GetQuotationReadEvents)
-		auth.POST("/quotations/:id/ppt-outline", h.PermMiddleware("opportunity:edit"), h.GenerateQuotationPPT)
-		auth.GET("/quotations/:id/roi-calc", h.PermMiddleware("opportunity:view"), h.GetQuotationROICalc)
-		auth.POST("/quotations/:id/roi-calc", h.PermMiddleware("opportunity:edit"), h.SaveQuotationROICalc)
-
-		// ── Cost Estimations ──
-		auth.GET("/opportunities/:id/costs", h.PermMiddleware("opportunity:view"), h.GetCostEstimations)
-		auth.POST("/opportunities/:id/costs", h.PermMiddleware("opportunity:edit"), h.CreateCostEstimation)
-		auth.PUT("/opportunities/:id/costs/:cid", h.PermMiddleware("opportunity:edit"), h.UpdateCostEstimation)
-		auth.DELETE("/opportunities/:id/costs/:cid", h.PermMiddleware("opportunity:edit"), h.DeleteCostEstimation)
-
-		// ── Negotiations ──
-		auth.GET("/opportunities/:id/negotiations", h.PermMiddleware("opportunity:view"), h.GetNegotiations)
-		auth.POST("/opportunities/:id/negotiations", h.PermMiddleware("opportunity:edit"), h.CreateNegotiation)
-		auth.PUT("/opportunities/:id/negotiations/:nid", h.PermMiddleware("opportunity:edit"), h.UpdateNegotiation)
-		auth.DELETE("/opportunities/:id/negotiations/:nid", h.PermMiddleware("opportunity:edit"), h.DeleteNegotiation)
-
-		// ── 阶段五/六补强：售前调研/方案/演示/POC/技术交流 ──
-		auth.GET("/presales-research-tasks", h.PermMiddleware("opportunity:view"), h.GetPresalesResearchTasks)
-		auth.POST("/presales-research-tasks", h.PermMiddleware("opportunity:edit"), h.CreatePresalesResearchTask)
-		auth.GET("/presales-research-tasks/:rtid", h.PermMiddleware("opportunity:view"), h.GetPresalesResearchTask)
-		auth.PUT("/presales-research-tasks/:rtid", h.PermMiddleware("opportunity:edit"), h.UpdatePresalesResearchTask)
-		auth.DELETE("/presales-research-tasks/:rtid", h.PermMiddleware("opportunity:edit"), h.DeletePresalesResearchTask)
-
-		auth.GET("/presales-research-records", h.PermMiddleware("opportunity:view"), h.GetPresalesResearchRecords)
-		auth.POST("/presales-research-records", h.PermMiddleware("opportunity:edit"), h.CreatePresalesResearchRecord)
-		auth.PUT("/presales-research-records/:rrid", h.PermMiddleware("opportunity:edit"), h.UpdatePresalesResearchRecord)
-		auth.DELETE("/presales-research-records/:rrid", h.PermMiddleware("opportunity:edit"), h.DeletePresalesResearchRecord)
-
-		auth.GET("/solutions", h.PermMiddleware("opportunity:view"), h.GetSolutions)
-		auth.POST("/solutions", h.PermMiddleware("opportunity:edit"), h.CreateSolution)
-		auth.GET("/solutions/:sid", h.PermMiddleware("opportunity:view"), h.GetSolution)
-		auth.PUT("/solutions/:sid", h.PermMiddleware("opportunity:edit"), h.UpdateSolution)
-		auth.DELETE("/solutions/:sid", h.PermMiddleware("opportunity:edit"), h.DeleteSolution)
-		auth.POST("/solutions/:sid/review", h.PermMiddleware("opportunity:edit"), h.ReviewSolution)
-		auth.POST("/solutions/:sid/status", h.PermMiddleware("opportunity:edit"), h.SubmitSolution)
-
-		auth.GET("/demos", h.PermMiddleware("opportunity:view"), h.GetDemos)
-		auth.POST("/demos", h.PermMiddleware("opportunity:edit"), h.CreateDemo)
-		auth.PUT("/demos/:did", h.PermMiddleware("opportunity:edit"), h.UpdateDemo)
-		auth.DELETE("/demos/:did", h.PermMiddleware("opportunity:edit"), h.DeleteDemo)
-
-		auth.GET("/poc-projects", h.PermMiddleware("opportunity:view"), h.GetPOCProjects)
-		auth.POST("/poc-projects", h.PermMiddleware("opportunity:edit"), h.CreatePOCProject)
-		auth.GET("/poc-projects/:pid", h.PermMiddleware("opportunity:view"), h.GetPOCProject)
-		auth.PUT("/poc-projects/:pid", h.PermMiddleware("opportunity:edit"), h.UpdatePOCProject)
-		auth.DELETE("/poc-projects/:pid", h.PermMiddleware("opportunity:edit"), h.DeletePOCProject)
-		auth.POST("/poc-projects/:pid/confirm", h.PermMiddleware("opportunity:edit"), h.ConfirmPOC)
-		auth.GET("/poc-projects/:pid/issues", h.PermMiddleware("opportunity:view"), h.GetPOCIssues)
-		auth.POST("/poc-projects/:pid/issues", h.PermMiddleware("opportunity:edit"), h.CreatePOCIssue)
-		auth.PUT("/poc-projects/:pid/issues/:iid", h.PermMiddleware("opportunity:edit"), h.UpdatePOCIssue)
-		auth.DELETE("/poc-projects/:pid/issues/:iid", h.PermMiddleware("opportunity:edit"), h.DeletePOCIssue)
-
-		auth.GET("/tech-exchanges", h.PermMiddleware("opportunity:view"), h.GetTechExchanges)
-		auth.POST("/tech-exchanges", h.PermMiddleware("opportunity:edit"), h.CreateTechExchange)
-		auth.PUT("/tech-exchanges/:teid", h.PermMiddleware("opportunity:edit"), h.UpdateTechExchange)
-		auth.DELETE("/tech-exchanges/:teid", h.PermMiddleware("opportunity:edit"), h.DeleteTechExchange)
-
-		auth.GET("/tech-questions", h.PermMiddleware("opportunity:view"), h.GetTechQuestions)
-		auth.POST("/tech-questions", h.PermMiddleware("opportunity:edit"), h.CreateTechQuestion)
-		auth.PUT("/tech-questions/:tqid", h.PermMiddleware("opportunity:edit"), h.UpdateTechQuestion)
-		auth.DELETE("/tech-questions/:tqid", h.PermMiddleware("opportunity:edit"), h.DeleteTechQuestion)
-
-		auth.POST("/opportunities/:id/requirements/baseline", h.PermMiddleware("opportunity:edit"), h.ConfirmRequirementsBaseline)
-		auth.GET("/insights/presales-cost", h.PermMiddleware("opportunity:view"), h.GetPresalesCostSummary)
-
-		// ── 阶段五补强：问卷/转写/电子签/环境/脱敏/PPT（2026-08-09） ──
-		auth.GET("/opportunities/:id/surveys", h.PermMiddleware("opportunity:view"), h.GetSurveys)
-		auth.POST("/opportunities/:id/surveys", h.PermMiddleware("opportunity:edit"), h.CreateSurvey)
-		auth.PUT("/surveys/:sid", h.PermMiddleware("opportunity:edit"), h.UpdateSurvey)
-		auth.DELETE("/surveys/:sid", h.PermMiddleware("opportunity:edit"), h.DeleteSurvey)
-		auth.POST("/surveys/:sid/publish", h.PermMiddleware("opportunity:edit"), h.PublishSurvey)
-		auth.GET("/surveys/:sid/responses", h.PermMiddleware("opportunity:view"), h.GetSurveyResponses)
-
-		auth.POST("/presales-research-records/:rrid/transcribe", h.PermMiddleware("opportunity:edit"), h.TranscribeResearchRecord)
-
-		auth.POST("/opportunities/:id/baseline-sign", h.PermMiddleware("opportunity:edit"), h.RequestBaselineSign)
-		auth.GET("/sign-records", h.PermMiddleware("opportunity:view"), h.GetSignRecords)
-		auth.POST("/sign-records/:sid/complete", h.PermMiddleware("opportunity:edit"), h.CompleteSignRecord)
-
-		auth.POST("/demos/:did/deploy-env", h.PermMiddleware("opportunity:edit"), h.DeployDemoEnv)
-		auth.POST("/demos/:did/recycle-env", h.PermMiddleware("opportunity:edit"), h.RecycleDemoEnv)
-		auth.POST("/poc-projects/:pid/deploy-env", h.PermMiddleware("opportunity:edit"), h.DeployPOCEnv)
-		auth.POST("/poc-projects/:pid/recycle-env", h.PermMiddleware("opportunity:edit"), h.RecyclePOCEnv)
-
-		auth.GET("/opportunities/:id/masked-preview", h.PermMiddleware("opportunity:view"), h.GetMaskedPreview)
-		auth.POST("/solutions/:sid/ppt-outline", h.PermMiddleware("opportunity:edit"), h.GenerateSolutionPPT)
-
-		// ── Predictions ──
-		auth.GET("/predictions", h.PermMiddleware("opportunity:view"), h.GetPredictions)
-		auth.POST("/predictions", h.PermMiddleware("opportunity:edit"), h.CreatePrediction)
-		// ── 商机评审会 ──
-		auth.GET("/opportunity-reviews", h.PermMiddleware("opportunity:view"), h.GetOpportunityReviews)
-		auth.GET("/opportunity-reviews/:id", h.PermMiddleware("opportunity:view"), h.GetOpportunityReview)
-		auth.POST("/opportunity-reviews", h.PermMiddleware("opportunity:edit"), h.CreateOpportunityReview)
-		auth.PUT("/opportunity-reviews/:id", h.PermMiddleware("opportunity:edit"), h.UpdateOpportunityReview)
-		auth.DELETE("/opportunity-reviews/:id", h.PermMiddleware("opportunity:edit"), h.DeleteOpportunityReview)
-		// ── 收入预测 ──
-		auth.GET("/revenue-forecasts", h.PermMiddleware("opportunity:view"), h.GetRevenueForecasts)
-		auth.POST("/revenue-forecasts", h.PermMiddleware("opportunity:edit"), h.SaveRevenueForecast)
-		auth.POST("/revenue-forecasts/compute", h.PermMiddleware("opportunity:view"), h.ComputeRevenueForecast)
-		auth.GET("/opportunity-analytics", h.PermMiddleware("opportunity:view"), h.GetOpportunityAnalytics)
-
-		// ── 阶段四补强：查重(#94)/价值评估(#103)/任务(#111)/伙伴(#119)/作战地图(#121)/资源协调(#117/#118) ──
-		auth.GET("/opportunities/check/duplicate", h.PermMiddleware("opportunity:view"), h.CheckOpportunityDuplicate)
-		auth.POST("/opportunities/:id/value-assessment", h.PermMiddleware("opportunity:edit"), h.SaveOpportunityValueAssessment)
-		auth.GET("/opportunities/:id/battle-map", h.PermMiddleware("opportunity:view"), h.GetBattleMap)
-		auth.PUT("/opportunities/:id/battle-map", h.PermMiddleware("opportunity:edit"), h.UpdateBattleMap)
-		auth.POST("/opportunities/:id/resources/:rid/assign", h.PermMiddleware("opportunity:edit"), h.AssignOppResource)
-		auth.POST("/opportunities/:id/resources/:rid/release", h.PermMiddleware("opportunity:edit"), h.ReleaseOppResource)
-		auth.GET("/action-tasks", h.PermMiddleware("opportunity:view"), h.GetActionTasks)
-		auth.POST("/action-tasks", h.PermMiddleware("opportunity:edit"), h.CreateActionTask)
-		auth.PUT("/action-tasks/:id", h.PermMiddleware("opportunity:edit"), h.UpdateActionTask)
-		auth.POST("/action-tasks/:id/complete", h.PermMiddleware("opportunity:edit"), h.CompleteActionTask)
-		auth.DELETE("/action-tasks/:id", h.PermMiddleware("opportunity:edit"), h.DeleteActionTask)
-		auth.GET("/partners", h.PermMiddleware("opportunity:view"), h.GetPartners)
-		auth.GET("/partners/:id", h.PermMiddleware("opportunity:view"), h.GetPartner)
-		auth.POST("/partners", h.PermMiddleware("opportunity:edit"), h.CreatePartner)
-		auth.PUT("/partners/:id", h.PermMiddleware("opportunity:edit"), h.UpdatePartner)
-		auth.DELETE("/partners/:id", h.PermMiddleware("opportunity:edit"), h.DeletePartner)
-		auth.GET("/partners/:id/commissions", h.PermMiddleware("opportunity:view"), h.GetPartnerCommissions)
-		auth.POST("/partner-commissions/:id/pay", h.PermMiddleware("opportunity:edit"), h.MarkCommissionPaid)
-
-		auth.GET("/contracts", h.PermMiddleware("contract:view"), h.GetContracts)
-		// 合同上传智能识别（新建合同前解析文件，静态路由需在 :id 之前声明）
-		auth.POST("/contracts/parse-upload", h.PermMiddleware("contract:edit"), h.ParseContractUpload)
-		auth.GET("/contracts/:id", h.PermMiddleware("contract:view"), h.GetContract)
-		auth.POST("/contracts", h.PermMiddleware("contract:edit"), h.CreateContract)
-		auth.PUT("/contracts/:id", h.PermMiddleware("contract:edit"), h.UpdateContract)
-		auth.DELETE("/contracts/:id", h.PermMiddleware("contract:edit"), h.DeleteContract)
-		auth.POST("/contracts/:id/advance", h.PermMiddleware("contract:edit"), h.AdvanceContract)
-		// 规则版审查（L1，MVP v2 验收场景 3）
-		auth.POST("/contracts/:id/rule-review", h.PermMiddleware("contract:edit"), h.RuleReviewContract)
-		auth.GET("/contracts/:id/rule-review", h.PermMiddleware("contract:view"), h.GetContractRuleReview)
-		auth.POST("/contracts/:id/compare-template", h.PermMiddleware("contract:edit"), h.CompareContractWithTemplate)
-
-		// ── Phase 1: Bidding (招投标) ──
-		auth.GET("/bid-projects", h.PermMiddleware("bidding:view"), h.GetBidProjects)
-		auth.GET("/bid-projects/:id", h.PermMiddleware("bidding:view"), h.GetBidProject)
-		auth.POST("/bid-projects", h.PermMiddleware("bidding:edit"), h.CreateBidProject)
-		auth.PUT("/bid-projects/:id", h.PermMiddleware("bidding:edit"), h.UpdateBidProject)
-		auth.DELETE("/bid-projects/:id", h.PermMiddleware("bidding:edit"), h.DeleteBidProject)
-		auth.GET("/bid-projects/:id/documents", h.PermMiddleware("bidding:view"), h.GetBidDocuments)
-		auth.POST("/bid-projects/:id/documents", h.PermMiddleware("bidding:edit"), h.CreateBidDocument)
-		auth.PUT("/bid-projects/:id/documents/:docId", h.PermMiddleware("bidding:edit"), h.UpdateBidDocument)
-		auth.DELETE("/bid-projects/:id/documents/:docId", h.PermMiddleware("bidding:edit"), h.DeleteBidDocument)
-		auth.GET("/bid-projects/:id/reviews", h.PermMiddleware("bidding:view"), h.GetBidReviews)
-		auth.POST("/bid-projects/:id/reviews", h.PermMiddleware("bidding:edit"), h.CreateBidReview)
-		auth.GET("/bid-projects/:id/guarantees", h.PermMiddleware("bidding:view"), h.GetBidGuarantees)
-		auth.POST("/bid-projects/:id/guarantees", h.PermMiddleware("bidding:edit"), h.CreateBidGuarantee)
-		auth.PUT("/bid-projects/:id/guarantees/:gid", h.PermMiddleware("bidding:edit"), h.UpdateBidGuarantee)
-		auth.GET("/bid-projects/:id/competitors", h.PermMiddleware("bidding:view"), h.GetBidCompetitors)
-		auth.POST("/bid-projects/:id/competitors", h.PermMiddleware("bidding:edit"), h.CreateBidCompetitor)
-		auth.PUT("/bid-projects/:id/competitors/:cid", h.PermMiddleware("bidding:edit"), h.UpdateBidCompetitor)
-		auth.DELETE("/bid-projects/:id/competitors/:cid", h.PermMiddleware("bidding:edit"), h.DeleteBidCompetitor)
-		auth.GET("/bid-projects/:id/opening-records", h.PermMiddleware("bidding:view"), h.GetBidOpeningRecords)
-		auth.POST("/bid-projects/:id/opening-records", h.PermMiddleware("bidding:edit"), h.CreateBidOpeningRecord)
-		// 阶段七补强：分工(#217/#218)/答疑(#220)/应标矩阵(#221/#228)/状态机(#231)/决策审批(#211)
-		auth.GET("/bid-projects/:id/tasks", h.PermMiddleware("bidding:view"), h.GetBidTasks)
-		auth.POST("/bid-projects/:id/tasks", h.PermMiddleware("bidding:edit"), h.CreateBidTask)
-		auth.PUT("/bid-tasks/:tid", h.PermMiddleware("bidding:edit"), h.UpdateBidTask)
-		auth.DELETE("/bid-tasks/:tid", h.PermMiddleware("bidding:edit"), h.DeleteBidTask)
-		auth.GET("/bid-projects/:id/questions", h.PermMiddleware("bidding:view"), h.GetBidQuestions)
-		auth.POST("/bid-projects/:id/questions", h.PermMiddleware("bidding:edit"), h.CreateBidQuestion)
-		auth.PUT("/bid-questions/:qid", h.PermMiddleware("bidding:edit"), h.UpdateBidQuestion)
-		auth.DELETE("/bid-questions/:qid", h.PermMiddleware("bidding:edit"), h.DeleteBidQuestion)
-		auth.GET("/bid-projects/:id/response-items", h.PermMiddleware("bidding:view"), h.GetBidResponseItems)
-		auth.POST("/bid-projects/:id/response-items", h.PermMiddleware("bidding:edit"), h.CreateBidResponseItem)
-		auth.PUT("/bid-response-items/:rid", h.PermMiddleware("bidding:edit"), h.UpdateBidResponseItem)
-		auth.DELETE("/bid-response-items/:rid", h.PermMiddleware("bidding:edit"), h.DeleteBidResponseItem)
-		auth.POST("/bid-projects/:id/advance", h.PermMiddleware("bidding:edit"), h.AdvanceBid)
-		auth.POST("/bid-projects/:id/submit-decision", h.PermMiddleware("bidding:submit"), h.SubmitBidDecision)
-		auth.GET("/insights/bid-stats", h.PermMiddleware("bidding:view"), h.GetBidStats)
-		// ── 阶段7补强：资质证件库（#224）/ AI 解读 / 标书 PPT（#229）/ 打印排版（#230） ──
-		auth.GET("/qualifications", h.PermMiddleware("bidding:view"), h.GetQualifications)
-		auth.POST("/qualifications", h.PermMiddleware("bidding:edit"), h.CreateQualification)
-		auth.PUT("/qualifications/:id", h.PermMiddleware("bidding:edit"), h.UpdateQualification)
-		auth.DELETE("/qualifications/:id", h.PermMiddleware("bidding:edit"), h.DeleteQualification)
-		auth.POST("/bid-projects/:id/ai-interpret", h.PermMiddleware("bidding:edit"), h.AIInterpretBid)
-		auth.GET("/bid-projects/:id/doc-outline", h.PermMiddleware("bidding:view"), h.GenerateBidDocOutline)
-		auth.GET("/bid-projects/:id/print-html", h.PermMiddleware("bidding:view"), h.GetBidDocPrintHTML)
-
-		// 阶段7 补强：业绩库检索
-		auth.GET("/performance-records", h.PermMiddleware("bidding:view"), h.GetPerformanceRecords)
-		auth.POST("/performance-records", h.PermMiddleware("bidding:edit"), h.CreatePerformanceRecord)
-		auth.PUT("/performance-records/:id", h.PermMiddleware("bidding:edit"), h.UpdatePerformanceRecord)
-		auth.DELETE("/performance-records/:id", h.PermMiddleware("bidding:edit"), h.DeletePerformanceRecord)
-		auth.POST("/performance-records/:id/verify", h.PermMiddleware("bidding:submit"), h.VerifyPerformanceRecord)
-		auth.GET("/bid-projects/:id/performance-refs", h.PermMiddleware("bidding:view"), h.GetBidPerformanceRefs)
-		auth.POST("/bid-projects/:id/performance-refs", h.PermMiddleware("bidding:edit"), h.SetBidPerformanceRefs)
-		// 阶段7 补强：人员简历库
-		auth.GET("/personnel-profiles", h.PermMiddleware("bidding:view"), h.GetPersonnelProfiles)
-		auth.POST("/personnel-profiles", h.PermMiddleware("bidding:edit"), h.CreatePersonnelProfile)
-		auth.PUT("/personnel-profiles/:id", h.PermMiddleware("bidding:edit"), h.UpdatePersonnelProfile)
-		auth.DELETE("/personnel-profiles/:id", h.PermMiddleware("bidding:edit"), h.DeletePersonnelProfile)
-		auth.GET("/bid-projects/:id/personnel", h.PermMiddleware("bidding:view"), h.GetBidPersonnel)
-		auth.POST("/bid-projects/:id/personnel", h.PermMiddleware("bidding:edit"), h.SetBidPersonnel)
-		// 阶段7 补强：联合体管理
-		auth.GET("/bid-projects/:id/consortium", h.PermMiddleware("bidding:view"), h.GetBidConsortia)
-		auth.POST("/bid-projects/:id/consortium", h.PermMiddleware("bidding:edit"), h.CreateBidConsortium)
-		auth.PUT("/bid-consortium/:cid", h.PermMiddleware("bidding:edit"), h.UpdateBidConsortium)
-		auth.DELETE("/bid-consortium/:cid", h.PermMiddleware("bidding:edit"), h.DeleteBidConsortium)
-		// 阶段7 补强：标书保密管理
-		auth.GET("/bid-projects/:id/security", h.PermMiddleware("bidding:view"), h.GetBidSecurity)
-		auth.PUT("/bid-projects/:id/security", h.PermMiddleware("bidding:edit"), h.UpdateBidSecurity)
-		// 阶段7 补强：投标纪律管理
-		auth.GET("/bid-discipline", h.PermMiddleware("bidding:view"), h.GetBidDisciplineRecords)
-		auth.POST("/bid-discipline", h.PermMiddleware("bidding:edit"), h.CreateBidDisciplineRecord)
-		auth.PUT("/bid-discipline/:did", h.PermMiddleware("bidding:edit"), h.UpdateBidDisciplineRecord)
-		auth.DELETE("/bid-discipline/:did", h.PermMiddleware("bidding:edit"), h.DeleteBidDisciplineRecord)
-		auth.GET("/bid-projects/:id/compliance-checklist", h.PermMiddleware("bidding:view"), h.GetBidComplianceChecklist)
-		auth.POST("/bid-projects/:id/compliance-checklist", h.PermMiddleware("bidding:edit"), h.InitBidComplianceChecklist)
-		auth.PUT("/bid-projects/:id/compliance-checklist/:cid", h.PermMiddleware("bidding:edit"), h.UpdateBidComplianceItem)
-		// Sprint9：投标评分系统（#57）
-		auth.GET("/bid-projects/:id/scoring-criteria", h.PermMiddleware("bidding:view"), h.GetBidScoringCriteria)
-		auth.POST("/bid-projects/:id/scoring-criteria", h.PermMiddleware("bidding:edit"), h.CreateBidScoringCriteria)
-		auth.POST("/bid-projects/:id/scores", h.PermMiddleware("bidding:edit"), h.SubmitBidScore)
-		auth.GET("/bid-projects/:id/score-summary", h.PermMiddleware("bidding:view"), h.GetBidScoreSummary)
-
-		// ── Phase 2: Contract Enhancement (合同增强) ──
-		auth.GET("/contract-templates", h.PermMiddleware("contract:view"), h.GetContractTemplates)
-		auth.POST("/contract-templates", h.PermMiddleware("contract:edit"), h.CreateContractTemplate)
-		auth.PUT("/contract-templates/:id", h.PermMiddleware("contract:edit"), h.UpdateContractTemplate)
-		auth.DELETE("/contract-templates/:id", h.PermMiddleware("contract:edit"), h.DeleteContractTemplate)
-		auth.GET("/contract-clauses", h.PermMiddleware("contract:view"), h.GetContractClauses)
-		auth.POST("/contract-clauses", h.PermMiddleware("contract:edit"), h.CreateContractClause)
-		auth.PUT("/contract-clauses/:id", h.PermMiddleware("contract:edit"), h.UpdateContractClause)
-		auth.DELETE("/contract-clauses/:id", h.PermMiddleware("contract:edit"), h.DeleteContractClause)
-		auth.GET("/contracts/:id/reviews", h.PermMiddleware("contract:view"), h.GetContractReviews)
-		auth.POST("/contracts/:id/reviews", h.PermMiddleware("contract:edit"), h.CreateContractReview)
-		auth.GET("/contracts/:id/changes", h.PermMiddleware("contract:view"), h.GetContractChanges)
-		auth.POST("/contracts/:id/changes", h.PermMiddleware("contract:edit"), h.CreateContractChange)
-		auth.PUT("/contracts/:id/changes/:chId", h.PermMiddleware("contract:edit"), h.UpdateContractChange)
-		// Sprint9：合同变更审批流（#61）
-		auth.GET("/contracts/:id/amendments", h.PermMiddleware("contract:view"), h.GetContractAmendments)
-		auth.POST("/contracts/:id/amendments", h.PermMiddleware("contract:edit"), h.CreateContractAmendment)
-		auth.POST("/contracts/:id/amendments/:aid/approve", h.PermMiddleware("contract:edit"), h.ApproveContractAmendment)
-		auth.GET("/contracts/:id/obligations", h.PermMiddleware("contract:view"), h.GetContractObligations)
-		auth.POST("/contracts/:id/obligations", h.PermMiddleware("contract:edit"), h.CreateContractObligation)
-		auth.PUT("/contracts/:id/obligations/:oid", h.PermMiddleware("contract:edit"), h.UpdateContractObligation)
-		auth.DELETE("/contracts/:id/obligations/:oid", h.PermMiddleware("contract:edit"), h.DeleteContractObligation)
-		auth.GET("/contracts/:id/payment-plans", h.PermMiddleware("contract:view"), h.GetContractPaymentPlans)
-		auth.POST("/contracts/:id/payment-plans", h.PermMiddleware("contract:edit"), h.CreateContractPaymentPlan)
-		auth.PUT("/contracts/:id/payment-plans/:pid", h.PermMiddleware("contract:edit"), h.UpdateContractPaymentPlan)
-		auth.DELETE("/contracts/:id/payment-plans/:pid", h.PermMiddleware("contract:edit"), h.DeleteContractPaymentPlan)
-		// 阶段八补强：谈判(#260-#265)/用印(#285-#287)/签署审批(#293)
-		auth.GET("/contracts/:id/negotiations", h.PermMiddleware("contract:view"), h.GetContractNegotiations)
-		auth.POST("/contracts/:id/negotiations", h.PermMiddleware("contract:edit"), h.CreateContractNegotiation)
-		auth.PUT("/contract-negotiations/:nid", h.PermMiddleware("contract:edit"), h.UpdateContractNegotiation)
-		auth.DELETE("/contract-negotiations/:nid", h.PermMiddleware("contract:edit"), h.DeleteContractNegotiation)
-		auth.GET("/contracts/:id/seals", h.PermMiddleware("contract:view"), h.GetContractSeals)
-		auth.POST("/contracts/:id/seals", h.PermMiddleware("contract:edit"), h.CreateContractSeal)
-		auth.PUT("/contract-seals/:sid", h.PermMiddleware("contract:edit"), h.UpdateContractSeal)
-		auth.DELETE("/contract-seals/:sid", h.PermMiddleware("contract:edit"), h.DeleteContractSeal)
-		// Sprint3 L3：电子签（发起/完成签署流程）
-		auth.POST("/contracts/:id/e-sign/start", h.PermMiddleware("contract:edit"), h.StartESign)
-		auth.POST("/contracts/:id/e-sign/complete", h.PermMiddleware("contract:edit"), h.CompleteESign)
-		auth.GET("/contracts/:id/e-sign/status", h.PermMiddleware("contract:view"), h.GetESignStatus)
-		auth.POST("/contracts/:id/e-sign/revoke", h.PermMiddleware("contract:edit"), h.RevokeESign)
-		auth.POST("/contracts/:id/submit-sign", h.PermMiddleware("contract:edit"), h.SubmitContractSign)
-
-		// ── Phase 3: Orders & Collection (订单回款) ──
-		auth.GET("/contracts/:id/orders", h.PermMiddleware("contract:view"), h.GetOrders)
-		auth.GET("/orders/:id", h.PermMiddleware("contract:view"), h.GetOrder)
-		auth.POST("/contracts/:id/orders", h.PermMiddleware("contract:edit"), h.CreateOrder)
-		auth.PUT("/orders/:id", h.PermMiddleware("contract:edit"), h.UpdateOrder)
-		auth.DELETE("/orders/:id", h.PermMiddleware("contract:edit"), h.DeleteOrder)
-		auth.GET("/orders/:id/items", h.PermMiddleware("contract:view"), h.GetOrderItems)
-		auth.POST("/orders/:id/items", h.PermMiddleware("contract:edit"), h.CreateOrderItem)
-		auth.PUT("/orders/:id/items/:iid", h.PermMiddleware("contract:edit"), h.UpdateOrderItem)
-		auth.DELETE("/orders/:id/items/:iid", h.PermMiddleware("contract:edit"), h.DeleteOrderItem)
-		auth.GET("/invoices", h.PermMiddleware("contract:view"), h.GetInvoices)
-		auth.GET("/invoices/:id", h.PermMiddleware("contract:view"), h.GetInvoice)
-		auth.POST("/invoices", h.PermMiddleware("contract:edit"), h.CreateInvoice)
-		auth.PUT("/invoices/:id", h.PermMiddleware("contract:edit"), h.UpdateInvoice)
-		auth.DELETE("/invoices/:id", h.PermMiddleware("contract:edit"), h.DeleteInvoice)
-		auth.GET("/contracts/:id/payments", h.PermMiddleware("contract:view"), h.GetPaymentRecords)
-		auth.POST("/contracts/:id/payments", h.PermMiddleware("contract:edit"), h.CreatePaymentRecord)
-		auth.PUT("/payments/:id", h.PermMiddleware("contract:edit"), h.UpdatePaymentRecord)
-		auth.DELETE("/payments/:id", h.PermMiddleware("contract:edit"), h.DeletePaymentRecord)
-		auth.GET("/accounts-receivable", h.PermMiddleware("contract:view"), h.GetAccountsReceivable)
-		auth.POST("/accounts-receivable", h.PermMiddleware("contract:edit"), h.CreateAccountsReceivable)
-		auth.PUT("/accounts-receivable/:id", h.PermMiddleware("contract:edit"), h.UpdateAccountsReceivable)
-
-		// ── 增量3：阶段9 订单回款闭环（handler_order_ar_phase9.go） ──
-		auth.POST("/orders/:id/submit-approval", h.PermMiddleware("contract:edit"), h.SubmitOrderApproval)
-		auth.POST("/orders/:id/recalc", h.PermMiddleware("contract:edit"), h.RecalcOrderTotals)
-		auth.POST("/orders/:id/signoff", h.PermMiddleware("contract:edit"), h.ConfirmOrderSignoff)
-		auth.POST("/invoices/:id/submit", h.PermMiddleware("contract:edit"), h.SubmitInvoiceApproval)
-		auth.POST("/invoices/:id/action", h.PermMiddleware("contract:edit"), h.ApplyInvoiceAction)
-		auth.POST("/invoices/:id/apply-profile", h.PermMiddleware("contract:edit"), h.ApplyInvoiceProfile)
-		auth.GET("/payment-plans", h.PermMiddleware("contract:view"), h.GetAllPaymentPlans)
-		auth.PUT("/payment-plans/:pid/tracking", h.PermMiddleware("contract:edit"), h.UpdatePaymentPlanTracking)
-		auth.GET("/dunning-records", h.PermMiddleware("contract:view"), h.GetDunningRecords)
-		auth.POST("/dunning-records", h.PermMiddleware("contract:edit"), h.CreateDunningRecord)
-		auth.PUT("/dunning-records/:id", h.PermMiddleware("contract:edit"), h.UpdateDunningRecord)
-		auth.DELETE("/dunning-records/:id", h.PermMiddleware("contract:edit"), h.DeleteDunningRecord)
-		auth.GET("/reconciliation-statements", h.PermMiddleware("contract:view"), h.GetReconciliationStatements)
-		auth.POST("/reconciliation-statements/generate", h.PermMiddleware("contract:edit"), h.GenerateReconciliationStatement)
-		auth.POST("/reconciliation-statements/:id/confirm", h.PermMiddleware("contract:edit"), h.ConfirmReconciliationStatement)
-		auth.DELETE("/reconciliation-statements/:id", h.PermMiddleware("contract:edit"), h.DeleteReconciliationStatement)
-		auth.GET("/bad-debts", h.PermMiddleware("contract:view"), h.GetBadDebts)
-		auth.POST("/bad-debts", h.PermMiddleware("contract:edit"), h.CreateBadDebt)
-		auth.PUT("/bad-debts/:id", h.PermMiddleware("contract:edit"), h.UpdateBadDebt)
-		auth.POST("/bad-debts/:id/review", h.PermMiddleware("contract:edit"), h.ReviewBadDebt)
-		auth.DELETE("/bad-debts/:id", h.PermMiddleware("contract:edit"), h.DeleteBadDebt)
-		auth.GET("/customers/:id/invoice-profiles", h.PermMiddleware("customer:view"), h.GetCustomerInvoiceProfiles)
-		auth.POST("/customers/:id/invoice-profiles", h.PermMiddleware("customer:edit"), h.CreateCustomerInvoiceProfile)
-		auth.PUT("/invoice-profiles/:pid", h.PermMiddleware("customer:edit"), h.UpdateCustomerInvoiceProfile)
-		auth.DELETE("/invoice-profiles/:pid", h.PermMiddleware("customer:edit"), h.DeleteCustomerInvoiceProfile)
-		auth.GET("/ar/collection-stats", h.PermMiddleware("contract:view"), h.GetCollectionStats)
-		auth.GET("/reports/product-analysis", h.PermMiddleware("contract:view"), h.GetProductAnalysis)
-		auth.GET("/reports/dashboard", h.PermMiddleware("insights:view"), h.GetDashboard)
-		auth.GET("/ar/aging-analysis", h.PermMiddleware("contract:view"), h.GetArAgingAnalysis)
-		auth.POST("/ar/recalculate-aging", h.PermMiddleware("contract:edit"), h.RecalculateArAging)
-		auth.POST("/ar/:id/collection-action", h.PermMiddleware("contract:edit"), h.AddCollectionAction)
-		auth.GET("/ar/alerts", h.PermMiddleware("contract:view"), h.GetArAlerts)
-		auth.GET("/all/orders", h.PermMiddleware("contract:view"), h.GetAllOrders)
-		auth.GET("/all/payments", h.PermMiddleware("contract:view"), h.GetAllPayments)
-		auth.GET("/all/support-tickets", h.PermMiddleware("customer:view"), h.GetAllSupportTickets)
-
-		// ── 增量4：阶段9 剩余事项（坏账计提/发货/关闭/凭证/预测） ──
-		auth.POST("/bad-debt-provisions/calculate", h.PermMiddleware("contract:edit"), h.CalculateBadDebtProvision)
-		auth.GET("/bad-debt-provisions", h.PermMiddleware("contract:view"), h.GetBadDebtProvisions)
-		auth.POST("/bad-debt-provisions/:id/approve", h.PermMiddleware("contract:edit"), h.ApproveBadDebtProvision)
-		auth.PUT("/orders/:id/shipping", h.PermMiddleware("contract:edit"), h.UpdateOrderShipping)
-		auth.POST("/orders/:id/confirm-delivery", h.PermMiddleware("contract:edit"), h.ConfirmDelivery)
-		auth.GET("/orders/:id/shipping-items", h.PermMiddleware("contract:view"), h.GetShippingItems)
-		auth.POST("/orders/:id/close", h.PermMiddleware("contract:edit"), h.CloseOrder)
-		auth.PUT("/payments/:id/evidence", h.PermMiddleware("contract:edit"), h.UpdatePaymentEvidence)
-		auth.GET("/ar/payment-forecast", h.PermMiddleware("contract:view"), h.GetPaymentForecast)
-		auth.GET("/invoices/export", h.PermMiddleware("contract:view"), h.ExportInvoices)
-		auth.GET("/accounts-receivable/export", h.PermMiddleware("contract:view"), h.ExportAR)
-
-		// ── Sprint10：Stage 9 增强（账龄趋势/客户维度/过滤/催收效果） ──
-		auth.GET("/ar/aging-trend", h.PermMiddleware("contract:view"), h.GetArAgingTrend)
-		auth.GET("/ar/aging-by-customer", h.PermMiddleware("contract:view"), h.GetArAgingByCustomer)
-		auth.GET("/invoices/filtered", h.PermMiddleware("contract:view"), h.GetInvoicesFiltered)
-		auth.GET("/ar/filtered", h.PermMiddleware("contract:view"), h.GetArFiltered)
-		auth.GET("/ar/collection-effectiveness", h.PermMiddleware("contract:view"), h.GetCollectionEffectiveness)
-
-		// ── Sprint12 AI Agent3：散落 AI 能力路由 ──
-		auth.POST("/dunning-records/:id/ai-script", h.PermMiddleware("contract:edit"), h.AIGenerateCollectionScript)
-		auth.POST("/ar/:id/ai-bad-debt", h.PermMiddleware("contract:view"), h.AIPredictBadDebt)
-		auth.POST("/orders/:id/ai-check", h.PermMiddleware("contract:view"), h.AICheckOrder)
-		auth.POST("/customers/:id/validate-tax-number", h.PermMiddleware("customer:edit"), h.ValidateTaxNumber)
-		auth.POST("/customers/:id/ai-churn", h.PermMiddleware("customer:view"), h.AIPredictChurn)
-		auth.POST("/customers/:id/ai-clv", h.PermMiddleware("customer:view"), h.AIPredictCLV)
-		auth.POST("/cases/ai-generate", h.PermMiddleware("customer:edit"), h.AIGenerateCase)
-		auth.POST("/contracts/:id/impact-analysis", h.PermMiddleware("contract:view"), h.AIImpactAnalysis)
-		// 补齐 Sprint12 缺失路由：AI 智能排程 / 知识问答 / 工单分类（此前已实现但未注册）
-		auth.POST("/projects/:id/ai-schedule", h.PermMiddleware("project:edit"), h.AIAutoSchedule)
-		auth.POST("/ai/knowledge-qa", h.PermMiddleware("project:view"), h.AIKnowledgeQA)
-		auth.POST("/support-tickets/:id/classify", h.PermMiddleware("ticket:edit"), h.ClassifySupportTicket)
-
-		// ── Phase 4: Project Delivery (项目交付) ──
-		auth.GET("/projects", h.PermMiddleware("project:view"), h.GetProjects)
-		// P2：里程碑批量端点（项目组合页性能修复，替代逐项目 N+1 请求）
-		auth.GET("/project-milestones", h.PermMiddleware("project:view"), h.GetAllProjectMilestones)
-		auth.GET("/projects/:id", h.PermMiddleware("project:view"), h.GetProject)
-		auth.POST("/projects", h.PermMiddleware("project:edit"), h.CreateProject)
-		auth.PUT("/projects/:id", h.PermMiddleware("project:edit"), h.UpdateProject)
-		auth.DELETE("/projects/:id", h.PermMiddleware("project:edit"), h.DeleteProject)
-		// Sprint3 L5：立项申请 → 立项审批流（#336/#341）；/initiation 为章程 CRUD，勿冲突
-		auth.POST("/projects/:id/initiation-approval", h.PermMiddleware("project:edit"), h.SubmitProjectInitiationApproval)
-		auth.GET("/projects/:id/members", h.PermMiddleware("project:view"), h.GetProjectMembers)
-		auth.POST("/projects/:id/members", h.PermMiddleware("project:edit"), h.CreateProjectMember)
-		auth.DELETE("/projects/:id/members/:mid", h.PermMiddleware("project:edit"), h.DeleteProjectMember)
-		auth.GET("/projects/:id/milestones", h.PermMiddleware("project:view"), h.GetProjectMilestones)
-		auth.POST("/projects/:id/milestones", h.PermMiddleware("project:edit"), h.CreateProjectMilestone)
-		auth.PUT("/projects/:id/milestones/:mid", h.PermMiddleware("project:edit"), h.UpdateProjectMilestone)
-		auth.DELETE("/projects/:id/milestones/:mid", h.PermMiddleware("project:edit"), h.DeleteProjectMilestone)
-		auth.GET("/projects/:id/tasks", h.PermMiddleware("project:view"), h.GetProjectTasks)
-		auth.POST("/projects/:id/tasks", h.PermMiddleware("project:edit"), h.CreateProjectTask)
-		auth.PUT("/projects/:id/tasks/:tid", h.PermMiddleware("project:edit"), h.UpdateProjectTask)
-		auth.DELETE("/projects/:id/tasks/:tid", h.PermMiddleware("project:edit"), h.DeleteProjectTask)
-		auth.GET("/projects/:id/deliverables", h.PermMiddleware("project:view"), h.GetProjectDeliverables)
-		auth.POST("/projects/:id/deliverables", h.PermMiddleware("project:edit"), h.CreateProjectDeliverable)
-		auth.PUT("/projects/:id/deliverables/:did", h.PermMiddleware("project:edit"), h.UpdateProjectDeliverable)
-		auth.DELETE("/projects/:id/deliverables/:did", h.PermMiddleware("project:edit"), h.DeleteProjectDeliverable)
-		auth.GET("/projects/:id/risks", h.PermMiddleware("project:view"), h.GetProjectRisks)
-		auth.POST("/projects/:id/risks", h.PermMiddleware("project:edit"), h.CreateProjectRisk)
-		auth.PUT("/projects/:id/risks/:rid", h.PermMiddleware("project:edit"), h.UpdateProjectRisk)
-		auth.DELETE("/projects/:id/risks/:rid", h.PermMiddleware("project:edit"), h.DeleteProjectRisk)
-		auth.GET("/projects/:id/issues", h.PermMiddleware("project:view"), h.GetProjectIssues)
-		auth.POST("/projects/:id/issues", h.PermMiddleware("project:edit"), h.CreateProjectIssue)
-		auth.PUT("/projects/:id/issues/:iid", h.PermMiddleware("project:edit"), h.UpdateProjectIssue)
-		auth.DELETE("/projects/:id/issues/:iid", h.PermMiddleware("project:edit"), h.DeleteProjectIssue)
-		auth.GET("/projects/:id/changes", h.PermMiddleware("project:view"), h.GetProjectChanges)
-		auth.POST("/projects/:id/changes", h.PermMiddleware("project:edit"), h.CreateProjectChange)
-		auth.PUT("/projects/:id/changes/:cid", h.PermMiddleware("project:edit"), h.UpdateProjectChange)
-		auth.GET("/projects/:id/documents", h.PermMiddleware("project:view"), h.GetProjectDocuments)
-		auth.POST("/projects/:id/documents", h.PermMiddleware("project:edit"), h.CreateProjectDocument)
-		auth.PUT("/projects/:id/documents/:did", h.PermMiddleware("project:edit"), h.UpdateProjectDocument)
-		auth.DELETE("/projects/:id/documents/:did", h.PermMiddleware("project:edit"), h.DeleteProjectDocument)
-		auth.GET("/projects/:id/acceptances", h.PermMiddleware("project:view"), h.GetProjectAcceptances)
-		auth.POST("/projects/:id/acceptances", h.PermMiddleware("project:edit"), h.CreateProjectAcceptance)
-		auth.PUT("/projects/:id/acceptances/:aid", h.PermMiddleware("project:edit"), h.UpdateProjectAcceptance)
-		auth.DELETE("/projects/:id/acceptances/:aid", h.PermMiddleware("project:edit"), h.DeleteProjectAcceptance)
-		auth.GET("/projects/:id/test-cases", h.PermMiddleware("project:view"), h.GetTestCases)
-		auth.POST("/projects/:id/test-cases", h.PermMiddleware("project:edit"), h.CreateTestCase)
-		auth.PUT("/test-cases/:id", h.PermMiddleware("project:edit"), h.UpdateTestCase)
-		auth.DELETE("/test-cases/:id", h.PermMiddleware("project:edit"), h.DeleteTestCase)
-		auth.GET("/projects/:id/bugs", h.PermMiddleware("project:view"), h.GetBugs)
-		auth.POST("/projects/:id/bugs", h.PermMiddleware("project:edit"), h.CreateBug)
-		auth.PUT("/bugs/:id", h.PermMiddleware("project:edit"), h.UpdateBug)
-		auth.DELETE("/bugs/:id", h.PermMiddleware("project:edit"), h.DeleteBug)
-		auth.GET("/projects/:id/deployments", h.PermMiddleware("project:view"), h.GetDeploymentRecords)
-		auth.POST("/projects/:id/deployments", h.PermMiddleware("project:edit"), h.CreateDeploymentRecord)
-		auth.PUT("/deployments/:id", h.PermMiddleware("project:edit"), h.UpdateDeploymentRecord)
-		auth.DELETE("/deployments/:id", h.PermMiddleware("project:edit"), h.DeleteDeploymentRecord)
-		auth.GET("/projects/:id/training", h.PermMiddleware("project:view"), h.GetTrainingRecords)
-		auth.POST("/projects/:id/training", h.PermMiddleware("project:edit"), h.CreateTrainingRecord)
-		auth.PUT("/training/:id", h.PermMiddleware("project:edit"), h.UpdateTrainingRecord)
-		auth.DELETE("/training/:id", h.PermMiddleware("project:edit"), h.DeleteTrainingRecord)
-
-		// ── Phase 5: Customer Success (售后客户成功) ──
-		auth.GET("/customers/:id/support-tickets", h.PermMiddleware("customer:view"), h.GetSupportTickets)
-		auth.GET("/support-tickets/:id", h.PermMiddleware("customer:view"), h.GetSupportTicket)
-		auth.POST("/customers/:id/support-tickets", h.PermMiddleware("customer:edit"), h.CreateSupportTicket)
-		auth.PUT("/support-tickets/:id", h.PermMiddleware("customer:edit"), h.UpdateSupportTicket)
-		auth.DELETE("/support-tickets/:id", h.PermMiddleware("customer:edit"), h.DeleteSupportTicket)
-		auth.GET("/sla-configs", h.PermMiddleware("customer:view"), h.GetSLAConfigs)
-		auth.POST("/sla-configs", h.PermMiddleware("customer:edit"), h.CreateSLAConfig)
-		auth.PUT("/sla-configs/:id", h.PermMiddleware("customer:edit"), h.UpdateSLAConfig)
-		auth.GET("/customers/:id/change-requests", h.PermMiddleware("customer:view"), h.GetChangeRequests)
-		auth.POST("/customers/:id/change-requests", h.PermMiddleware("customer:edit"), h.CreateChangeRequest)
-		auth.PUT("/change-requests/:id", h.PermMiddleware("customer:edit"), h.UpdateChangeRequest)
-		auth.GET("/customers/:id/surveys", h.PermMiddleware("customer:view"), h.GetCustomerSurveys)
-		auth.POST("/customers/:id/surveys", h.PermMiddleware("customer:edit"), h.CreateCustomerSurvey)
-		auth.GET("/knowledge-base", h.PermMiddleware("customer:view"), h.GetKBArticles)
-		auth.GET("/knowledge-base/:id", h.PermMiddleware("customer:view"), h.GetKBArticle)
-		auth.POST("/knowledge-base", h.PermMiddleware("customer:edit"), h.CreateKBArticle)
-		auth.PUT("/knowledge-base/:id", h.PermMiddleware("customer:edit"), h.UpdateKBArticle)
-		auth.DELETE("/knowledge-base/:id", h.PermMiddleware("customer:edit"), h.DeleteKBArticle)
-		auth.GET("/projects/:id/operation-logs", h.PermMiddleware("project:view"), h.GetOperationLogs)
-		auth.POST("/projects/:id/operation-logs", h.PermMiddleware("project:edit"), h.CreateOperationLog)
-		auth.PUT("/operation-logs/:id", h.PermMiddleware("project:edit"), h.UpdateOperationLog)
-		auth.GET("/projects/:id/incident-reports", h.PermMiddleware("project:view"), h.GetIncidentReports)
-		auth.POST("/projects/:id/incident-reports", h.PermMiddleware("project:edit"), h.CreateIncidentReport)
-		auth.PUT("/incident-reports/:id", h.PermMiddleware("project:edit"), h.UpdateIncidentReport)
-
-		// ── 增量5: 留存闭环（工单SLA/投诉专流/服务报告/改进/挽留/续约统计）──
-		auth.GET("/support-tickets/stats", h.PermMiddleware("ticket:view"), h.GetTicketStats)
-		auth.POST("/support-tickets/:id/respond", h.PermMiddleware("ticket:assign"), h.RespondSupportTicket)
-		auth.POST("/support-tickets/:id/verify", h.PermMiddleware("ticket:edit"), h.VerifySupportTicket)
-		auth.GET("/complaints", h.PermMiddleware("ticket:view"), h.GetComplaintTickets)
-		auth.GET("/service-reports", h.PermMiddleware("customer:view"), h.GetServiceReports)
-		auth.GET("/service-reports/:id", h.PermMiddleware("customer:view"), h.GetServiceReport)
-		auth.POST("/service-reports", h.PermMiddleware("customer:edit"), h.CreateServiceReport)
-		auth.POST("/service-reports/generate", h.PermMiddleware("customer:edit"), h.GenerateServiceReport)
-		auth.PUT("/service-reports/:id", h.PermMiddleware("customer:edit"), h.UpdateServiceReport)
-		auth.DELETE("/service-reports/:id", h.PermMiddleware("customer:edit"), h.DeleteServiceReport)
-		auth.GET("/service-improvement-plans", h.PermMiddleware("customer:view"), h.GetServiceImprovementPlans)
-		auth.POST("/service-improvement-plans", h.PermMiddleware("customer:edit"), h.CreateServiceImprovementPlan)
-		auth.PUT("/service-improvement-plans/:id", h.PermMiddleware("customer:edit"), h.UpdateServiceImprovementPlan)
-		auth.DELETE("/service-improvement-plans/:id", h.PermMiddleware("customer:edit"), h.DeleteServiceImprovementPlan)
-		auth.GET("/retention-plans", h.PermMiddleware("customer:view"), h.GetRetentionPlans)
-		auth.POST("/retention-plans", h.PermMiddleware("customer:edit"), h.CreateRetentionPlan)
-		auth.PUT("/retention-plans/:id", h.PermMiddleware("customer:edit"), h.UpdateRetentionPlan)
-		auth.DELETE("/retention-plans/:id", h.PermMiddleware("customer:edit"), h.DeleteRetentionPlan)
-		auth.GET("/renewal-alerts", h.PermMiddleware("customer:view"), h.GetRenewalAlerts)
-
-		// ── Phase 6: Renewal & Expansion (续约增购) ──
-		auth.GET("/renewal-opportunities", h.PermMiddleware("customer:view"), h.GetRenewalOpportunities)
-		auth.GET("/renewal-opportunities/stats", h.PermMiddleware("customer:view"), h.GetRenewalStats)
-		auth.GET("/renewal-opportunities/stats-trend", h.PermMiddleware("contract:view"), h.GetRenewalStatsTrend)
-		auth.GET("/renewal-opportunities/stats-by-tier", h.PermMiddleware("contract:view"), h.GetRenewalStatsByTier)
-		auth.GET("/renewal-opportunities/:id", h.PermMiddleware("customer:view"), h.GetRenewalOpportunity)
-		auth.POST("/renewal-opportunities", h.PermMiddleware("customer:edit"), h.CreateRenewalOpportunity)
-		auth.PUT("/renewal-opportunities/:id", h.PermMiddleware("customer:edit"), h.UpdateRenewalOpportunity)
-		auth.DELETE("/renewal-opportunities/:id", h.PermMiddleware("customer:edit"), h.DeleteRenewalOpportunity)
-		auth.GET("/renewal-opportunities/:id/records", h.PermMiddleware("customer:view"), h.GetRenewalRecords)
-		auth.POST("/renewal-opportunities/:id/records", h.PermMiddleware("customer:edit"), h.CreateRenewalRecord)
-		// Sprint4 L9：续约赢单 → 生成续约合同草稿（环回贯通）
-		auth.POST("/renewal-opportunities/:id/close-won", h.PermMiddleware("customer:edit"), h.CloseRenewalWon)
-		auth.GET("/upsell-opportunities", h.PermMiddleware("customer:view"), h.GetUpsellOpportunities)
-		auth.POST("/upsell-opportunities", h.PermMiddleware("customer:edit"), h.CreateUpsellOpportunity)
-		auth.PUT("/upsell-opportunities/:id", h.PermMiddleware("customer:edit"), h.UpdateUpsellOpportunity)
-		auth.DELETE("/upsell-opportunities/:id", h.PermMiddleware("customer:edit"), h.DeleteUpsellOpportunity)
-		auth.POST("/upsell-opportunities/:id/close-won", h.PermMiddleware("customer:edit"), h.CloseUpsellWon)
-		auth.GET("/cross-sell-opportunities", h.PermMiddleware("customer:view"), h.GetCrossSellOpportunities)
-		auth.POST("/cross-sell-opportunities", h.PermMiddleware("customer:edit"), h.CreateCrossSellOpportunity)
-		auth.PUT("/cross-sell-opportunities/:id", h.PermMiddleware("customer:edit"), h.UpdateCrossSellOpportunity)
-		auth.DELETE("/cross-sell-opportunities/:id", h.PermMiddleware("customer:edit"), h.DeleteCrossSellOpportunity)
-		auth.GET("/customer-expansion-records", h.PermMiddleware("customer:view"), h.GetCustomerExpansionRecords)
-		auth.POST("/customer-expansion-records", h.PermMiddleware("customer:edit"), h.CreateCustomerExpansionRecord)
-		auth.PUT("/customer-expansion-records/:id", h.PermMiddleware("customer:edit"), h.UpdateCustomerExpansionRecord)
-		auth.GET("/wallet-share-analyses", h.PermMiddleware("customer:view"), h.GetWalletShareAnalyses)
-		auth.POST("/wallet-share-analyses", h.PermMiddleware("customer:edit"), h.CreateWalletShareAnalysis)
-		auth.PUT("/wallet-share-analyses/:id", h.PermMiddleware("customer:edit"), h.UpdateWalletShareAnalysis)
-
-		// ── 贯穿性管理实践：周报/月报 (PRAC-01/02) ──
-		// 周报
-		auth.GET("/projects/:id/weekly-reports", h.PermMiddleware("project:view"), h.GetWeeklyReports)
-		auth.GET("/projects/:id/weekly-reports/auto", h.PermMiddleware("project:view"), h.AutoGenerateWeeklyReport)
-		auth.GET("/weekly-reports/:reportId", h.PermMiddleware("project:view"), h.GetWeeklyReport)
-		auth.POST("/projects/:id/weekly-reports", h.PermMiddleware("project:edit"), h.CreateWeeklyReport)
-		auth.PUT("/weekly-reports/:reportId", h.PermMiddleware("project:edit"), h.UpdateWeeklyReport)
-		auth.DELETE("/weekly-reports/:reportId", h.PermMiddleware("project:edit"), h.DeleteWeeklyReport)
-		auth.POST("/weekly-reports/:reportId/submit", h.PermMiddleware("project:edit"), h.SubmitWeeklyReport)
-		// 工作日报/周报（销售/售前/交付/售后四角色，关联客户/商机/项目/工单）
-		auth.GET("/work-reports", h.PermMiddleware("workbench:view"), h.ListWorkReports)
-		auth.GET("/work-reports/summary", h.PermMiddleware("workbench:view"), h.WorkReportSummary)
-		auth.GET("/work-reports/:id", h.PermMiddleware("workbench:view"), h.GetWorkReport)
-		auth.POST("/work-reports", h.PermMiddleware("workbench:view"), h.CreateWorkReport)
-		auth.PUT("/work-reports/:id", h.PermMiddleware("workbench:view"), h.UpdateWorkReport)
-		auth.DELETE("/work-reports/:id", h.PermMiddleware("workbench:view"), h.DeleteWorkReport)
-		auth.POST("/work-reports/:id/submit", h.PermMiddleware("workbench:view"), h.SubmitWorkReport)
-		// 月报
-		auth.GET("/projects/:id/monthly-reports", h.PermMiddleware("project:view"), h.GetMonthlyReports)
-		auth.GET("/projects/:id/monthly-reports/auto", h.PermMiddleware("project:view"), h.AutoGenerateMonthlyReport)
-		auth.GET("/monthly-reports/:reportId", h.PermMiddleware("project:view"), h.GetMonthlyReport)
-		auth.POST("/projects/:id/monthly-reports", h.PermMiddleware("project:edit"), h.CreateMonthlyReport)
-		auth.PUT("/monthly-reports/:reportId", h.PermMiddleware("project:edit"), h.UpdateMonthlyReport)
-		auth.DELETE("/monthly-reports/:reportId", h.PermMiddleware("project:edit"), h.DeleteMonthlyReport)
-		auth.POST("/monthly-reports/:reportId/submit", h.PermMiddleware("project:edit"), h.SubmitMonthlyReport)
-
-		// ── 会议管理 (PRAC-04) ──
-		auth.GET("/projects/:id/meetings", h.PermMiddleware("project:view"), h.GetMeetings)
-		auth.GET("/meetings/:meetingId", h.PermMiddleware("project:view"), h.GetMeeting)
-		auth.POST("/projects/:id/meetings", h.PermMiddleware("project:edit"), h.CreateMeeting)
-		auth.PUT("/meetings/:meetingId", h.PermMiddleware("project:edit"), h.UpdateMeeting)
-		auth.DELETE("/meetings/:meetingId", h.PermMiddleware("project:edit"), h.DeleteMeeting)
-
-		// ── 行动项 (PRAC-04) ──
-		auth.GET("/projects/:id/action-items", h.PermMiddleware("project:view"), h.GetActionItems)
-		auth.GET("/meetings/:meetingId/action-items", h.PermMiddleware("project:view"), h.GetMeetingActionItems)
-		auth.GET("/action-items/:itemId", h.PermMiddleware("project:view"), h.GetActionItem)
-		auth.POST("/meetings/:meetingId/action-items", h.PermMiddleware("project:edit"), h.CreateActionItem)
-		auth.PUT("/action-items/:itemId", h.PermMiddleware("project:edit"), h.UpdateActionItem)
-		auth.DELETE("/action-items/:itemId", h.PermMiddleware("project:edit"), h.DeleteActionItem)
-		auth.GET("/projects/:id/action-items/stats", h.PermMiddleware("project:view"), h.GetActionItemStats)
-
-		// ── 沟通计划 (PRAC-11) ──
-		auth.GET("/projects/:id/communication-plans", h.PermMiddleware("project:view"), h.GetCommunicationPlans)
-		auth.GET("/communication-plans/:planId", h.PermMiddleware("project:view"), h.GetCommunicationPlan)
-		auth.POST("/projects/:id/communication-plans", h.PermMiddleware("project:edit"), h.CreateCommunicationPlan)
-		auth.PUT("/communication-plans/:planId", h.PermMiddleware("project:edit"), h.UpdateCommunicationPlan)
-		auth.DELETE("/communication-plans/:planId", h.PermMiddleware("project:edit"), h.DeleteCommunicationPlan)
-
-		// ── 沟通记录 (PRAC-11) ──
-		auth.GET("/projects/:id/communication-records", h.PermMiddleware("project:view"), h.GetCommunicationRecords)
-		auth.GET("/communication-records/:recordId", h.PermMiddleware("project:view"), h.GetCommunicationRecord)
-		auth.POST("/projects/:id/communication-records", h.PermMiddleware("project:edit"), h.CreateCommunicationRecord)
-		auth.PUT("/communication-records/:recordId", h.PermMiddleware("project:edit"), h.UpdateCommunicationRecord)
-		auth.DELETE("/communication-records/:recordId", h.PermMiddleware("project:edit"), h.DeleteCommunicationRecord)
-
-		// ── 成本管理 (PRAC-09) ──
-		auth.GET("/projects/:id/cost-budgets", h.PermMiddleware("project:view"), h.GetCostBudgets)
-		auth.GET("/cost-budgets/:budgetId", h.PermMiddleware("project:view"), h.GetCostBudget)
-		auth.POST("/projects/:id/cost-budgets", h.PermMiddleware("project:edit"), h.CreateCostBudget)
-		auth.PUT("/cost-budgets/:budgetId", h.PermMiddleware("project:edit"), h.UpdateCostBudget)
-		auth.DELETE("/cost-budgets/:budgetId", h.PermMiddleware("project:edit"), h.DeleteCostBudget)
-
-		auth.GET("/projects/:id/cost-entries", h.PermMiddleware("project:view"), h.GetCostEntries)
-		auth.GET("/cost-entries/:entryId", h.PermMiddleware("project:view"), h.GetCostEntry)
-		auth.POST("/projects/:id/cost-entries", h.PermMiddleware("project:edit"), h.CreateCostEntry)
-		auth.PUT("/cost-entries/:entryId", h.PermMiddleware("project:edit"), h.UpdateCostEntry)
-		auth.DELETE("/cost-entries/:entryId", h.PermMiddleware("project:edit"), h.DeleteCostEntry)
-		auth.GET("/projects/:id/evm", h.PermMiddleware("project:view"), h.GetEVM)
-
-		// ── 质量管理 (PRAC-08) ──
-		auth.GET("/projects/:id/quality-checklists", h.PermMiddleware("project:view"), h.GetQualityChecklists)
-		auth.GET("/quality-checklists/:checklistId", h.PermMiddleware("project:view"), h.GetQualityChecklist)
-		auth.POST("/projects/:id/quality-checklists", h.PermMiddleware("project:edit"), h.CreateQualityChecklist)
-		auth.PUT("/quality-checklists/:checklistId", h.PermMiddleware("project:edit"), h.UpdateQualityChecklist)
-		auth.DELETE("/quality-checklists/:checklistId", h.PermMiddleware("project:edit"), h.DeleteQualityChecklist)
-
-		auth.GET("/projects/:id/stage-gate-checks", h.PermMiddleware("project:view"), h.GetStageGateChecks)
-		auth.GET("/stage-gate-checks/:checkId", h.PermMiddleware("project:view"), h.GetStageGateCheck)
-		auth.POST("/projects/:id/stage-gate-checks", h.PermMiddleware("project:edit"), h.CreateStageGateCheck)
-		auth.PUT("/stage-gate-checks/:checkId", h.PermMiddleware("project:edit"), h.UpdateStageGateCheck)
-		auth.PUT("/stage-gate-checks/:checkId/qa-approve", h.PermMiddleware("project:edit"), h.QAApproveStageGateCheck)
-		auth.PUT("/stage-gate-checks/:checkId/pm-approve", h.PermMiddleware("project:edit"), h.PMApproveStageGateCheck)
-		auth.DELETE("/stage-gate-checks/:checkId", h.PermMiddleware("project:edit"), h.DeleteStageGateCheck)
-
-		auth.GET("/projects/:id/quality-metrics", h.PermMiddleware("project:view"), h.GetQualityMetrics)
-		auth.GET("/quality-metrics/:metricId", h.PermMiddleware("project:view"), h.GetQualityMetric)
-		auth.POST("/projects/:id/quality-metrics", h.PermMiddleware("project:edit"), h.CreateQualityMetric)
-		auth.PUT("/quality-metrics/:metricId", h.PermMiddleware("project:edit"), h.UpdateQualityMetric)
-		auth.DELETE("/quality-metrics/:metricId", h.PermMiddleware("project:edit"), h.DeleteQualityMetric)
-
-		// ── 变更管理增强(CCB) (PRAC-07) ──
-		auth.GET("/changes/:changeId/impact-analysis", h.PermMiddleware("project:view"), h.GetChangeImpactAnalysis)
-		auth.POST("/changes/:changeId/impact-analysis", h.PermMiddleware("project:edit"), h.CreateChangeImpactAnalysis)
-		auth.PUT("/impact-analyses/:analysisId", h.PermMiddleware("project:edit"), h.UpdateChangeImpactAnalysis)
-		auth.DELETE("/impact-analyses/:analysisId", h.PermMiddleware("project:edit"), h.DeleteChangeImpactAnalysis)
-
-		auth.GET("/changes/:changeId/ccb-records", h.PermMiddleware("project:view"), h.GetCCBApprovalRecords)
-		auth.GET("/ccb-records/:recordId", h.PermMiddleware("project:view"), h.GetCCBApprovalRecord)
-		auth.POST("/changes/:changeId/ccb-records", h.PermMiddleware("project:edit"), h.CreateCCBApprovalRecord)
-		auth.PUT("/ccb-records/:recordId", h.PermMiddleware("project:edit"), h.UpdateCCBApprovalRecord)
-		auth.DELETE("/ccb-records/:recordId", h.PermMiddleware("project:edit"), h.DeleteCCBApprovalRecord)
-
-		auth.GET("/changes/:changeId/implementation-tasks", h.PermMiddleware("project:view"), h.GetChangeImplementationTasks)
-		auth.GET("/implementation-tasks/:taskId", h.PermMiddleware("project:view"), h.GetChangeImplementationTask)
-		auth.POST("/changes/:changeId/implementation-tasks", h.PermMiddleware("project:edit"), h.CreateChangeImplementationTask)
-		auth.PUT("/implementation-tasks/:taskId", h.PermMiddleware("project:edit"), h.UpdateChangeImplementationTask)
-		auth.DELETE("/implementation-tasks/:taskId", h.PermMiddleware("project:edit"), h.DeleteChangeImplementationTask)
-
-		// ── 资源管理 (PRAC-12) ──
-		auth.GET("/projects/:id/resource-allocations", h.PermMiddleware("project:view"), h.GetResourceAllocations)
-		auth.GET("/resource-allocations/:allocId", h.PermMiddleware("project:view"), h.GetResourceAllocation)
-		auth.POST("/projects/:id/resource-allocations", h.PermMiddleware("project:edit"), h.CreateResourceAllocation)
-		auth.PUT("/resource-allocations/:allocId", h.PermMiddleware("project:edit"), h.UpdateResourceAllocation)
-		auth.DELETE("/resource-allocations/:allocId", h.PermMiddleware("project:edit"), h.DeleteResourceAllocation)
-		auth.GET("/users/:userId/resource-utilization", h.PermMiddleware("project:view"), h.GetResourceUtilization)
-
-		auth.GET("/users/:userId/resource-calendar", h.PermMiddleware("project:view"), h.GetResourceCalendar)
-		auth.POST("/users/:userId/resource-calendar", h.PermMiddleware("project:edit"), h.CreateResourceCalendar)
-		auth.PUT("/resource-calendar/:calId", h.PermMiddleware("project:edit"), h.UpdateResourceCalendar)
-		auth.DELETE("/resource-calendar/:calId", h.PermMiddleware("project:edit"), h.DeleteResourceCalendar)
-
-		auth.GET("/users/:userId/skills", h.PermMiddleware("project:view"), h.GetSkillMatrix)
-		auth.GET("/skills/category/:category", h.PermMiddleware("project:view"), h.GetSkillMatrixByCategory)
-		auth.GET("/skills/:skillId", h.PermMiddleware("project:view"), h.GetSkillMatrixItem)
-		auth.POST("/users/:userId/skills", h.PermMiddleware("project:edit"), h.CreateSkillMatrix)
-		auth.PUT("/skills/:skillId", h.PermMiddleware("project:edit"), h.UpdateSkillMatrix)
-		auth.DELETE("/skills/:skillId", h.PermMiddleware("project:edit"), h.DeleteSkillMatrix)
-
-		// ── 模板管理 (PRAC-10) ──
-		auth.GET("/document-templates", h.PermMiddleware("project:view"), h.GetDocumentTemplates)
-		auth.GET("/document-templates/:templateId", h.PermMiddleware("project:view"), h.GetDocumentTemplate)
-		auth.POST("/document-templates", h.PermMiddleware("project:edit"), h.CreateDocumentTemplate)
-		auth.PUT("/document-templates/:templateId", h.PermMiddleware("project:edit"), h.UpdateDocumentTemplate)
-		auth.DELETE("/document-templates/:templateId", h.PermMiddleware("project:edit"), h.DeleteDocumentTemplate)
-
-		// ── 知识库增强 (PRAC-03) ──
-		auth.GET("/case-studies", h.PermMiddleware("project:view"), h.GetCaseStudies)
-		auth.GET("/case-studies/:caseId", h.PermMiddleware("project:view"), h.GetCaseStudy)
-		auth.POST("/case-studies", h.PermMiddleware("project:edit"), h.CreateCaseStudy)
-		auth.PUT("/case-studies/:caseId", h.PermMiddleware("project:edit"), h.UpdateCaseStudy)
-		auth.DELETE("/case-studies/:caseId", h.PermMiddleware("project:edit"), h.DeleteCaseStudy)
-
-		auth.GET("/projects/:id/lessons-learned", h.PermMiddleware("project:view"), h.GetLessonsLearned)
-		auth.GET("/lessons-learned/:lessonId", h.PermMiddleware("project:view"), h.GetLessonsLearnedItem)
-		auth.POST("/projects/:id/lessons-learned", h.PermMiddleware("project:edit"), h.CreateLessonsLearned)
-		auth.PUT("/lessons-learned/:lessonId", h.PermMiddleware("project:edit"), h.UpdateLessonsLearned)
-		auth.DELETE("/lessons-learned/:lessonId", h.PermMiddleware("project:edit"), h.DeleteLessonsLearned)
-
-		auth.GET("/projects/:id/performance-reviews", h.PermMiddleware("project:view"), h.GetPerformanceReviews)
-		auth.GET("/performance-reviews/:reviewId", h.PermMiddleware("project:view"), h.GetPerformanceReview)
-		auth.POST("/projects/:id/performance-reviews", h.PermMiddleware("project:edit"), h.CreatePerformanceReview)
-		auth.PUT("/performance-reviews/:reviewId", h.PermMiddleware("project:edit"), h.UpdatePerformanceReview)
-		auth.DELETE("/performance-reviews/:reviewId", h.PermMiddleware("project:edit"), h.DeletePerformanceReview)
-
-		// Product Catalog
-		auth.GET("/products", h.PermMiddleware("project:view"), h.GetProducts)
-		auth.GET("/products/:productId", h.PermMiddleware("project:view"), h.GetProduct)
-		auth.POST("/products", h.PermMiddleware("project:edit"), h.CreateProduct)
-		auth.PUT("/products/:productId", h.PermMiddleware("project:edit"), h.UpdateProduct)
-		auth.DELETE("/products/:productId", h.PermMiddleware("project:edit"), h.DeleteProduct)
-
-		// ── P1: AI 能力集成基础层 ──
-		// AI 服务商配置与任务审计:仅管理员可访问(此前 project:view 会被 member/customer 角色持有,密钥外泄)
-		auth.GET("/ai-providers", h.AdminMiddleware(), h.GetAIProviders)
-		auth.GET("/ai-providers/:providerId", h.AdminMiddleware(), h.GetAIProvider)
-		auth.POST("/ai-providers", h.AdminMiddleware(), h.CreateAIProvider)
-		auth.PUT("/ai-providers/:providerId", h.AdminMiddleware(), h.UpdateAIProvider)
-		auth.DELETE("/ai-providers/:providerId", h.AdminMiddleware(), h.DeleteAIProvider)
-		auth.POST("/ai-providers/:providerId/test", h.AdminMiddleware(), h.TestAIProvider)
-		auth.GET("/ai-tasks", h.AdminMiddleware(), h.GetAITasks)
-		auth.GET("/ai-tasks/:taskId", h.AdminMiddleware(), h.GetAITask)
-		auth.POST("/ai-tasks", h.AdminMiddleware(), h.CreateAITask)
-
-		// ── P2: 项目管理核心增强 ──
-		auth.GET("/projects/:id/wbs", h.PermMiddleware("project:view"), h.GetProjectWBS)
-		auth.GET("/wbs/:wbsId", h.PermMiddleware("project:view"), h.GetWBSNode)
-		auth.POST("/projects/:id/wbs", h.PermMiddleware("project:edit"), h.CreateWBSNode)
-		auth.PUT("/wbs/:wbsId", h.PermMiddleware("project:edit"), h.UpdateWBSNode)
-		auth.DELETE("/wbs/:wbsId", h.PermMiddleware("project:edit"), h.DeleteWBSNode)
-		auth.GET("/projects/:id/task-dependencies", h.PermMiddleware("project:view"), h.GetTaskDependencies)
-		auth.POST("/projects/:id/task-dependencies", h.PermMiddleware("project:edit"), h.CreateTaskDependency)
-		auth.DELETE("/task-dependencies/:depId", h.PermMiddleware("project:edit"), h.DeleteTaskDependency)
-		auth.GET("/projects/:id/initiation", h.PermMiddleware("project:view"), h.GetProjectInitiation)
-		auth.POST("/projects/:id/initiation", h.PermMiddleware("project:edit"), h.CreateProjectInitiation)
-		auth.PUT("/projects/:id/initiation", h.PermMiddleware("project:edit"), h.UpdateProjectInitiation)
-		auth.POST("/projects/:id/initiation/submit", h.PermMiddleware("project:edit"), h.SubmitProjectInitiation)
-		auth.POST("/projects/:id/initiation/approve", h.PermMiddleware("project:edit"), h.ApproveProjectInitiation)
-
-		// ── 数据导入与演示数据 ──
-		auth.GET("/import/templates/:type", h.AdminMiddleware(), h.GetImportTemplate)
-		auth.POST("/import/preview", h.AdminMiddleware(), h.PreviewImport)
-		auth.POST("/import/commit", h.AdminMiddleware(), h.CommitImport)
-		auth.POST("/seed/demo", h.AdminMiddleware(), h.SeedDemoData)
-
-		// ── P3: 通知与消息系统 ──
-		auth.GET("/notifications", h.GetNotifications)
-		auth.GET("/notifications/unread-count", h.GetUnreadCount)
-		auth.GET("/notifications/by-priority", h.GetNotificationsByPriority)
-		auth.GET("/notifications/stats", h.GetNotificationStats)
-		auth.GET("/notifications/:notifId", h.GetNotification)
-		auth.POST("/notifications", h.PermMiddleware("project:edit"), h.CreateNotification)
-		auth.PUT("/notifications/:notifId/read", h.MarkNotificationRead)
-		auth.PUT("/notifications/read-all", h.MarkAllNotificationsRead)
-		auth.DELETE("/notifications/:notifId", h.DeleteNotification)
-		// 通知偏好
-		auth.GET("/notification-preference", h.GetNotificationPreference)
-		auth.PUT("/notification-preference", h.UpdateNotificationPreference)
-		auth.GET("/notification-templates", h.PermMiddleware("project:view"), h.GetNotificationTemplates)
-		auth.GET("/notification-templates/:tplId", h.PermMiddleware("project:view"), h.GetNotificationTemplate)
-		auth.POST("/notification-templates", h.PermMiddleware("project:edit"), h.CreateNotificationTemplate)
-		auth.PUT("/notification-templates/:tplId", h.PermMiddleware("project:edit"), h.UpdateNotificationTemplate)
-		auth.DELETE("/notification-templates/:tplId", h.PermMiddleware("project:edit"), h.DeleteNotificationTemplate)
-		auth.GET("/notification-rules", h.PermMiddleware("project:view"), h.GetNotificationRules)
-		auth.GET("/notification-rules/:ruleId", h.PermMiddleware("project:view"), h.GetNotificationRule)
-		auth.POST("/notification-rules", h.PermMiddleware("project:edit"), h.CreateNotificationRule)
-		auth.PUT("/notification-rules/:ruleId", h.PermMiddleware("project:edit"), h.UpdateNotificationRule)
-		auth.DELETE("/notification-rules/:ruleId", h.PermMiddleware("project:edit"), h.DeleteNotificationRule)
-
-		// ── P4: 销售目标与绩效 ──
-		auth.GET("/sales-targets", h.PermMiddleware("project:view"), h.GetSalesTargets)
-		auth.GET("/sales-targets/:targetId", h.PermMiddleware("project:view"), h.GetSalesTarget)
-		auth.POST("/sales-targets", h.PermMiddleware("project:edit"), h.CreateSalesTarget)
-		auth.PUT("/sales-targets/:targetId", h.PermMiddleware("project:edit"), h.UpdateSalesTarget)
-		auth.DELETE("/sales-targets/:targetId", h.PermMiddleware("project:edit"), h.DeleteSalesTarget)
-		auth.GET("/sales-performances", h.PermMiddleware("project:view"), h.GetSalesPerformances)
-		auth.GET("/sales-performances/:perfId", h.PermMiddleware("project:view"), h.GetSalesPerformance)
-		auth.POST("/sales-performances", h.PermMiddleware("project:edit"), h.CreateSalesPerformance)
-		auth.PUT("/sales-performances/:perfId", h.PermMiddleware("project:edit"), h.UpdateSalesPerformance)
-		auth.DELETE("/sales-performances/:perfId", h.PermMiddleware("project:edit"), h.DeleteSalesPerformance)
-		auth.GET("/sales-ranking", h.PermMiddleware("project:view"), h.GetSalesRanking)
-
-		auth.GET("/todos", h.GetTodos)
-		auth.POST("/todos", h.CreateTodo)
-		auth.POST("/todos/:id/toggle", h.ToggleTodo)
-		auth.GET("/activities", h.GetActivities)
-		auth.GET("/approvals", h.GetApprovals)
-		auth.POST("/approvals", h.CreateApproval)
-		auth.DELETE("/approvals/:id", h.AdminMiddleware(), h.DeleteApproval)
-		auth.POST("/approvals/:id/approve", h.ApproveApproval)
-		auth.POST("/approvals/:id/reject", h.RejectApproval)
-		auth.GET("/approvals/:id/steps", h.GetApprovalSteps)
-		// 审批流程定义
-		auth.GET("/approval-flows", h.GetApprovalFlows)
-		auth.GET("/approval-flows/:id", h.GetApprovalFlow)
-		auth.POST("/approval-flows", h.AdminMiddleware(), h.CreateApprovalFlow)
-		auth.PUT("/approval-flows/:id", h.AdminMiddleware(), h.UpdateApprovalFlow)
-		auth.DELETE("/approval-flows/:id", h.AdminMiddleware(), h.DeleteApprovalFlow)
-		// 审批委托
-		auth.GET("/approval-delegates", h.GetApprovalDelegates)
-		auth.POST("/approval-delegates", h.CreateApprovalDelegate)
-		auth.PUT("/approval-delegates/:id", h.UpdateApprovalDelegate)
-		auth.DELETE("/approval-delegates/:id", h.DeleteApprovalDelegate)
-		// 多级审批操作
-		auth.POST("/approvals/:id/delegate", h.DelegateApproval)
-		auth.POST("/approvals/:id/steps/:stepId/act", h.ActApprovalStep)
-		auth.GET("/insights", h.PermMiddleware("insights:view"), h.GetInsights)
-		auth.GET("/insights/channel-roi", h.PermMiddleware("insights:view"), h.GetChannelROI)
-		auth.GET("/insights/presales-efficiency", h.PermMiddleware("insights:view"), h.GetPresalesEfficiency)
-		auth.GET("/insights/competitor-quotes", h.PermMiddleware("insights:view"), h.GetCompetitorQuoteInsights)
-
-		// ── 阶段10 剩余：需求管理/测试增强/部署深化/结项/工时/采购 ──
-		// 需求管理（#346-351）
-		auth.GET("/projects/:id/project-requirements", h.PermMiddleware("project:view"), h.GetProjectRequirements)
-		auth.GET("/project-requirements/:rid", h.PermMiddleware("project:view"), h.GetProjectRequirement)
-		auth.POST("/projects/:id/project-requirements", h.PermMiddleware("project:edit"), h.CreateProjectRequirement)
-		auth.PUT("/project-requirements/:rid", h.PermMiddleware("project:edit"), h.UpdateProjectRequirement)
-		auth.DELETE("/project-requirements/:rid", h.PermMiddleware("project:edit"), h.DeleteProjectRequirement)
-		auth.POST("/project-requirements/:rid/review", h.PermMiddleware("project:edit"), h.ReviewProjectRequirement)
-		auth.POST("/projects/:id/project-requirements/baseline", h.PermMiddleware("project:edit"), h.BaselineProjectRequirements)
-		auth.GET("/projects/:id/project-requirement-baselines", h.PermMiddleware("project:view"), h.GetProjectRequirementBaselines)
-		auth.GET("/projects/:id/trace-matrix", h.PermMiddleware("project:view"), h.GetProjectTraceMatrix)
-		auth.POST("/project-trace-links", h.PermMiddleware("project:edit"), h.CreateProjectTraceLink)
-		auth.DELETE("/project-trace-links/:linkId", h.PermMiddleware("project:edit"), h.DeleteProjectTraceLink)
-		// 测试增强（#363/#364/#370）
-		auth.GET("/projects/:id/test-plans", h.PermMiddleware("project:view"), h.GetTestPlans)
-		auth.POST("/projects/:id/test-plans", h.PermMiddleware("project:edit"), h.CreateTestPlan)
-		auth.PUT("/test-plans/:tpId", h.PermMiddleware("project:edit"), h.UpdateTestPlan)
-		auth.DELETE("/test-plans/:tpId", h.PermMiddleware("project:edit"), h.DeleteTestPlan)
-		auth.GET("/projects/:id/test-environments", h.PermMiddleware("project:view"), h.GetTestEnvironments)
-		auth.POST("/projects/:id/test-environments", h.PermMiddleware("project:edit"), h.CreateTestEnvironment)
-		auth.PUT("/test-environments/:teId", h.PermMiddleware("project:edit"), h.UpdateTestEnvironment)
-		auth.DELETE("/test-environments/:teId", h.PermMiddleware("project:edit"), h.DeleteTestEnvironment)
-		auth.GET("/projects/:id/test-reports", h.PermMiddleware("project:view"), h.GetTestReports)
-		auth.POST("/projects/:id/test-reports/generate", h.PermMiddleware("project:edit"), h.GenerateTestReport)
-		// 部署深化（#377-380）
-		auth.GET("/projects/:id/deploy-checklists", h.PermMiddleware("project:view"), h.GetDeployChecklists)
-		auth.POST("/projects/:id/deploy-checklists", h.PermMiddleware("project:edit"), h.CreateDeployChecklist)
-		auth.PUT("/deploy-checklists/:clId", h.PermMiddleware("project:edit"), h.UpdateDeployChecklist)
-		auth.DELETE("/deploy-checklists/:clId", h.PermMiddleware("project:edit"), h.DeleteDeployChecklist)
-		auth.GET("/projects/:id/rollback-plans", h.PermMiddleware("project:view"), h.GetRollbackPlans)
-		auth.POST("/projects/:id/rollback-plans", h.PermMiddleware("project:edit"), h.CreateRollbackPlan)
-		auth.PUT("/rollback-plans/:rpId", h.PermMiddleware("project:edit"), h.UpdateRollbackPlan)
-		// 结项管理（#402）
-		auth.GET("/projects/:id/closures", h.PermMiddleware("project:view"), h.GetProjectClosures)
-		auth.POST("/projects/:id/closures", h.PermMiddleware("project:edit"), h.CreateProjectClosure)
-		auth.PUT("/closures/:clId", h.PermMiddleware("project:edit"), h.UpdateProjectClosure)
-		auth.POST("/closures/:clId/approve", h.PermMiddleware("project:edit"), h.ApproveProjectClosure)
-		// 工时管理（#413）
-		auth.GET("/projects/:id/time-entries", h.PermMiddleware("project:view"), h.GetTimeEntries)
-		auth.POST("/projects/:id/time-entries", h.PermMiddleware("project:edit"), h.CreateTimeEntry)
-		auth.PUT("/time-entries/:teId", h.PermMiddleware("project:edit"), h.UpdateTimeEntry)
-		auth.DELETE("/time-entries/:teId", h.PermMiddleware("project:edit"), h.DeleteTimeEntry)
-		auth.POST("/time-entries/:teId/approve", h.PermMiddleware("project:edit"), h.ApproveTimeEntry)
-		auth.GET("/projects/:id/time-summary", h.PermMiddleware("project:view"), h.GetTimeSummary)
-		// 采购管理（#412）
-		auth.GET("/projects/:id/procurements", h.PermMiddleware("project:view"), h.GetProcurements)
-		auth.POST("/projects/:id/procurements", h.PermMiddleware("project:edit"), h.CreateProcurement)
-		auth.PUT("/procurements/:pId", h.PermMiddleware("project:edit"), h.UpdateProcurement)
-		auth.DELETE("/procurements/:pId", h.PermMiddleware("project:edit"), h.DeleteProcurement)
-
-		// ── 阶段10 增量6：项目空间/交付物移交/关键路径 ──
-		auth.GET("/projects/:id/project-space", h.PermMiddleware("project:view"), h.GetProjectSpace)
-		auth.GET("/projects/:id/deliverable-transfers", h.PermMiddleware("project:view"), h.GetDeliverableTransfers)
-		auth.POST("/projects/:id/deliverable-transfers", h.PermMiddleware("project:edit"), h.CreateDeliverableTransfer)
-		auth.GET("/deliverable-transfers/:id", h.PermMiddleware("project:view"), h.GetDeliverableTransfer)
-		auth.PUT("/deliverable-transfers/:id", h.PermMiddleware("project:edit"), h.UpdateDeliverableTransfer)
-		auth.POST("/deliverable-transfers/:id/submit", h.PermMiddleware("project:edit"), h.SubmitDeliverableTransfer)
-		auth.POST("/deliverable-transfers/:id/accept", h.PermMiddleware("project:edit"), h.AcceptDeliverableTransfer)
-		auth.POST("/deliverable-transfers/:id/reject", h.PermMiddleware("project:edit"), h.RejectDeliverableTransfer)
-		auth.GET("/deliverable-transfers/:id/items", h.PermMiddleware("project:view"), h.GetDeliverableTransferItems)
-		auth.PUT("/deliverable-transfer-items/:id", h.PermMiddleware("project:edit"), h.UpdateDeliverableTransferItem)
-		auth.POST("/projects/:id/compute-critical-path", h.PermMiddleware("project:edit"), h.ComputeCriticalPath)
-
-		// ── 阶段11 剩余：项目交接/应急预案 ──
-		auth.GET("/projects/:id/ops-handovers", h.PermMiddleware("project:view"), h.GetOpsHandovers)
-		auth.POST("/projects/:id/ops-handovers", h.PermMiddleware("project:edit"), h.CreateOpsHandover)
-		auth.PUT("/ops-handovers/:ohId", h.PermMiddleware("project:edit"), h.UpdateOpsHandover)
-		auth.POST("/ops-handovers/:ohId/accept", h.PermMiddleware("project:edit"), h.AcceptOpsHandover)
-		auth.GET("/ops-handovers/:ohId/items", h.PermMiddleware("project:view"), h.GetOpsHandoverItems)
-		auth.PUT("/ops-handover-items/:itemId", h.PermMiddleware("project:edit"), h.UpdateOpsHandoverItem)
-		auth.GET("/customers/:id/emergency-plans", h.PermMiddleware("customer:view"), h.GetOpsEmergencyPlans)
-		auth.POST("/customers/:id/emergency-plans", h.PermMiddleware("customer:edit"), h.CreateOpsEmergencyPlan)
-		auth.PUT("/emergency-plans/:epId", h.PermMiddleware("customer:edit"), h.UpdateOpsEmergencyPlan)
-		auth.DELETE("/emergency-plans/:epId", h.PermMiddleware("customer:edit"), h.DeleteOpsEmergencyPlan)
-
-		// Admin routes
-		admin := auth.Group("/admin")
-		admin.Use(h.AdminMiddleware())
-		{
-			admin.GET("/users", h.ListUsers)
-			admin.POST("/users", h.CreateUser)
-			admin.PUT("/users/:id", h.UpdateUser)
-			admin.DELETE("/users/:id", h.DeleteUser)
-			admin.GET("/users/:id/roles", h.GetUserRoles)
-			admin.PUT("/users/:id/roles", h.SetUserRoles)
-			admin.POST("/users/:id/totp-reset", h.TotpReset)
-			admin.POST("/users/:id/decommission", h.DecommissionUser)
-			admin.GET("/departments", h.ListDepartments)
-			admin.POST("/departments", h.CreateDepartment)
-			admin.PUT("/departments/:id", h.UpdateDepartment)
-			admin.DELETE("/departments/:id", h.DeleteDepartment)
-			admin.GET("/roles", h.ListRoles)
-			admin.POST("/roles", h.CreateRole)
-			admin.PUT("/roles/:id", h.UpdateRole)
-			admin.DELETE("/roles/:id", h.DeleteRole)
-			admin.GET("/health-score-config", h.GetHealthScoreConfig)
-			admin.PUT("/health-score-config", h.UpdateHealthScoreConfig)
-			admin.GET("/menus", h.ListMenus)
-			admin.GET("/audit-logs", h.GetAuditLogs)
-			admin.GET("/audit-logs/export", h.ExportAuditLogs)
-			admin.POST("/ma/run-jobs", h.RunMarketingJobsNow)
-			admin.POST("/ar/run-jobs", h.RunARJobsNow)
-			admin.POST("/delivery/run-jobs", h.RunDeliveryJobsNow)
-			admin.POST("/retention/run-jobs", h.RunRetentionJobsNow)
-			admin.POST("/acquisition/run-jobs", h.RunAcquisitionJobsNow)
-		}
-	}
 }
 
 // RunMarketingJobsNow 管理端手动触发营销自动化定时任务（回收/衰减/培育推进/MQL扫描）
@@ -1568,12 +276,12 @@ func (h *Handler) Login(c *gin.Context) {
 		h.repo.UpdateUser(user.ID, map[string]interface{}{"login_fail_count": 0, "locked_until": nil})
 	}
 
-	accessToken, err := auth.IssueAccessToken(user.ID)
+	accessToken, err := auth.IssueAccessToken(user.ID, user.TokenVersion)
 	if err != nil {
 		response.Fail(c, http.StatusInternalServerError, "Token 签发失败")
 		return
 	}
-	refreshToken, err := auth.IssueRefreshToken(user.ID)
+	refreshToken, err := auth.IssueRefreshToken(user.ID, user.TokenVersion)
 	if err != nil {
 		response.Fail(c, http.StatusInternalServerError, "Token 签发失败")
 		return
@@ -1673,7 +381,7 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "refreshToken 不能为空")
 		return
 	}
-	userID, err := auth.ValidateRefreshToken(req.RefreshToken)
+	userID, tokenTV, err := auth.ValidateRefreshToken(req.RefreshToken)
 	if err != nil {
 		response.Fail(c, http.StatusUnauthorized, "refreshToken 无效或已过期")
 		return
@@ -1683,17 +391,42 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		response.Fail(c, http.StatusUnauthorized, "用户不存在或已禁用")
 		return
 	}
-	accessToken, err := auth.IssueAccessToken(userID)
+	// Token 版本校验：登出/改密后旧 refresh token 不可换发
+	if tokenTV != user.TokenVersion {
+		response.Fail(c, http.StatusUnauthorized, "refreshToken 已失效，请重新登录")
+		return
+	}
+	accessToken, err := auth.IssueAccessToken(userID, user.TokenVersion)
 	if err != nil {
 		response.Fail(c, http.StatusInternalServerError, "Token 签发失败")
 		return
 	}
-	refreshToken, err := auth.IssueRefreshToken(userID)
+	refreshToken, err := auth.IssueRefreshToken(userID, user.TokenVersion)
 	if err != nil {
 		response.Fail(c, http.StatusInternalServerError, "Token 签发失败")
 		return
 	}
 	response.OK(c, gin.H{"token": accessToken, "refreshToken": refreshToken})
+}
+
+// Logout 登出：递增 token_version 使该用户所有已签发 token 失效
+func (h *Handler) Logout(c *gin.Context) {
+	user := c.MustGet("user").(*model.User)
+	h.repo.UpdateUser(user.ID, map[string]interface{}{
+		"token_version": user.TokenVersion + 1,
+	})
+	h.repo.CreateAuditLog(&model.AuditLog{
+		UserID:    user.ID,
+		Username:  user.Username,
+		Action:    "logout",
+		Method:    "POST",
+		Path:      "/api/auth/logout",
+		Resource:  "auth",
+		IP:        c.ClientIP(),
+		Status:    200,
+		CreatedAt: time.Now(),
+	})
+	response.OK(c, gin.H{"revoked": true})
 }
 
 // TotpSetup 发起 TOTP 绑定：生成密钥并返回 otpauth URL（未验证前不启用）
@@ -1813,6 +546,7 @@ func (h *Handler) UpdateUserInfo(c *gin.Context) {
 		}
 		updates["password"] = hashed
 		updates["must_change_password"] = false // 自助改密后清除强制改密标记
+		updates["token_version"] = user.TokenVersion + 1 // 改密后吊销旧 token
 	}
 	if len(updates) > 0 {
 		h.repo.UpdateUser(user.ID, updates)
@@ -1972,6 +706,7 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 			currentUser := c.MustGet("user").(*model.User)
 			if currentUser.ID != id {
 				updates["must_change_password"] = true
+				updates["token_version"] = h.repo.GetUserByID(id).TokenVersion + 1 // 吊销该用户旧 token
 			}
 		} else {
 			// Empty password = don't change
@@ -2272,9 +1007,7 @@ func (h *Handler) ListMenus(c *gin.Context) {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetCustomers(c *gin.Context) {
-	customers := h.repo.GetCustomers(h.dataScope(c))
-	h.maskCustomers(c, customers)
-	response.OK(c, customers)
+	h.serveList(c, h.repo.GetCustomersPaginated, "")
 }
 
 func (h *Handler) GetCustomer(c *gin.Context) {
@@ -2288,7 +1021,7 @@ func (h *Handler) GetCustomer(c *gin.Context) {
 }
 
 func (h *Handler) GetOpportunities(c *gin.Context) {
-	response.OK(c, h.repo.GetOpportunities(h.dataScope(c)))
+	h.serveList(c, h.repo.GetOpportunitiesPaginated, "")
 }
 
 func (h *Handler) GetOpportunity(c *gin.Context) {
@@ -2301,9 +1034,7 @@ func (h *Handler) GetOpportunity(c *gin.Context) {
 }
 
 func (h *Handler) GetContracts(c *gin.Context) {
-	contracts := h.repo.GetContracts(h.dataScope(c))
-	h.maskContracts(c, contracts)
-	response.OK(c, contracts)
+	h.serveList(c, h.repo.GetContractsPaginated, "")
 }
 
 func (h *Handler) GetContract(c *gin.Context) {
@@ -3145,7 +1876,7 @@ func (h *Handler) calcTotalPipeline() float64 {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetLeads(c *gin.Context) {
-	response.OK(c, h.repo.GetLeads(h.dataScope(c)))
+	h.serveList(c, h.repo.GetLeadsPaginated, "")
 }
 
 func (h *Handler) GetLead(c *gin.Context) {
@@ -3298,7 +2029,7 @@ func (h *Handler) AssignLead(c *gin.Context) {
 }
 
 func (h *Handler) GetPoolLeads(c *gin.Context) {
-	response.OK(c, h.repo.GetPoolLeads())
+	h.serveList(c, h.repo.GetPoolLeadsPaginated, "")
 }
 
 func (h *Handler) ClaimLead(c *gin.Context) {
@@ -3625,7 +2356,17 @@ func (h *Handler) UpdateCustomer(c *gin.Context) {
 		return
 	}
 	// P0-3：系统专有字段禁止经 PUT 直写（负责人变更须走专用转交流程，禁止 mass assignment 直改属主）
-	stripProtectedFields(updates, "id", "createdAt", "updatedAt", "ownerId", "owner")
+	// H5 并发写互斥：调度器计算的字段（流失风险、健康度、停滞预警等）禁止 API 直写，
+	// 避免与调度器并发更新互相覆盖。
+	stripProtectedFields(updates,
+		"id", "createdAt", "updatedAt", "ownerId", "owner",
+		// 客户流失（#84）—— 仅 SaveCustomerChurn 写入
+		"churnRisk", "churnSignals",
+		// 客户健康度（retention scheduler）
+		"healthScore", "healthAlertedAt",
+		// 客户生命周期由专用状态机管理
+		"lifecycleStage",
+	)
 	if !h.repo.UpdateCustomer(id, updates) {
 		response.NotFound(c, "客户不存在")
 		return
@@ -3929,9 +2670,13 @@ func (h *Handler) UpdateContract(c *gin.Context) {
 		}
 	}
 	// P0-3：编号/回款进度/关联等系统字段禁止经 PUT 直写
+	// H5 并发写互斥：调度器计算的提醒阶段字段禁止 API 直写
 	stripProtectedFields(updates,
 		"id", "code", "createdAt", "updatedAt",
-		"paymentProgress", "signedAt", "opportunityId", "orderId")
+		"paymentProgress", "signedAt", "opportunityId", "orderId",
+		// 调度器管理的到期/回收提醒阶段
+		"expiryRemindStage", "sentBackRemindStage",
+	)
 	if !h.repo.UpdateContract(id, updates) {
 		response.NotFound(c, "合同不存在")
 		return
@@ -5549,8 +4294,12 @@ func (h *Handler) UpdateQuotation(c *gin.Context) {
 		return
 	}
 	// P0-3：状态/编号等系统字段禁止经 PUT 直写（状态走 /status 转移表端点）
+	// H5 并发写互斥：调度器管理的提醒标记禁止 API 直写
 	stripProtectedFields(updates,
-		"id", "quotNumber", "status", "createdAt", "updatedAt", "approvedAt")
+		"id", "quotNumber", "status", "createdAt", "updatedAt", "approvedAt",
+		// 调度器管理的到期/跟进提醒标记
+		"expiryNotified", "followupNotified",
+	)
 	if !h.repo.UpdateQuotation(id, updates) {
 		response.NotFound(c, "报价单不存在")
 		return
@@ -6028,6 +4777,12 @@ func (h *Handler) UpdateBidProject(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
+	// H5 并发写互斥：调度器管理的提醒/保证金标记禁止 API 直写
+	stripProtectedFields(updates,
+		"id", "createdAt", "updatedAt",
+		// 调度器管理的截止提醒阶段与保证金提醒
+		"deadlineRemindStage", "guaranteeRemindCount", "guaranteeRemindAt",
+	)
 	if !h.repo.UpdateBidProject(id, updates) {
 		response.NotFound(c, "招投标项目不存在")
 		return
@@ -6490,9 +5245,8 @@ func (h *Handler) DeleteContractPaymentPlan(c *gin.Context) {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetOrders(c *gin.Context) {
-	contractID := c.Param("id")
 	// H1 数据范围：根据用户权限过滤订单记录
-	response.OK(c, h.repo.GetOrdersByScope(contractID, h.dataScope(c)))
+	h.serveList(c, h.repo.GetOrdersPaginated, "contract")
 }
 
 func (h *Handler) GetOrder(c *gin.Context) {
@@ -7088,22 +5842,15 @@ func safeDiv(a, b float64) float64 {
 }
 
 func (h *Handler) GetAllOrders(c *gin.Context) {
-	response.OK(c, h.repo.GetOrders(""))
+	h.serveList(c, h.repo.GetAllOrdersPaginated, "")
 }
 
 func (h *Handler) GetAllPayments(c *gin.Context) {
-	response.OK(c, h.repo.GetPaymentRecords(""))
+	h.serveList(c, h.repo.GetPaymentRecordsPaginated, "")
 }
 
 func (h *Handler) GetAllSupportTickets(c *gin.Context) {
-	// 数据范围修复:此前任何持 customer:view 者可见全公司工单。
-	// 现非管理员仅可见与自己相关(经办或上报)的工单。
-	user := c.MustGet("user").(*model.User)
-	if user.IsAdmin {
-		response.OK(c, h.repo.GetSupportTickets(""))
-		return
-	}
-	response.OK(c, h.repo.GetSupportTicketsByUser(user.ID))
+	h.serveList(c, h.repo.GetAllSupportTicketsPaginated, "")
 }
 
 // ═══════════════════════════════════════════
@@ -7111,7 +5858,7 @@ func (h *Handler) GetAllSupportTickets(c *gin.Context) {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetProjects(c *gin.Context) {
-	response.OK(c, h.repo.GetProjects())
+	h.serveList(c, h.repo.GetProjectsPaginated, "")
 }
 
 func (h *Handler) GetProject(c *gin.Context) {
@@ -7131,8 +5878,11 @@ func (h *Handler) CreateProject(c *gin.Context) {
 		return
 	}
 	user := c.MustGet("user").(*model.User)
-	p.ProjectManager = user.Name
-	h.repo.CreateProject(&p)
+	p.ProjectManager = user.ID // #8 PM 统一存用户 ID（原存姓名致通知/指派不可达）
+	if err := h.repo.CreateProject(&p); err != nil {
+		response.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	response.Created(c, p)
 }
 
@@ -7143,6 +5893,12 @@ func (h *Handler) UpdateProject(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
+	// 禁止通过通用更新接口修改状态，状态变更必须通过审批流或专用接口
+	delete(updates, "status")
+	delete(updates, "Status")
+	// #10：进度由任务完成自动汇总，禁止手工直写
+	delete(updates, "progress_pct")
+	delete(updates, "progressPct")
 	if !h.repo.UpdateProject(id, updates) {
 		response.NotFound(c, "项目不存在")
 		return
@@ -7220,10 +5976,11 @@ var milestoneStatusTransitions = map[string][]string{
 
 var taskStatusTransitions = map[string][]string{
 	"todo":        {"in_progress", "blocked"},
-	"in_progress": {"review", "blocked", "done"},
-	"review":      {"done", "in_progress"},
+	"in_progress": {"review", "blocked", "completed"},
+	"review":      {"completed", "in_progress"},
 	"blocked":     {"in_progress", "todo"},
-	"done":        {},
+	"completed":   {},
+	"done":        {"completed"}, // 历史枚举兼容：旧 done 任务可迁移到统计口径 completed
 }
 
 var riskStatusTransitions = map[string][]string{
@@ -7284,6 +6041,37 @@ func (h *Handler) UpdateProjectMilestone(c *gin.Context) {
 		return
 	}
 	stripProtectedFields(updates, "id", "projectId", "createdAt", "updatedAt")
+	// 键名归一：GORM map 更新键直作列名，camelCase 会生成不存在的列
+	if pd, ok := updates["plannedDate"]; ok {
+		if _, has := updates["planned_date"]; !has {
+			updates["planned_date"] = pd
+		}
+		delete(updates, "plannedDate")
+	}
+	// #15 改期治理：锁定基线、登记 schedule 变更、通知管理层、重置提醒档位
+	if nd, ok := updates["planned_date"].(string); ok && nd != "" && nd != m.PlannedDate {
+		if m.BaselineDate == "" {
+			updates["baseline_date"] = m.PlannedDate
+		}
+		updates["remind_stage"] = ""
+		applicant := ""
+		if u, ok := c.Get("user"); ok {
+			if user, ok := u.(*model.User); ok {
+				applicant = user.ID
+			}
+		}
+		h.repo.CreateProjectChange(model.ProjectChange{
+			ProjectID:   m.ProjectID,
+			ChangeType:  "schedule",
+			Title:       fmt.Sprintf("里程碑改期：%s", m.Name),
+			Description: fmt.Sprintf("里程碑「%s」计划日期 %s → %s", m.Name, m.PlannedDate, nd),
+			ApplicantID: applicant,
+		})
+		h.notifyManagement("project", "P1",
+			fmt.Sprintf("里程碑改期：%s", m.Name),
+			fmt.Sprintf("里程碑「%s」计划日期由 %s 改为 %s，已登记变更待审", m.Name, m.PlannedDate, nd),
+			fmt.Sprintf("/projects/%s", m.ProjectID), m.ID, "milestone")
+	}
 	if !h.repo.UpdateProjectMilestone(mid, updates) {
 		response.NotFound(c, "里程碑不存在")
 		return
@@ -7333,6 +6121,10 @@ func (h *Handler) UpdateProjectTask(c *gin.Context) {
 		return
 	}
 	stripProtectedFields(updates, "id", "projectId", "createdAt", "updatedAt")
+	// #14 改期重置提醒档位：新到期日重新走五档提醒，旧逾期档不得屏蔽新提醒
+	if nd, ok := updates["due_date"].(string); ok && nd != t.DueDate {
+		updates["remind_stage"] = ""
+	}
 	if !h.repo.UpdateProjectTask(tid, updates) {
 		response.NotFound(c, "任务不存在")
 		return
@@ -7478,6 +6270,88 @@ func (h *Handler) DeleteProjectIssue(c *gin.Context) {
 	response.OK(c, nil)
 }
 
+// EscalateRiskToIssue 将风险升级为问题，同时建立双向引用。
+// POST /projects/:id/risks/:rid/escalate
+// 设计依据：docs/project-lifecycle-design-2026-09-18.md §4 Risk→Issue→ActionItem
+func (h *Handler) EscalateRiskToIssue(c *gin.Context) {
+	rid := c.Param("rid")
+	projectID := c.Param("id")
+
+	// 先确认风险存在且属于当前项目
+	rk := h.repo.GetProjectRiskByID(rid)
+	if rk == nil || rk.ProjectID != projectID {
+		response.NotFound(c, "风险不存在")
+		return
+	}
+	if rk.EscalatedIssueID != "" {
+		response.Fail(c, http.StatusConflict, "该风险已升级为问题")
+		return
+	}
+
+	// 允许前端传入自定义标题/描述/严重度；缺省从风险复制
+	var body struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Severity    string `json:"severity"`
+		IssueType   string `json:"issueType"`
+		AssignedTo  string `json:"assignedTo"`
+	}
+	_ = c.ShouldBindJSON(&body)
+
+	issue := model.ProjectIssue{
+		Title:       body.Title,
+		Description: body.Description,
+		Severity:    body.Severity,
+		IssueType:   body.IssueType,
+		AssignedTo:  body.AssignedTo,
+	}
+	if issue.Title == "" {
+		issue.Title = rk.Title
+	}
+	if issue.Severity == "" {
+		switch rk.RiskLevel {
+		case "high":
+			issue.Severity = "critical"
+		case "medium":
+			issue.Severity = "major"
+		default:
+			issue.Severity = "minor"
+		}
+	}
+	if issue.IssueType == "" {
+		issue.IssueType = "risk_escalation"
+	}
+
+	if err := h.repo.EscalateRiskToIssue(rid, &issue); err != nil {
+		response.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Created(c, issue)
+}
+
+// CreateProjectActionItem 项目级创建行动项（可关联问题，不依赖会议）。
+// POST /projects/:id/action-items
+func (h *Handler) CreateProjectActionItem(c *gin.Context) {
+	projectID := c.Param("id")
+	var ai model.ActionItem
+	if err := c.ShouldBindJSON(&ai); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	ai.ProjectID = projectID
+	h.repo.CreateActionItem(ai)
+	response.Created(c, ai)
+}
+
+// GetIssueActionItems 获取问题关联的行动项。
+// GET /projects/:id/issues/:iid/action-items
+func (h *Handler) GetIssueActionItems(c *gin.Context) {
+	projectID := c.Param("id")
+	issueID := c.Param("iid")
+	items := h.repo.GetActionItemsByIssue(projectID, issueID)
+	response.OK(c, items)
+}
+
 func (h *Handler) GetProjectChanges(c *gin.Context) {
 	projectID := c.Param("id")
 	response.OK(c, h.repo.GetProjectChanges(projectID))
@@ -7501,6 +6375,45 @@ func (h *Handler) UpdateProjectChange(c *gin.Context) {
 	if err := c.ShouldBindJSON(&updates); err != nil {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
+	}
+	// 变更请求状态机校验
+	if newStatus, ok := updates["status"]; ok {
+		cur, found := h.repo.GetProjectChange(cid)
+		if !found {
+			response.NotFound(c, "变更记录不存在")
+			return
+		}
+		allowed := map[string][]string{
+			"draft":      {"assessing"},
+			"submitted":  {"assessing"},
+			"assessing":  {"approved", "rejected"},
+			"approved":   {"implemented", "withdrawn"},
+			"rejected":   {"withdrawn"},
+		}
+		ns := newStatus.(string)
+		transitions, exists := allowed[cur.Status]
+		if !exists {
+			response.Fail(c, http.StatusBadRequest, "当前状态不允许变更")
+			return
+		}
+		valid := false
+		for _, s := range transitions {
+			if s == ns {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			response.Fail(c, http.StatusBadRequest, fmt.Sprintf("不允许从 %s 变更为 %s", cur.Status, ns))
+			return
+		}
+		now := time.Now().Format(time.RFC3339)
+		if ns == "approved" {
+			updates["approvedAt"] = now
+		}
+		if ns == "implemented" {
+			updates["implementedAt"] = now
+		}
 	}
 	if !h.repo.UpdateProjectChange(cid, updates) {
 		response.NotFound(c, "变更记录不存在")
@@ -7580,7 +6493,7 @@ func (h *Handler) UpdateProjectAcceptance(c *gin.Context) {
 		case "accepted", "approved":
 			s = "passed"
 			updates["status"] = s
-		case "pending", "internal_check", "submitted", "customer_review", "passed", "failed":
+		case "pending", "internal_check", "submitted", "customer_review", "passed", "conditional_pass", "failed":
 		default:
 			response.Fail(c, http.StatusBadRequest, "无效的验收状态："+s)
 			return
@@ -7606,12 +6519,63 @@ func (h *Handler) UpdateProjectAcceptance(c *gin.Context) {
 			}
 		}
 	}
+	// PL2：验收有条件通过 → 自动生成行动项
+	if s, ok := updates["status"].(string); ok && s == "conditional_pass" {
+		if !exists || before.Status != s {
+			if after, ok2 := h.repo.GetProjectAcceptance(aid); ok2 {
+				h.onAcceptanceConditionalPass(c, &after, updates)
+			}
+		}
+	}
 	response.OK(c, nil)
 }
 
 func (h *Handler) DeleteProjectAcceptance(c *gin.Context) {
 	if !h.repo.DeleteProjectAcceptance(c.Param("aid")) {
 		response.NotFound(c, "验收记录不存在")
+		return
+	}
+	response.OK(c, nil)
+}
+
+// ── 验收条件 CRUD（PL2）──────────────────────────────────
+
+func (h *Handler) GetAcceptanceConditions(c *gin.Context) {
+	aid := c.Param("aid")
+	response.OK(c, h.repo.GetAcceptanceConditions(aid))
+}
+
+func (h *Handler) CreateAcceptanceCondition(c *gin.Context) {
+	var ac model.AcceptanceCondition
+	if err := c.ShouldBindJSON(&ac); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	if ac.AcceptanceID == "" {
+		ac.AcceptanceID = c.Param("aid")
+	}
+	if ac.ProjectID == "" {
+		// 从验收记录获取 projectID
+		if a, ok := h.repo.GetProjectAcceptance(ac.AcceptanceID); ok {
+			ac.ProjectID = a.ProjectID
+		}
+	}
+	if err := h.repo.CreateAcceptanceCondition(&ac); err != nil {
+		response.Fail(c, http.StatusInternalServerError, "创建失败："+err.Error())
+		return
+	}
+	response.OK(c, ac)
+}
+
+func (h *Handler) UpdateAcceptanceCondition(c *gin.Context) {
+	cid := c.Param("cid")
+	var updates map[string]interface{}
+	if err := c.ShouldBindJSON(&updates); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	if !h.repo.UpdateAcceptanceCondition(cid, updates) {
+		response.NotFound(c, "验收条件不存在")
 		return
 	}
 	response.OK(c, nil)
@@ -7740,7 +6704,7 @@ func (h *Handler) UpdateDeploymentRecord(c *gin.Context) {
 				fmt.Sprintf("/projects/%s", existing.ProjectID),
 				id, "deployment")
 			if proj, projOk := h.repo.GetProject(existing.ProjectID); projOk {
-				h.notifyUser(proj.ProjectManager, "deployment", "P0",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "deployment", "P0",
 					"部署失败告警",
 					fmt.Sprintf("项目 %s 版本 %s 部署失败，请关注", proj.Name, existing.Version),
 					fmt.Sprintf("/projects/%s", existing.ProjectID),
@@ -7807,8 +6771,7 @@ func (h *Handler) DeleteTrainingRecord(c *gin.Context) {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetSupportTickets(c *gin.Context) {
-	customerID := c.Param("id")
-	response.OK(c, h.repo.GetSupportTickets(customerID))
+	h.serveList(c, h.repo.GetSupportTicketsPaginated, "customer")
 }
 
 func (h *Handler) GetSupportTicket(c *gin.Context) {
@@ -8113,7 +7076,7 @@ func (h *Handler) UpdateIncidentReport(c *gin.Context) {
 // ═══════════════════════════════════════════
 
 func (h *Handler) GetRenewalOpportunities(c *gin.Context) {
-	response.OK(c, h.repo.GetRenewalOpportunities())
+	h.serveList(c, h.repo.GetRenewalOpportunitiesPaginated, "")
 }
 
 func (h *Handler) GetRenewalOpportunity(c *gin.Context) {
@@ -8160,8 +7123,7 @@ func (h *Handler) DeleteRenewalOpportunity(c *gin.Context) {
 }
 
 func (h *Handler) GetUpsellOpportunities(c *gin.Context) {
-	customerID := c.Query("customerId")
-	response.OK(c, h.repo.GetUpsellOpportunities(customerID))
+	h.serveList(c, h.repo.GetUpsellOpportunitiesPaginated, "")
 }
 
 func (h *Handler) CreateUpsellOpportunity(c *gin.Context) {
@@ -8198,8 +7160,7 @@ func (h *Handler) DeleteUpsellOpportunity(c *gin.Context) {
 }
 
 func (h *Handler) GetCrossSellOpportunities(c *gin.Context) {
-	customerID := c.Query("customerId")
-	response.OK(c, h.repo.GetCrossSellOpportunities(customerID))
+	h.serveList(c, h.repo.GetCrossSellOpportunitiesPaginated, "")
 }
 
 func (h *Handler) CreateCrossSellOpportunity(c *gin.Context) {
@@ -8408,6 +7369,98 @@ func (h *Handler) SubmitWeeklyReport(c *gin.Context) {
 	}
 	h.repo.UpdateWeeklyReport(c.Param("reportId"), updates)
 	response.OK(c, nil)
+}
+
+// ── 5 分钟周更新四问表（价值评估缺口 #3）──────────────────────
+// 设计原则（生命周期文档 §3.2）：项目经理只回答四项——本周完成（自动汇总，只读）、
+// 下周承诺、风险/阻塞、需谁决策。复用 WeeklyReport，不建新子系统。
+
+// GetWeeklyUpdate 返回本周周更新：已有持久化报告则返回，否则实时聚合只读草稿（不落库）
+func (h *Handler) GetWeeklyUpdate(c *gin.Context) {
+	projectID := c.Param("id")
+	period := currentWeeklyReportPeriod()
+	if wr, ok := h.repo.GetWeeklyReportByPeriod(projectID, period); ok {
+		response.OK(c, gin.H{"isDraft": false, "report": wr})
+		return
+	}
+	response.OK(c, gin.H{"isDraft": true, "report": h.repo.AutoGenerateWeeklyReportDraft(projectID)})
+}
+
+// SaveWeeklyUpdate 按 project+周期幂等 upsert 四问答案；submit=true 时置为已提交
+func (h *Handler) SaveWeeklyUpdate(c *gin.Context) {
+	projectID := c.Param("id")
+	var body struct {
+		PlanForNextWeek    *string `json:"planForNextWeek"`
+		DeviationAnalysis  *string `json:"deviationAnalysis"`
+		RiskOverview       *string `json:"riskOverview"`
+		CoordinationNeeded *string `json:"coordinationNeeded"`
+		Submit             bool    `json:"submit"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		response.Fail(c, http.StatusBadRequest, "参数错误")
+		return
+	}
+	user := c.MustGet("user").(*model.User)
+	period := currentWeeklyReportPeriod()
+	wr, exists := h.repo.GetWeeklyReportByPeriod(projectID, period)
+	if !exists {
+		wr = h.repo.AutoGenerateWeeklyReportDraft(projectID)
+	}
+	if body.PlanForNextWeek != nil {
+		wr.PlanForNextWeek = *body.PlanForNextWeek
+	}
+	if body.DeviationAnalysis != nil {
+		wr.DeviationAnalysis = *body.DeviationAnalysis
+	}
+	if body.RiskOverview != nil {
+		wr.RiskOverview = *body.RiskOverview
+	}
+	if body.CoordinationNeeded != nil {
+		wr.CoordinationNeeded = *body.CoordinationNeeded
+	}
+	if body.Submit {
+		wr.Status = "submitted"
+		wr.SubmittedBy = user.ID
+		wr.SubmittedAt = time.Now().Format(time.RFC3339)
+	} else if !exists {
+		wr.Status = "draft"
+	}
+	if exists {
+		updates := map[string]interface{}{
+			"plan_for_next_week":  wr.PlanForNextWeek,
+			"deviation_analysis":  wr.DeviationAnalysis,
+			"risk_overview":       wr.RiskOverview,
+			"coordination_needed": wr.CoordinationNeeded,
+			"status":              wr.Status,
+		}
+		if body.Submit {
+			updates["submitted_by"] = wr.SubmittedBy
+			updates["submitted_at"] = wr.SubmittedAt
+		}
+		h.repo.UpdateWeeklyReport(wr.ID, updates)
+	} else {
+		if wr.ID == "" {
+			wr.ID = fmt.Sprintf("wr-%d", time.Now().UnixNano())
+		}
+		h.repo.CreateWeeklyReport(wr)
+	}
+	// #13 决策请求闭环：提交且"需上级协调"非空 → 通知管理层，不得填完即沉没
+	if body.Submit && strings.TrimSpace(wr.CoordinationNeeded) != "" {
+		projName := wr.ProjectName
+		if p, ok := h.repo.GetProject(projectID); ok && p.Name != "" {
+			projName = p.Name
+		}
+		h.notifyManagement("project", "P1",
+			"周更新提出需上级协调事项",
+			fmt.Sprintf("项目「%s」%s 周更新提出协调事项：%s", projName, period, wr.CoordinationNeeded),
+			"/projects/"+projectID, wr.ID, "weekly_report")
+	}
+	response.OK(c, gin.H{"isDraft": false, "report": wr})
+}
+
+func currentWeeklyReportPeriod() string {
+	year, week := time.Now().ISOWeek()
+	return fmt.Sprintf("%d-W%02d", year, week)
 }
 
 // ── WorkReport Handlers（销售/售前/交付/售后 日报/周报）────────────────────
@@ -8686,7 +7739,28 @@ func (h *Handler) UpdateActionItem(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
-	if !h.repo.UpdateActionItem(c.Param("itemId"), updates) {
+	itemID := c.Param("itemId")
+	// #16 完成必须核验：置 completed 须指定核验人（updates 或存量 verified_by）
+	if st, ok := updates["status"].(string); ok && st == "completed" {
+		vb, _ := updates["verified_by"].(string)
+		if vb == "" {
+			if camel, ok := updates["verifiedBy"].(string); ok && camel != "" {
+				vb = camel
+				updates["verified_by"] = camel
+				delete(updates, "verifiedBy")
+			}
+		}
+		if vb == "" {
+			if it, ok := h.repo.GetActionItem(itemID); ok {
+				vb = it.VerifiedBy
+			}
+		}
+		if strings.TrimSpace(vb) == "" {
+			response.Fail(c, http.StatusBadRequest, "行动项完成必须指定核验人（verified_by）")
+			return
+		}
+	}
+	if !h.repo.UpdateActionItem(itemID, updates) {
 		response.NotFound(c, "行动项不存在")
 		return
 	}
@@ -8808,111 +7882,7 @@ func (h *Handler) DeleteCommunicationRecord(c *gin.Context) {
 // 批C：成本管理(EVM) + 质量管理
 // ============================================================
 
-// ── CostBudget ──
-func (h *Handler) GetCostBudgets(c *gin.Context) {
-	items, err := h.repo.GetCostBudgets(c.Param("id"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetCostBudget(c *gin.Context) {
-	item, err := h.repo.GetCostBudget(c.Param("budgetId"))
-	if err != nil {
-		response.NotFound(c, "预算不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreateCostBudget(c *gin.Context) {
-	var item model.CostBudget
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("cb-%d", time.Now().UnixNano())
-	item.ProjectID = c.Param("id")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreateCostBudget(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateCostBudget(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateCostBudget(c.Param("budgetId"), updates) {
-		response.NotFound(c, "预算不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteCostBudget(c *gin.Context) {
-	if !h.repo.DeleteCostBudget(c.Param("budgetId")) {
-		response.NotFound(c, "预算不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-// ── CostEntry ──
-func (h *Handler) GetCostEntries(c *gin.Context) {
-	items, err := h.repo.GetCostEntries(c.Param("id"), c.Query("period"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetCostEntry(c *gin.Context) {
-	item, err := h.repo.GetCostEntry(c.Param("entryId"))
-	if err != nil {
-		response.NotFound(c, "成本条目不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreateCostEntry(c *gin.Context) {
-	var item model.CostEntry
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("ce-%d", time.Now().UnixNano())
-	item.ProjectID = c.Param("id")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreateCostEntry(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateCostEntry(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateCostEntry(c.Param("entryId"), updates) {
-		response.NotFound(c, "成本条目不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteCostEntry(c *gin.Context) {
-	if !h.repo.DeleteCostEntry(c.Param("entryId")) {
-		response.NotFound(c, "成本条目不存在")
-		return
-	}
-	response.OK(c, nil)
-}
+// ── EVM 挣值分析（成本录入端点已下线，仅保留计算展示） ──
 func (h *Handler) GetEVM(c *gin.Context) {
 	evm, err := h.repo.GetEVM(c.Param("id"))
 	if err != nil {
@@ -8920,59 +7890,6 @@ func (h *Handler) GetEVM(c *gin.Context) {
 		return
 	}
 	response.OK(c, evm)
-}
-
-// ── QualityChecklist ──
-func (h *Handler) GetQualityChecklists(c *gin.Context) {
-	items, err := h.repo.GetQualityChecklists(c.Param("id"), c.Query("stageGate"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetQualityChecklist(c *gin.Context) {
-	item, err := h.repo.GetQualityChecklist(c.Param("checklistId"))
-	if err != nil {
-		response.NotFound(c, "检查清单不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreateQualityChecklist(c *gin.Context) {
-	var item model.QualityChecklist
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("qc-%d", time.Now().UnixNano())
-	item.ProjectID = c.Param("id")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreateQualityChecklist(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateQualityChecklist(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateQualityChecklist(c.Param("checklistId"), updates) {
-		response.NotFound(c, "检查清单不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteQualityChecklist(c *gin.Context) {
-	if !h.repo.DeleteQualityChecklist(c.Param("checklistId")) {
-		response.NotFound(c, "检查清单不存在")
-		return
-	}
-	response.OK(c, nil)
 }
 
 // ── StageGateCheck ──
@@ -9271,171 +8188,8 @@ func (h *Handler) DeleteChangeImplementationTask(c *gin.Context) {
 }
 
 // ============================================================
-// 批E：资源管理 + 模板管理
+// 批E：模板管理
 // ============================================================
-
-func (h *Handler) GetResourceAllocations(c *gin.Context) {
-	items, err := h.repo.GetResourceAllocations(c.Param("id"), c.Query("userId"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetResourceAllocation(c *gin.Context) {
-	item, err := h.repo.GetResourceAllocation(c.Param("allocId"))
-	if err != nil {
-		response.NotFound(c, "资源分配不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreateResourceAllocation(c *gin.Context) {
-	var item model.ResourceAllocation
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("ra-%d", time.Now().UnixNano())
-	item.ProjectID = c.Param("id")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreateResourceAllocation(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateResourceAllocation(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateResourceAllocation(c.Param("allocId"), updates) {
-		response.NotFound(c, "资源分配不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteResourceAllocation(c *gin.Context) {
-	if !h.repo.DeleteResourceAllocation(c.Param("allocId")) {
-		response.NotFound(c, "资源分配不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) GetResourceUtilization(c *gin.Context) {
-	data, err := h.repo.GetResourceUtilization(c.Param("userId"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, data)
-}
-
-func (h *Handler) GetResourceCalendar(c *gin.Context) {
-	items, err := h.repo.GetResourceCalendar(c.Param("userId"), c.Query("startDate"), c.Query("endDate"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) CreateResourceCalendar(c *gin.Context) {
-	var item model.ResourceCalendar
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("rc-%d", time.Now().UnixNano())
-	item.UserID = c.Param("userId")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	if err := h.repo.CreateResourceCalendar(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateResourceCalendar(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateResourceCalendar(c.Param("calId"), updates) {
-		response.NotFound(c, "日历条目不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteResourceCalendar(c *gin.Context) {
-	if !h.repo.DeleteResourceCalendar(c.Param("calId")) {
-		response.NotFound(c, "日历条目不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-func (h *Handler) GetSkillMatrix(c *gin.Context) {
-	items, err := h.repo.GetSkillMatrix(c.Param("userId"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetSkillMatrixByCategory(c *gin.Context) {
-	items, err := h.repo.GetSkillMatrixByCategory(c.Param("category"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetSkillMatrixItem(c *gin.Context) {
-	item, err := h.repo.GetSkillMatrixItem(c.Param("skillId"))
-	if err != nil {
-		response.NotFound(c, "技能记录不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreateSkillMatrix(c *gin.Context) {
-	var item model.SkillMatrix
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("sm-%d", time.Now().UnixNano())
-	item.UserID = c.Param("userId")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreateSkillMatrix(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdateSkillMatrix(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdateSkillMatrix(c.Param("skillId"), updates) {
-		response.NotFound(c, "技能记录不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeleteSkillMatrix(c *gin.Context) {
-	if !h.repo.DeleteSkillMatrix(c.Param("skillId")) {
-		response.NotFound(c, "技能记录不存在")
-		return
-	}
-	response.OK(c, nil)
-}
 
 // ── DocumentTemplate ──
 func (h *Handler) GetDocumentTemplates(c *gin.Context) {
@@ -9591,58 +8345,6 @@ func (h *Handler) UpdateLessonsLearned(c *gin.Context) {
 func (h *Handler) DeleteLessonsLearned(c *gin.Context) {
 	if !h.repo.DeleteLessonsLearned(c.Param("lessonId")) {
 		response.NotFound(c, "经验教训不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-
-func (h *Handler) GetPerformanceReviews(c *gin.Context) {
-	items, err := h.repo.GetPerformanceReviews(c.Param("id"), c.Query("period"), c.Query("revieweeId"))
-	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.OK(c, items)
-}
-func (h *Handler) GetPerformanceReview(c *gin.Context) {
-	item, err := h.repo.GetPerformanceReview(c.Param("reviewId"))
-	if err != nil {
-		response.NotFound(c, "绩效评估不存在")
-		return
-	}
-	response.OK(c, item)
-}
-func (h *Handler) CreatePerformanceReview(c *gin.Context) {
-	var item model.PerformanceReview
-	if err := c.ShouldBindJSON(&item); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	item.ID = fmt.Sprintf("pr-%d", time.Now().UnixNano())
-	item.ProjectID = c.Param("id")
-	item.CreatedAt = time.Now().Format(time.RFC3339)
-	item.UpdatedAt = item.CreatedAt
-	if err := h.repo.CreatePerformanceReview(&item); err != nil {
-		response.Fail(c, http.StatusInternalServerError, err.Error())
-		return
-	}
-	response.Created(c, item)
-}
-func (h *Handler) UpdatePerformanceReview(c *gin.Context) {
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
-		response.Fail(c, http.StatusBadRequest, "参数错误")
-		return
-	}
-	if !h.repo.UpdatePerformanceReview(c.Param("reviewId"), updates) {
-		response.NotFound(c, "绩效评估不存在")
-		return
-	}
-	response.OK(c, nil)
-}
-func (h *Handler) DeletePerformanceReview(c *gin.Context) {
-	if !h.repo.DeletePerformanceReview(c.Param("reviewId")) {
-		response.NotFound(c, "绩效评估不存在")
 		return
 	}
 	response.OK(c, nil)
@@ -9913,8 +8615,36 @@ func (h *Handler) CreateTaskDependency(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "参数错误")
 		return
 	}
-	item.ID = fmt.Sprintf("tdp-%d", time.Now().UnixNano())
 	item.ProjectID = c.Param("id")
+	// #9 依赖治理：自依赖/空值拒绝
+	if item.PredecessorID == "" || item.SuccessorID == "" || item.PredecessorID == item.SuccessorID {
+		response.Fail(c, http.StatusBadRequest, "依赖关系非法：前置/后置任务不能为空或相同")
+		return
+	}
+	// #9 归属校验：两端任务必须存在且属于当前项目
+	pred := h.repo.GetProjectTaskByID(item.PredecessorID)
+	succ := h.repo.GetProjectTaskByID(item.SuccessorID)
+	if pred == nil || succ == nil || pred.ProjectID != item.ProjectID || succ.ProjectID != item.ProjectID {
+		response.Fail(c, http.StatusBadRequest, "依赖关系非法：任务必须存在且属于当前项目")
+		return
+	}
+	deps, err := h.repo.GetTaskDependencies(item.ProjectID)
+	if err != nil {
+		response.Fail(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for _, d := range deps {
+		if d.PredecessorID == item.PredecessorID && d.SuccessorID == item.SuccessorID {
+			response.Fail(c, http.StatusBadRequest, "依赖关系已存在")
+			return
+		}
+	}
+	// #9 环检测：新增 pred→succ 前，图中不得已有 succ→…→pred 路径
+	if dependencyCreatesCycle(deps, item.PredecessorID, item.SuccessorID) {
+		response.Fail(c, http.StatusBadRequest, "依赖关系非法：将形成循环依赖")
+		return
+	}
+	item.ID = fmt.Sprintf("tdp-%d", time.Now().UnixNano())
 	item.CreatedAt = time.Now().Format(time.RFC3339)
 	item.UpdatedAt = item.CreatedAt
 	if err := h.repo.CreateTaskDependency(&item); err != nil {
@@ -9922,6 +8652,30 @@ func (h *Handler) CreateTaskDependency(c *gin.Context) {
 		return
 	}
 	response.Created(c, item)
+}
+
+// dependencyCreatesCycle 判断新增 pred→succ 边是否成环：
+// 等价于现有依赖图中已存在 succ→…→pred 的可达路径（BFS）。
+func dependencyCreatesCycle(deps []model.TaskDependency, pred, succ string) bool {
+	adj := map[string][]string{}
+	for _, d := range deps {
+		adj[d.PredecessorID] = append(adj[d.PredecessorID], d.SuccessorID)
+	}
+	visited := map[string]bool{}
+	queue := []string{succ}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == pred {
+			return true
+		}
+		if visited[cur] {
+			continue
+		}
+		visited[cur] = true
+		queue = append(queue, adj[cur]...)
+	}
+	return false
 }
 func (h *Handler) DeleteTaskDependency(c *gin.Context) {
 	if !h.repo.DeleteTaskDependency(c.Param("depId")) {
@@ -10144,7 +8898,9 @@ func (h *Handler) onContractSigned(cont *model.Contract) {
 	}
 }
 
-// onAcceptancePassed 验收通过事件（数据流步骤5）：付款条件达成 → 通知财务/负责人安排开票
+// onAcceptancePassed 验收通过事件（数据流步骤5 / PL4）：付款条件达成 →
+// 生成"开票条件核对"待办 + 通知财务/负责人。绝不自动创建发票或修改付款计划，
+// 防止交付事件误触发财务记账（设计 §4 第 5 条）。
 func (h *Handler) onAcceptancePassed(acceptance *model.ProjectAcceptance) {
 	if acceptance == nil {
 		return
@@ -10157,16 +8913,33 @@ func (h *Handler) onAcceptancePassed(acceptance *model.ProjectAcceptance) {
 	if proj.ContractID != "" {
 		cont = h.repo.GetContract(proj.ContractID)
 	}
-	// A9-02：付款条件达成 → 幂等自动创建开票申请草稿（原仅通知）
-	if cont != nil {
-		h.autoCreateInvoiceOnAcceptance(cont, acceptance)
-	}
-	content := fmt.Sprintf("项目「%s」验收「%s」已通过，付款条件达成，已生成开票申请草稿，请提交审批", proj.Name, acceptance.Name)
+	content := fmt.Sprintf("项目「%s」验收「%s」已通过，付款条件达成，请核对开票条件后提交开票申请", proj.Name, acceptance.Name)
 	actionURL, resourceID, resourceType := "/projects", proj.ID, "project"
 	if cont != nil {
 		actionURL = "/orders"
 		resourceID = cont.ID
 		resourceType = "contract"
+	}
+
+	// PL4：生成可追踪、去重的"开票条件核对"待办，指派给合同负责人（无合同则留空待财务认领）。
+	// 以验收记录为资源键去重，避免验收状态反复更新时重复生成。
+	if !h.repo.TodoExistsByResource("project_acceptance", acceptance.ID, model.TodoTypeBillingCheck) {
+		ownerID := ""
+		if cont != nil {
+			ownerID = cont.OwnerID
+		}
+		h.repo.CreateTodo(model.Todo{
+			ID:           fmt.Sprintf("todo-billing-%d", time.Now().UnixNano()),
+			UserID:       ownerID,
+			Text:         content,
+			Due:          time.Now().AddDate(0, 0, 7).Format("2006-01-02"),
+			Type:         model.TodoTypeBillingCheck,
+			ResourceType: "project_acceptance",
+			ResourceID:   acceptance.ID,
+		})
+	}
+
+	if cont != nil {
 		h.notifyUser(cont.OwnerID, "contract", "P1", "付款条件已达成", content, actionURL, resourceID, resourceType)
 	}
 	for _, u := range h.repo.GetUsers() {
@@ -10212,77 +8985,65 @@ func (h *Handler) triggerAcceptanceApproval(c *gin.Context, acceptance *model.Pr
 	return h.createApprovalWithFlow(&approval)
 }
 
-// autoCreateInvoiceOnAcceptance A9-02：验收通过 → 幂等创建开票申请草稿。
-// 金额优先取验收款期次（payment_type=acceptance 且未开票），否则取合同未开票余额。
-func (h *Handler) autoCreateInvoiceOnAcceptance(cont *model.Contract, acceptance *model.ProjectAcceptance) {
-	idemKey := fmt.Sprintf("验收%s自动生成", acceptance.ID)
-	for _, inv := range h.repo.GetInvoices(cont.CustomerID) {
-		if inv.ContractID == cont.ID && strings.Contains(inv.Remark, idemKey) {
-			return // 已生成过，幂等跳过
-		}
+// onAcceptanceConditionalPass PL2：验收有条件通过 → 自动创建验收条件和行动项。
+// 从 updates 中提取 conditions 数组，每条创建 AcceptanceCondition 和关联的 ActionItem。
+func (h *Handler) onAcceptanceConditionalPass(c *gin.Context, acceptance *model.ProjectAcceptance, updates map[string]interface{}) {
+	if acceptance == nil {
+		return
 	}
-	amount := 0.0
-	planID := ""
-	plans := h.repo.GetContractPaymentPlans(cont.ID)
-	// P2：里程碑强关联——验收绑定里程碑时优先匹配该里程碑的未开票期次
-	if acceptance.MilestoneID != "" {
-		for _, p := range plans {
-			if p.MilestoneID == acceptance.MilestoneID && p.Status != "invoiced" && p.Status != "paid" {
-				amount = p.Amount
-				planID = p.ID
-				break
-			}
-		}
+	conditionsRaw, ok := updates["conditions"].([]interface{})
+	if !ok || len(conditionsRaw) == 0 {
+		return
 	}
-	if planID == "" {
-		for _, p := range plans {
-			if p.PaymentType == "acceptance" && p.Status != "invoiced" && p.Status != "paid" {
-				amount = p.Amount
-				planID = p.ID
-				break
-			}
-		}
-	}
-	if amount == 0 {
-		invoiced := 0.0
-		for _, inv := range h.repo.GetInvoices(cont.CustomerID) {
-			if inv.ContractID == cont.ID && inv.Status != "voided" && inv.Status != "red_flushed" {
-				invoiced += inv.Amount
-			}
-		}
-		amount = float64(cont.Amount) - invoiced
-	}
-	if amount <= 0 {
+	proj, ok := h.repo.GetProject(acceptance.ProjectID)
+	if !ok {
 		return
 	}
 	now := time.Now().Format(time.RFC3339)
-	inv := model.Invoice{
-		ID:            fmt.Sprintf("inv-%d", time.Now().UnixNano()),
-		ContractID:    cont.ID,
-		CustomerID:    cont.CustomerID,
-		PaymentPlanID: planID,
-		InvoiceType:   "special",
-		Amount:        amount,
-		BuyerName:     cont.CustomerName,
-		Status:        "draft",
-		ApplicantID:   cont.OwnerID,
-		Remark:        idemKey,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+	for _, item := range conditionsRaw {
+		condMap, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		desc, _ := condMap["description"].(string)
+		ownerID, _ := condMap["ownerId"].(string)
+		dueDate, _ := condMap["dueDate"].(string)
+		if desc == "" || ownerID == "" {
+			continue // 必填字段缺失则跳过
+		}
+		// 创建验收条件
+		cond := model.AcceptanceCondition{
+			AcceptanceID: acceptance.ID,
+			ProjectID:    acceptance.ProjectID,
+			Description:  desc,
+			OwnerID:      ownerID,
+			DueDate:      dueDate,
+			Status:       "open",
+		}
+		if err := h.repo.CreateAcceptanceCondition(&cond); err != nil {
+			continue
+		}
+		// 创建关联行动项
+		actionItem := model.ActionItem{
+			ProjectID:   acceptance.ProjectID,
+			Title:       fmt.Sprintf("[验收条件] %s", desc),
+			Description: fmt.Sprintf("验收「%s」有条件通过的整改项：%s", acceptance.Name, desc),
+			AssignedTo:  ownerID,
+			DueDate:     dueDate,
+			Priority:    "high",
+			Status:      "pending",
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+		h.repo.CreateActionItem(actionItem)
+		// 关联验收条件和行动项
+		h.repo.UpdateAcceptanceCondition(cond.ID, map[string]interface{}{"action_item_id": actionItem.ID})
 	}
-	if order := h.repo.GetOrderByContractID(cont.ID); order != nil {
-		inv.OrderID = order.ID
-	}
-	// P0-6：发票创建失败则不标记计划为已开票，禁止静默断链
-	if err := h.repo.CreateInvoice(&inv); err != nil {
-		log.Printf("[P0-6] 验收自动生成开票申请失败 contract=%s: %v", cont.ID, err)
-		return
-	}
-	if planID != "" {
-		h.repo.UpdateContractPaymentPlan(planID, map[string]interface{}{
-			"status":     "invoiced",
-			"invoice_id": inv.ID,
-		})
+	// 通知项目经理
+	pmID := proj.ProjectManager
+	if pmID != "" {
+		content := fmt.Sprintf("项目「%s」验收「%s」有条件通过，已自动生成整改行动项，请及时处理", proj.Name, acceptance.Name)
+		h.notifyUser(pmID, "project", "P2", "验收有条件通过", content, "/projects/"+proj.ID, proj.ID, "project")
 	}
 }
 

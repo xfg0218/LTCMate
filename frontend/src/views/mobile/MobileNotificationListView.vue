@@ -2,19 +2,19 @@
   <div class="m-page">
     <header class="m-head">
       <router-link to="/m" class="m-back">‹</router-link>
-      <span class="m-title">通知</span>
-      <button class="m-read-all" @click="markAllRead">全部已读</button>
+      <span class="m-title">{{ t('mobile.notifications') }}</span>
+      <button class="m-read-all" @click="markAllRead">{{ t('notification.markAllRead') }}</button>
     </header>
 
     <div class="m-body">
-      <div v-if="loading" class="m-loading">加载中...</div>
-      <div v-else-if="notifications.length === 0" class="m-empty">暂无通知</div>
+      <div v-if="loading" class="m-loading">{{ t('mobile.loading') }}</div>
+      <div v-else-if="notifications.length === 0" class="m-empty">{{ t('notification.noNotifications') }}</div>
 
       <div v-for="n in notifications" :key="n.id"
-        :class="['m-notif', { unread: !n.read }]"
+        :class="['m-notif', { unread: !n.isRead }]"
         @click="handleClick(n)">
         <div class="m-notif-header">
-          <span class="m-notif-dot" v-if="!n.read"></span>
+          <span class="m-notif-dot" v-if="!n.isRead"></span>
           <span class="m-notif-title">{{ n.title }}</span>
         </div>
         <div class="m-notif-time">{{ formatDate(n.createdAt) }}</div>
@@ -22,53 +22,57 @@
     </div>
 
     <div class="m-foot">
-      <router-link to="/m" class="m-back-btn">返回首页</router-link>
+      <router-link to="/m" class="m-back-btn">{{ t('mobile.backHome') }}</router-link>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { api } from '@/stores/app'
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { useCommonStore } from '@/stores/common'
+import { useToast } from '@/composables/useToast'
 
-const notifications = ref([])
-const loading = ref(true)
+const { t, locale } = useI18n()
+const commonStore = useCommonStore()
+const router = useRouter()
+const toast = useToast()
+const notifications = computed(() => commonStore.notifications)
+const loading = computed(() => commonStore.loading.notifications)
 
 function formatDate(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('zh-CN')
+  return new Date(d).toLocaleDateString(locale.value)
 }
 
 async function handleClick(n) {
-  if (!n.read) {
+  if (!n.isRead) {
     try {
-      await api.patch(`/notifications/${n.id}`, { read: true })
-      n.read = true
-    } catch { /* 标记失败不阻塞跳转 */ }
-  }
-  if (n.actionUrl) {
-    // 仅允许站内相对路径跳转,防止服务端可控 URL 构成开放重定向
-    if (n.actionUrl.startsWith('/')) {
-      window.location.href = n.actionUrl
-    } else {
-      console.warn('[notification] 已拦截非站内跳转链接:', n.actionUrl)
+      await commonStore.markNotificationRead(n.id)
+    } catch {
+      toast.error(t('common.operationFailed'))
     }
+  }
+  if (typeof n.actionUrl === 'string' && /^\/(?![\/\\])/.test(n.actionUrl) && !/[\\\s]/.test(n.actionUrl)) {
+    await router.push(n.actionUrl)
   }
 }
 
 async function markAllRead() {
   try {
-    await api.post('/notifications/read-all')
-    notifications.value.forEach(n => { n.read = true })
-  } catch { /* 全部已读失败静默处理 */ }
+    await commonStore.markAllNotificationsRead()
+  } catch {
+    toast.error(t('common.operationFailed'))
+  }
 }
 
 onMounted(async () => {
   try {
-    const res = await api.get('/notifications')
-    notifications.value = res.data?.data || res.data || []
-  } catch { notifications.value = [] }
-  finally { loading.value = false }
+    await Promise.all([commonStore.fetchNotifications(), commonStore.fetchUnreadCount()])
+  } catch {
+    toast.error(t('common.loadFailed'))
+  }
 })
 </script>
 

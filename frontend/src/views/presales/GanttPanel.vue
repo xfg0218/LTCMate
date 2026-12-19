@@ -1,17 +1,17 @@
 <template>
   <div>
     <div class="section-head">
-      <h3 class="section-title">售前任务排期甘特图（#138/#173）</h3>
-      <span class="text-dim" style="font-size:12px;">拖拽任务条可整体平移排期，松开后自动保存</span>
+      <h3 class="section-title">{{ tr('presales.gantt.title') }}</h3>
+      <span class="text-dim" style="font-size:12px;">{{ tr('presales.gantt.dragHint') }}</span>
     </div>
 
-    <div v-if="tasks.length === 0" class="empty-cell" style="padding:32px;">暂无带排期的售前任务（请在商机详情的售前任务中设置起始/截止日期）</div>
+    <div v-if="tasks.length === 0" class="empty-cell" style="padding:32px;">{{ tr('presales.gantt.empty') }}</div>
 
     <div v-else class="gantt-wrap">
       <div class="gantt-grid" :style="{ width: totalDays * dayWidth + 220 + 'px' }">
         <!-- 日期头 -->
         <div class="gantt-head">
-          <div class="gantt-label-col">任务</div>
+          <div class="gantt-label-col">{{ tr('presales.gantt.task') }}</div>
           <div class="gantt-timeline">
             <div v-for="d in days" :key="d.key" class="gantt-day-head" :class="{ weekend: d.weekend, today: d.today }" :style="{ width: dayWidth + 'px' }">
               {{ d.label }}
@@ -22,7 +22,7 @@
         <div v-for="t in tasks" :key="t.id" class="gantt-row">
           <div class="gantt-label-col" :title="t.title">
             <span class="gantt-title">{{ t.title }}</span>
-            <span class="text-dim" style="font-size:11px;">{{ t.assigneeName || '未指派' }}</span>
+            <span class="text-dim" style="font-size:11px;">{{ t.assigneeName || tr('presales.gantt.unassigned') }}</span>
           </div>
           <div class="gantt-timeline">
             <div v-for="d in days" :key="d.key" class="gantt-day-cell" :class="{ weekend: d.weekend, today: d.today }" :style="{ width: dayWidth + 'px' }"></div>
@@ -33,7 +33,7 @@
               :title="`${t.startDate} ~ ${t.dueDate}`"
               @mousedown="startDrag($event, t)"
             >
-              {{ durationDays(t) }}天
+              {{ tr('presales.gantt.duration', { count: durationDays(t) }) }}
             </div>
           </div>
         </div>
@@ -44,11 +44,13 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({ opportunityId: { type: String, default: '' } })
 
+const { t: tr } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
@@ -166,9 +168,9 @@ async function endDrag() {
   if (!moved) return
   try {
     await dataStore.updatePresalesTask(task.opportunityId, task.id, { startDate: task.startDate, dueDate: task.dueDate })
-    toast.success(`「${task.title}」排期已更新为 ${task.startDate} ~ ${task.dueDate}`)
+    toast.success(tr('presales.gantt.updated', { title: task.title, start: task.startDate, end: task.dueDate }))
   } catch (e) {
-    toast.error('排期保存失败')
+    toast.error(tr('presales.gantt.saveFailed'))
     await load()
   }
 }

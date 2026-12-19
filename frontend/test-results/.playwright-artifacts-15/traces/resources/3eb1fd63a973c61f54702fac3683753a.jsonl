@@ -1,0 +1,3 @@
+{"type":"receive","time":1790137895955.306,"opcode":1,"data":"{\"type\":\"connected\"}"}
+{"type":"receive","time":1790137897331.8298,"opcode":1,"data":"{\"type\":\"custom\",\"event\":\"file-changed\",\"data\":{\"file\":\"/Users/xiaoxu/idea/project_management/LTCMate/frontend/src/views/tickets/TicketListView.vue\"}}"}
+{"type":"receive","time":1790137898687.7559,"opcode":1,"data":"{\"type\":\"custom\",\"event\":\"file-changed\",\"data\":{\"file\":\"/Users/xiaoxu/idea/project_management/LTCMate/frontend/src/views/customers/CustomerDetailView.vue\"}}"}

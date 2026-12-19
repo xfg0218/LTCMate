@@ -311,43 +311,6 @@ func (r *Repository) UpdateProjectClosure(id string, updates map[string]interfac
 	return r.db.Model(&model.ProjectClosure{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
 }
 
-// ── 工时管理 ──
-
-func (r *Repository) GetTimeEntries(projectID string) []model.TimeEntry {
-	var items []model.TimeEntry
-	q := r.db
-	if projectID != "" {
-		q = q.Where("project_id = ?", projectID)
-	}
-	q.Order("date DESC, created_at DESC").Find(&items)
-	return items
-}
-
-func (r *Repository) CreateTimeEntry(te *model.TimeEntry) {
-	if te.ID == "" {
-		te.ID = fmt.Sprintf("te-%d", time.Now().UnixNano())
-	}
-	if te.CreatedAt == "" {
-		te.CreatedAt = time.Now().Format(time.RFC3339)
-	}
-	if te.UpdatedAt == "" {
-		te.UpdatedAt = te.CreatedAt
-	}
-	if te.Status == "" {
-		te.Status = "pending"
-	}
-	r.db.Create(te)
-}
-
-func (r *Repository) UpdateTimeEntry(id string, updates map[string]interface{}) bool {
-	updates["updated_at"] = time.Now().Format(time.RFC3339)
-	return r.db.Model(&model.TimeEntry{}).Where("id = ?", id).Updates(updates).RowsAffected > 0
-}
-
-func (r *Repository) DeleteTimeEntry(id string) bool {
-	return r.db.Delete(&model.TimeEntry{}, "id = ?", id).RowsAffected > 0
-}
-
 // ── 采购管理 ──
 
 func (r *Repository) GetProcurements(projectID string) []model.Procurement {
@@ -385,13 +348,4 @@ func (r *Repository) UpdateProcurement(id string, updates map[string]interface{}
 
 func (r *Repository) DeleteProcurement(id string) bool {
 	return r.db.Delete(&model.Procurement{}, "id = ?", id).RowsAffected > 0
-}
-
-// ── 资源分配辅助（结项释放用） ──
-
-func (r *Repository) ReleaseProjectResources(projectID string) int {
-	result := r.db.Model(&model.ResourceAllocation{}).
-		Where("project_id = ? AND status != ?", projectID, "released").
-		Update("status", "released")
-	return int(result.RowsAffected)
 }

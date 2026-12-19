@@ -2,35 +2,35 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">{{ $t('opportunity.board') }}</h1>
-        <p class="page-subtitle">{{ $t('opportunity.subtitle') }}</p>
+        <h1 class="page-title">{{ t('opportunity.board') }}</h1>
+        <p class="page-subtitle">{{ t('opportunity.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.push('/approvals')">审批管理</button>
-        <button class="btn btn-primary" v-perm="'opportunity:edit'" @click="openCreate">+ {{ $t('opportunity.create') }}</button>
+        <button class="btn btn-outline" @click="$router.push('/approvals')">{{ t('opportunity.boardUi.approvals') }}</button>
+        <button class="btn btn-primary" v-perm="'opportunity:edit'" @click="openCreate">+ {{ t('opportunity.create') }}</button>
       </div>
     </div>
 
     <!-- Board Stats -->
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ t('common.loading') }}</div>
 
     <template v-else>
     <div class="opp-board-header">
       <div class="opp-board-stats">
         <div class="opp-board-stat">
-          <div class="opp-board-stat-label">{{ $t('opportunity.totalPipeline') }}</div>
+          <div class="opp-board-stat-label">{{ t('opportunity.totalPipeline') }}</div>
           <div class="opp-board-stat-value">¥{{ formatAmount(dataStore.totalPipeline) }}</div>
         </div>
         <div class="opp-board-stat">
-          <div class="opp-board-stat-label">{{ $t('opportunity.weightedPipeline') }}</div>
+          <div class="opp-board-stat-label">{{ t('opportunity.weightedPipeline') }}</div>
           <div class="opp-board-stat-value">¥{{ formatAmount(dataStore.weightedPipeline) }}</div>
         </div>
         <div class="opp-board-stat">
-          <div class="opp-board-stat-label">{{ $t('opportunity.totalCount') }}</div>
+          <div class="opp-board-stat-label">{{ t('opportunity.totalCount') }}</div>
           <div class="opp-board-stat-value">{{ dataStore.opportunities.length }}</div>
         </div>
         <div class="opp-board-stat">
-          <div class="opp-board-stat-label">待审批</div>
+          <div class="opp-board-stat-label">{{ t('opportunity.boardUi.pendingApprovals') }}</div>
           <div class="opp-board-stat-value">{{ dataStore.pendingApprovals.length }}</div>
         </div>
       </div>
@@ -65,7 +65,7 @@
           @drop="onDrop(stage.key, $event)"
         >
           <div v-if="getStageOpps(stage.key).length === 0" class="kanban-empty">
-            {{ isDragging ? '拖拽商机卡片到此处' : '暂无商机' }}
+            {{ isDragging ? t('opportunity.boardUi.dropHere') : t('opportunity.boardUi.empty') }}
           </div>
           <div
             v-for="opp in getStageOpps(stage.key)"
@@ -94,40 +94,40 @@
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal">
           <div class="modal-header">
-            <h3>{{ editingId ? '编辑商机' : '新建商机' }}</h3>
+            <h3>{{ editingId ? t('opportunity.edit') : t('opportunity.create') }}</h3>
             <button class="btn-ghost btn-icon" @click="showModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label">商机名称 *</label>
+              <label class="form-label">{{ t('opportunity.name') }} *</label>
               <input class="form-input" :class="{ 'input-error': formErrors.name }" v-model="form.name"
-                placeholder="商机名称" @blur="touchField('name')" />
+                :placeholder="t('opportunity.name')" @blur="touchField('name')" />
               <div v-if="formErrors.name" class="field-error">{{ formErrors.name }}</div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">客户</label>
+                <label class="form-label">{{ t('opportunity.customer') }}</label>
                 <select class="form-input" v-model="form.customerId">
-                  <option value="">请选择客户</option>
+                  <option value="">{{ t('opportunity.boardUi.selectCustomer') }}</option>
                   <option v-for="c in dataStore.customers" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">金额 (万元)</label>
+                <label class="form-label">{{ t('opportunity.boardUi.amountLabel') }}</label>
                 <input class="form-input" :class="{ 'input-error': formErrors.amount }" type="number"
-                  v-model.number="form.amount" placeholder="金额" @blur="touchField('amount')" />
+                  v-model.number="form.amount" :placeholder="t('opportunity.amount')" @blur="touchField('amount')" />
                 <div v-if="formErrors.amount" class="field-error">{{ formErrors.amount }}</div>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">阶段</label>
+                <label class="form-label">{{ t('opportunity.stage') }}</label>
                 <select class="form-input" v-model="form.stage">
-                  <option v-for="s in kanbanStages" :key="s.key" :value="s.key">{{ s.label }}{{ s.isTerminal ? '（需审批）' : '' }}</option>
+                  <option v-for="s in kanbanStages" :key="s.key" :value="s.key">{{ s.label }}{{ s.isTerminal ? t('opportunity.boardUi.approvalRequired') : '' }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">赢单概率 (%)</label>
+                <label class="form-label">{{ t('opportunity.probability') }} (%)</label>
                 <input class="form-input" :class="{ 'input-error': formErrors.probability }" type="number" min="0" max="100"
                   v-model.number="form.probability" @blur="touchField('probability')" />
                 <div v-if="formErrors.probability" class="field-error">{{ formErrors.probability }}</div>
@@ -135,37 +135,37 @@
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">客户预算（#180 预算摸底）</label>
+                <label class="form-label">{{ t('opportunity.boardUi.customerBudget') }}</label>
                 <input class="form-input" :class="{ 'input-error': formErrors.customerBudget }" type="number" min="0"
-                  v-model.number="form.customerBudget" placeholder="客户预算金额" @blur="touchField('customerBudget')" />
+                  v-model.number="form.customerBudget" :placeholder="t('opportunity.boardUi.budgetPlaceholder')" @blur="touchField('customerBudget')" />
                 <div v-if="formErrors.customerBudget" class="field-error">{{ formErrors.customerBudget }}</div>
               </div>
               <div class="form-group">
-                <label class="form-label">预算来源</label>
+                <label class="form-label">{{ t('opportunity.detail.budgetSource') }}</label>
                 <select class="form-input" v-model="form.budgetSource">
                   <option value="">—</option>
-                  <option value="direct">客户直说</option>
-                  <option value="bid_file">招标文件</option>
-                  <option value="history">历史参考</option>
-                  <option value="industry">行业基准</option>
-                  <option value="indirect">间接了解</option>
+                  <option value="direct">{{ t('opportunity.detail.budgetDirect') }}</option>
+                  <option value="bid_file">{{ t('opportunity.detail.budgetBidFile') }}</option>
+                  <option value="history">{{ t('opportunity.detail.budgetHistory') }}</option>
+                  <option value="industry">{{ t('opportunity.detail.budgetIndustry') }}</option>
+                  <option value="indirect">{{ t('opportunity.detail.budgetIndirect') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">价格敏感度</label>
+              <label class="form-label">{{ t('opportunity.detail.priceSensitivity') }}</label>
               <select class="form-input" v-model="form.priceSensitivity">
                 <option value="">—</option>
-                <option value="high">高</option>
-                <option value="mid">中</option>
-                <option value="low">低</option>
+                <option value="high">{{ t('opportunity.detail.sensitivityHigh') }}</option>
+                <option value="mid">{{ t('opportunity.detail.sensitivityMid') }}</option>
+                <option value="low">{{ t('opportunity.detail.sensitivityLow') }}</option>
               </select>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="handleSubmit" :disabled="!form.name || submitting">
-              {{ submitting ? '...' : '保存' }}
+              {{ submitting ? t('common.saving') : t('common.save') }}
             </button>
           </div>
         </div>
@@ -177,11 +177,11 @@
       <div v-if="showDupModal" class="modal-overlay" @click.self="showDupModal = false">
         <div class="modal">
           <div class="modal-header">
-            <h3>疑似重复商机</h3>
+            <h3>{{ t('opportunity.boardUi.duplicateTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showDupModal = false">✕</button>
           </div>
           <div class="modal-body">
-            <p class="dup-hint">检测到已存在以下相似商机，请确认是否与本次新建重复：</p>
+            <p class="dup-hint">{{ t('opportunity.boardUi.duplicateHint') }}</p>
             <div class="dup-list">
               <div v-for="(d, i) in dupList" :key="d.id || i" class="dup-item">
                 <div class="dup-item-main">
@@ -189,15 +189,15 @@
                   <span class="dup-num">{{ d.oppNumber || '—' }}</span>
                 </div>
                 <div class="dup-item-meta">
-                  负责人：{{ d.owner || '—' }} · 阶段：{{ getStageLabel(d.stage) || d.stage || '—' }} · 金额：¥{{ (d.amount || 0).toLocaleString() }}
+                  {{ t('opportunity.boardUi.duplicateMeta', { owner: d.owner || '—', stage: getStageLabel(d.stage) || d.stage || '—', amount: (d.amount || 0).toLocaleString(locale) }) }}
                 </div>
               </div>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showDupModal = false">取消</button>
+            <button class="btn btn-outline" @click="showDupModal = false">{{ t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="confirmForceCreate" :disabled="dupSubmitting">
-              {{ dupSubmitting ? '...' : '确认非重复，继续创建' }}
+              {{ dupSubmitting ? t('common.saving') : t('opportunity.boardUi.confirmCreate') }}
             </button>
           </div>
         </div>
@@ -209,20 +209,20 @@
       <div v-if="showTransitionDialog" class="modal-overlay" @click.self="showTransitionDialog = false">
         <div class="modal">
           <div class="modal-header">
-            <h3>确认推进阶段</h3>
+            <h3>{{ t('opportunity.boardUi.transitionTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showTransitionDialog = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="transition-info">
               <div class="transition-from">
-                <span class="transition-label">当前阶段</span>
+                <span class="transition-label">{{ t('opportunity.boardUi.currentStage') }}</span>
                 <span class="transition-stage" :style="{ color: getStageColor(transitionFromStage) }">
                   {{ getStageLabel(transitionFromStage) }}
                 </span>
               </div>
               <div class="transition-arrow">→</div>
               <div class="transition-to">
-                <span class="transition-label">目标阶段</span>
+                <span class="transition-label">{{ t('opportunity.boardUi.targetStage') }}</span>
                 <span class="transition-stage" :style="{ color: getStageColor(transitionToStage) }">
                   {{ getStageLabel(transitionToStage) }}
                 </span>
@@ -230,17 +230,17 @@
             </div>
             <p class="transition-opp-name">{{ transitionOpp?.name }}</p>
             <p class="transition-hint" v-if="isTargetTerminal">
-              ⚠️ 此操作将关闭该商机，无法通过拖拽再次移动。
+              {{ t('opportunity.boardUi.terminalWarning') }}
             </p>
             <div class="form-group">
-              <label class="form-label">备注（可选）</label>
-              <input class="form-input" v-model="transitionComment" placeholder="填写备注..." />
+              <label class="form-label">{{ t('opportunity.boardUi.comment') }}</label>
+              <input class="form-input" v-model="transitionComment" :placeholder="t('opportunity.boardUi.commentPlaceholder')" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showTransitionDialog = false">取消</button>
+            <button class="btn btn-outline" @click="showTransitionDialog = false">{{ t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="confirmTransition" :disabled="transitionSubmitting">
-              {{ transitionSubmitting ? '...' : '确认推进' }}
+              {{ transitionSubmitting ? t('common.saving') : t('opportunity.boardUi.confirmTransition') }}
             </button>
           </div>
         </div>
@@ -250,14 +250,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 import { useOpportunityStages } from '@/composables/useOpportunityStages'
 import { useFormValidation, v } from '@/composables/useFormValidation'
 import OpportunityCard from '@/components/opportunity/OpportunityCard.vue'
 
+const { t, locale } = useI18n()
 const router = useRouter()
 const dataStore = useDataStore()
 const toast = useToast()
@@ -269,10 +271,13 @@ const form = reactive({ name: '', customerId: '', amount: 0, stage: 'discovery',
 
 // P2 字段级校验（激活 useFormValidation，替代"仅按钮 disabled"）
 const { errors: formErrors, touch: touchField, validateAll: validateForm } = useFormValidation(form, {
-  name: [v.required('请输入商机名称')],
-  amount: [v.min(0, '金额不能为负')],
-  probability: [v.min(0, '赢单概率不能小于 0'), v.max(100, '赢单概率不能大于 100')],
-  customerBudget: [v.min(0, '客户预算不能为负')]
+  get name() { return [v.required(t('opportunity.boardUi.validation.name'))] },
+  get amount() { return [v.min(0, t('opportunity.boardUi.validation.amount'))] },
+  get probability() { return [v.min(0, t('opportunity.boardUi.validation.probabilityMin')), v.max(100, t('opportunity.boardUi.validation.probabilityMax'))] },
+  get customerBudget() { return [v.min(0, t('opportunity.boardUi.validation.customerBudget'))] }
+})
+watch(locale, () => {
+  Object.keys(formErrors).filter(field => formErrors[field]).forEach(touchField)
 })
 
 // 创建查重（#94）
@@ -299,7 +304,7 @@ const transitionSubmitting = ref(false)
 
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch (e) { toast.error('加载失败') }
+    try { await dataStore.ensure(['opportunities', 'customers', 'approvals']) } catch (e) { toast.error(t('common.loadFailed')) }
   }
   loading.value = false
 })
@@ -309,8 +314,8 @@ function getStageOpps(stage) {
 }
 
 function formatAmount(val) {
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
-  return Math.round(val).toLocaleString()
+  if (val >= 10000) return t('opportunity.boardUi.tenThousandAmount', { amount: (val / 10000).toFixed(1) })
+  return Math.round(val).toLocaleString(locale.value)
 }
 
 function goDetail(opp) {
@@ -359,7 +364,7 @@ async function onDrop(stageKey, e) {
   const opp = dataStore.opportunities.find(o => o.id === oppId)
   if (!opp || opp.stage === stageKey) return
   if (!canTransition(opp.stage, stageKey)) {
-    toast.error('无法移到此阶段')
+    toast.error(t('opportunity.boardUi.cannotMove'))
     return
   }
 
@@ -383,13 +388,13 @@ async function confirmTransition() {
       transitionComment.value.trim()
     )
     if (res?.pendingApproval) {
-      toast.success('已提交关闭审批，待管理层通过后生效')
+      toast.success(t('opportunity.boardUi.closeApprovalSubmitted'))
     } else {
-      toast.success(`已移至「${getStageLabel(transitionToStage.value)}」`)
+      toast.success(t('opportunity.boardUi.moved', { stage: getStageLabel(transitionToStage.value) }))
     }
     showTransitionDialog.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '移动失败')
+    toast.error(e.response?.data?.message || t('opportunity.boardUi.moveFailed'))
   } finally {
     transitionSubmitting.value = false
   }
@@ -423,7 +428,7 @@ function openEdit(opp) {
 async function handleSubmit() {
   // P2：提交前字段级校验（原仅 !form.name 粗判）
   if (!validateForm()) {
-    toast.warning('请检查表单中标红的字段')
+    toast.warning(t('opportunity.boardUi.checkFields'))
     return
   }
   submitting.value = true
@@ -436,16 +441,16 @@ async function handleSubmit() {
     if (editingId.value) {
       const res = await dataStore.updateOpportunity(editingId.value, payload)
       if (res?.pendingApproval) {
-        toast.success('保存成功；关闭/转交已转为审批，待管理层通过后生效')
+        toast.success(t('opportunity.boardUi.savedPendingApproval'))
       } else {
-        toast.success('更新成功')
+        toast.success(t('opportunity.boardUi.updated'))
       }
       showModal.value = false
     } else {
       // #94：创建走查重接口，命中时弹出疑似重复确认弹窗
       const res = await dataStore.createOpportunityWithCheck(payload)
       if (res.ok) {
-        toast.success('创建成功')
+        toast.success(t('opportunity.boardUi.created'))
         showModal.value = false
       } else {
         pendingPayload.value = payload
@@ -454,7 +459,7 @@ async function handleSubmit() {
       }
     }
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('opportunity.boardUi.operationFailed'))
   } finally {
     submitting.value = false
   }
@@ -467,25 +472,25 @@ async function confirmForceCreate() {
   try {
     const res = await dataStore.createOpportunityWithCheck({ ...pendingPayload.value, force: true })
     if (res.ok) {
-      toast.success('创建成功')
+      toast.success(t('opportunity.boardUi.created'))
       showDupModal.value = false
       showModal.value = false
       pendingPayload.value = null
     }
   } catch (e) {
-    toast.error(e.response?.data?.message || '创建失败')
+    toast.error(e.response?.data?.message || t('opportunity.boardUi.createFailed'))
   } finally {
     dupSubmitting.value = false
   }
 }
 
 async function handleDelete(opp) {
-  if (!confirm(`确定删除商机「${opp.name}」？`)) return
+  if (!confirm(t('opportunity.boardUi.deleteConfirm', { name: opp.name }))) return
   try {
     await dataStore.deleteOpportunity(opp.id)
-    toast.success('删除成功')
+    toast.success(t('common.deleteSuccess'))
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('common.deleteFailed'))
   }
 }
 </script>

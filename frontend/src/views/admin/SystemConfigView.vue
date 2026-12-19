@@ -48,7 +48,7 @@
             <div class="preview-icon">L</div>
             <div>
               <div class="preview-name">{{ form.platformName || 'LTCMate' }}</div>
-              <div class="preview-subtitle">{{ form.platformSubtitle || '线索到现金全链路管理' }}</div>
+              <div class="preview-subtitle">{{ form.platformSubtitle || $t('config.systemView.defaultSubtitle') }}</div>
             </div>
           </div>
           <div v-if="form.announcement" class="preview-announcement">
@@ -63,9 +63,11 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const appStore = useAppStore()
 const toast = useToast()
 
@@ -86,17 +88,17 @@ function handleSave() {
     pageSize: form.pageSize
   })
   saving.value = false
-  toast.success('配置已保存')
+  toast.success(t('config.saveSuccess'))
 }
 
 function handleReset() {
-  if (!confirm('确定要重置为默认配置吗？')) return
+  if (!confirm(t('config.systemView.resetConfirm'))) return
   appStore.resetConfig()
   form.platformName = appStore.config.platformName
   form.platformSubtitle = appStore.config.platformSubtitle
   form.announcement = appStore.config.announcement
   form.pageSize = appStore.config.pageSize
-  toast.success('已重置为默认配置')
+  toast.success(t('config.systemView.resetSuccess'))
 }
 </script>
 

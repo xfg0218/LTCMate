@@ -2,17 +2,17 @@
   <div class="page-view">
     <AcquisitionOverview
       icon="◎"
-      title="线索管理"
-      desc="线索全生命周期:录入 → 查重 → 清洗 → 分配 → 跟进 → 转化客户"
+      :title="$t('lead.title')"
+      :desc="$t('lead.overviewDesc')"
       :stats="leadStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="openDedupeScan">批量查重</button>
-        <button class="btn btn-outline" @click="openReferralBoard">转介绍看板</button>
+        <button class="btn btn-outline" @click="openDedupeScan">{{ $t('lead.batchDedupe') }}</button>
+        <button class="btn btn-outline" @click="openReferralBoard">{{ $t('lead.referralBoard') }}</button>
         <button class="btn btn-outline" @click="poolTab = !poolTab">
-          {{ poolTab ? '返回列表' : '公海池' }}
+          {{ poolTab ? $t('lead.backToList') : $t('lead.pool') }}
         </button>
-        <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreate">+ 新建线索</button>
+        <button class="btn btn-primary" v-perm="'lead:edit'" @click="openCreate">+ {{ $t('lead.create') }}</button>
       </template>
     </AcquisitionOverview>
 
@@ -20,38 +20,38 @@
     <div class="aq-toolbar" v-if="!poolTab">
       <div class="search-box">
         <span class="search-icon">⌕</span>
-        <input class="form-input" v-model="search" placeholder="搜索公司名称、联系人、电话..." />
+        <input class="form-input" v-model="search" :placeholder="$t('lead.searchPlaceholder')" />
       </div>
-      <div class="aq-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</div>
+      <div class="aq-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">{{ $t('lead.all') }}</div>
       <div class="aq-chip" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">
-        新建 <span class="aq-chip-count">{{ leadsByStatus('new').length }}</span>
+        {{ $t('lead.new') }} <span class="aq-chip-count">{{ leadsByStatus('new').length }}</span>
       </div>
       <div class="aq-chip" :class="{ active: statusFilter === 'assigned' }" @click="statusFilter = 'assigned'">
-        已分配 <span class="aq-chip-count">{{ leadsByStatus('assigned').length }}</span>
+        {{ $t('lead.assigned') }} <span class="aq-chip-count">{{ leadsByStatus('assigned').length }}</span>
       </div>
       <div class="aq-chip" :class="{ active: statusFilter === 'following' }" @click="statusFilter = 'following'">
-        跟进中 <span class="aq-chip-count">{{ leadsByStatus('following').length }}</span>
+        {{ $t('lead.following') }} <span class="aq-chip-count">{{ leadsByStatus('following').length }}</span>
       </div>
       <div class="aq-chip" :class="{ active: statusFilter === 'converted' }" @click="statusFilter = 'converted'">
-        已转化 <span class="aq-chip-count">{{ leadsByStatus('converted').length }}</span>
+        {{ $t('lead.converted') }} <span class="aq-chip-count">{{ leadsByStatus('converted').length }}</span>
       </div>
       <div class="aq-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">
-        已关闭 <span class="aq-chip-count">{{ leadsByStatus('closed').length }}</span>
+        {{ $t('lead.closed') }} <span class="aq-chip-count">{{ leadsByStatus('closed').length }}</span>
       </div>
     </div>
 
     <div v-if="poolTab" class="aq-callout">
-      <span>📦 公海池 — 未分配或无主的线索，销售可在此领取</span>
-      <span class="aq-callout-sub">每人每日可领取 5 条 · 领取后 7 天未跟进将自动回收</span>
+      <span>📦 {{ $t('lead.poolCallout') }}</span>
+      <span class="aq-callout-sub">{{ $t('lead.poolCalloutSub') }}</span>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('lead.loadingText') }}</div>
 
     <template v-else>
-      <div class="aq-count">显示 {{ filteredLeads.length }} 条</div>
+      <div class="aq-count">{{ $t('lead.showingCount', { count: filteredLeads.length }) }}</div>
       <EmptyState v-if="filteredLeads.length === 0" icon="◎"
-        :title="poolTab ? '公海池暂无可领取线索' : '暂无线索'"
-        description="点击右上角「+ 新建线索」录入；公海模式下可领取未分配线索" />
+        :title="poolTab ? $t('lead.poolNoLeads') : $t('lead.noLeads')"
+        :description="$t('lead.emptyDescription')" />
       <div v-else class="aq-grid">
         <div v-for="l in filteredLeads" :key="l.id" class="aq-card" :data-tone="cardTone(l.status)">
           <div class="aq-card-head">
@@ -59,32 +59,32 @@
             <div class="aq-card-badges">
               <span class="badge" :class="statusBadge(l.status)">{{ statusLabel(l.status) }}</span>
               <span v-if="l.grade" class="grade-badge" :class="'grade-' + l.grade">{{ gradeLabel(l.grade) }}</span>
-              <span v-if="l.mqlStatus === 'mql'" class="badge badge-info" style="font-size:11px;" title="营销合格线索">MQL</span>
-              <span v-if="l.sqlStatus === 'sql'" class="badge badge-success" style="font-size:11px;" title="销售合格线索（BANT）">SQL</span>
+              <span v-if="l.mqlStatus === 'mql'" class="badge badge-info" style="font-size:11px;" :title="$t('lead.mqlTitle')">MQL</span>
+              <span v-if="l.sqlStatus === 'sql'" class="badge badge-success" style="font-size:11px;" :title="$t('lead.sqlTitle')">SQL</span>
             </div>
           </div>
           <div v-if="(l.tags && l.tags.length) || (l.cleaningStatus && l.cleaningStatus !== 'clean') || l.validated || (!l.validated && l.status !== 'new' && l.ownerId) || l.responseMinutes > 0" class="aq-card-tags">
-            <span v-for="t in (l.tags || []).slice(0, 3)" :key="t" class="aq-tag">{{ t }}</span>
+            <span v-for="tag in (l.tags || []).slice(0, 3)" :key="tag" class="aq-tag">{{ tag }}</span>
             <span v-if="l.cleaningStatus && l.cleaningStatus !== 'clean'" class="cleaning-badge" :class="'cleaning-' + l.cleaningStatus">
               {{ cleaningLabel(l.cleaningStatus) }}
             </span>
-            <span v-if="l.validated" class="verify-badge" title="已验证">✓ {{ verifyMethodLabel(l.verifyMethod) }}</span>
-            <span v-if="!l.validated && l.status !== 'new' && l.ownerId" class="verify-badge unverified" title="未验证">⚠ 未验证</span>
+            <span v-if="l.validated" class="verify-badge" :title="$t('lead.validated')">✓ {{ verifyMethodLabel(l.verifyMethod) }}</span>
+            <span v-if="!l.validated && l.status !== 'new' && l.ownerId" class="verify-badge unverified" :title="$t('lead.notValidated')">⚠ {{ $t('lead.notValidated') }}</span>
             <span v-if="l.responseMinutes > 0" class="sla-text" :class="{ 'sla-over': l.responseMinutes > 5 }">
-              {{ l.responseMinutes }}分钟响应
+              {{ $t('lead.responseMinutesText', { minutes: l.responseMinutes }) }}
             </span>
           </div>
           <div class="aq-card-meta">
             <div class="aq-meta">
-              <div class="aq-meta-label">联系人</div>
+              <div class="aq-meta-label">{{ $t('lead.contactName') }}</div>
               <div class="aq-meta-value">{{ l.contactName }}<div style="font-size:12px;color:var(--text-3);">{{ l.phone }}</div></div>
             </div>
             <div class="aq-meta">
-              <div class="aq-meta-label">来源</div>
+              <div class="aq-meta-label">{{ $t('lead.sourceLabel') }}</div>
               <div class="aq-meta-value"><span class="source-badge">{{ sourceLabel(l.sourcePrimary, l.sourceSecondary) }}</span></div>
             </div>
-            <div class="aq-meta"><div class="aq-meta-label">负责人</div><div class="aq-meta-value">{{ l.owner || '—' }}</div></div>
-            <div class="aq-meta"><div class="aq-meta-label">创建时间</div><div class="aq-meta-value">{{ l.createdAt }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">{{ $t('lead.owner') }}</div><div class="aq-meta-value">{{ l.owner || '—' }}</div></div>
+            <div class="aq-meta"><div class="aq-meta-label">{{ $t('lead.createdAt') }}</div><div class="aq-meta-value">{{ l.createdAt }}</div></div>
           </div>
           <div class="aq-card-bar">
             <div class="aq-bar">
@@ -95,12 +95,12 @@
           <div class="aq-card-foot">
             <div class="aq-card-info">{{ l.owner || '—' }} · {{ l.createdAt }}</div>
             <div class="aq-card-actions">
-              <button v-if="poolTab" class="btn-ghost btn-sm btn-action" @click="handleClaim(l)">领取</button>
-              <button v-else-if="l.status === 'new'" class="btn-ghost btn-sm btn-action" @click="openAssign(l)">分配</button>
-              <button v-if="l.status !== 'converted' && l.status !== 'closed' && l.ownerId && !poolTab" class="btn-ghost btn-sm" @click="handleReclaim(l)">回收</button>
-              <button v-if="l.status !== 'converted' && l.status !== 'closed' && !poolTab" class="btn-ghost btn-sm btn-action" @click="openConvert(l)">转化</button>
-              <button v-if="!l.validated && !poolTab" class="btn-ghost btn-sm" @click="handleVerify(l)" title="验证">☑</button>
-              <button v-if="!l.autoCompleted && !poolTab" class="btn-ghost btn-sm" @click="handleAutoComplete(l)" title="智能补全">⚡</button>
+              <button v-if="poolTab" class="btn-ghost btn-sm btn-action" @click="handleClaim(l)">{{ $t('lead.claimAction') }}</button>
+              <button v-else-if="l.status === 'new'" class="btn-ghost btn-sm btn-action" @click="openAssign(l)">{{ $t('lead.assignAction') }}</button>
+              <button v-if="l.status !== 'converted' && l.status !== 'closed' && l.ownerId && !poolTab" class="btn-ghost btn-sm" @click="handleReclaim(l)">{{ $t('lead.reclaimAction') }}</button>
+              <button v-if="l.status !== 'converted' && l.status !== 'closed' && !poolTab" class="btn-ghost btn-sm btn-action" @click="openConvert(l)">{{ $t('lead.convertAction') }}</button>
+              <button v-if="!l.validated && !poolTab" class="btn-ghost btn-sm" @click="handleVerify(l)" :title="$t('lead.verifyAction')">☑</button>
+              <button v-if="!l.autoCompleted && !poolTab" class="btn-ghost btn-sm" @click="handleAutoComplete(l)" :title="$t('lead.autoCompleteAction')">⚡</button>
               <button v-if="!poolTab" class="btn-ghost btn-sm" @click="handleDelete(l)">✕</button>
             </div>
           </div>
@@ -113,99 +113,99 @@
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal" style="width:580px;">
           <div class="modal-header">
-            <h3>{{ editingId ? '编辑线索' : '录入新线索' }}</h3>
+            <h3>{{ editingId ? $t('lead.editTitle') : $t('lead.createTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">公司名称 *</label>
-                <input class="form-input" v-model="form.companyName" placeholder="请输入公司名称" @blur="checkDup" />
-                <span v-if="dupWarning" style="color:#f59e0b;font-size:12px;">⚠ 已存在相同线索</span>
+                <label class="form-label">{{ $t('lead.companyName') }} *</label>
+                <input class="form-input" v-model="form.companyName" :placeholder="$t('lead.companyNamePlaceholder')" @blur="checkDup" />
+                <span v-if="dupWarning" style="color:#f59e0b;font-size:12px;">{{ $t('lead.dupExactHit') }}</span>
                 <span v-else-if="fuzzySuspects.length" style="color:#3b82f6;font-size:12px;">
-                  疑似重复：{{ fuzzySuspects.map(s => s.companyName + '(' + Math.round(s.similarity * 100) + '%)').join('、') }}
+                  {{ $t('lead.fuzzySuspectsLabel') }}{{ fuzzySuspects.map(s => s.companyName + '(' + Math.round(s.similarity * 100) + '%)').join('、') }}
                 </span>
               </div>
               <div class="form-group">
-                <label class="form-label">联系人 *</label>
-                <input class="form-input" v-model="form.contactName" placeholder="联系人姓名" />
+                <label class="form-label">{{ $t('lead.contactName') }} *</label>
+                <input class="form-input" v-model="form.contactName" :placeholder="$t('lead.contactNamePlaceholder')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">电话 *</label>
-                <input class="form-input" v-model="form.phone" placeholder="联系电话" @blur="checkDup" />
+                <label class="form-label">{{ $t('lead.phone') }} *</label>
+                <input class="form-input" v-model="form.phone" :placeholder="$t('lead.phonePlaceholder')" @blur="checkDup" />
               </div>
               <div class="form-group">
-                <label class="form-label">邮箱</label>
-                <input class="form-input" v-model="form.email" placeholder="联系邮箱" />
+                <label class="form-label">{{ $t('lead.email') }}</label>
+                <input class="form-input" v-model="form.email" :placeholder="$t('lead.emailPlaceholder')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">一级来源</label>
+                <label class="form-label">{{ $t('lead.sourcePrimary') }}</label>
                 <select class="form-input" v-model="form.sourcePrimary" @change="form.sourceSecondary = ''">
-                  <option value="">请选择来源</option>
+                  <option value="">{{ $t('lead.selectSource') }}</option>
                   <option v-for="cat in dataStore.leadSources" :key="cat.key" :value="cat.key">{{ cat.label }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">二级来源</label>
+                <label class="form-label">{{ $t('lead.sourceSecondary') }}</label>
                 <select class="form-input" v-model="form.sourceSecondary">
-                  <option value="">请选择</option>
+                  <option value="">{{ $t('lead.selectPlaceholder') }}</option>
                   <option v-for="opt in secondaryOptions" :key="opt.key" :value="opt.key">{{ opt.label }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">行业</label>
-                <input class="form-input" v-model="form.industry" placeholder="行业" />
+                <label class="form-label">{{ $t('lead.industry') }}</label>
+                <input class="form-input" v-model="form.industry" :placeholder="$t('lead.industry')" />
               </div>
               <div class="form-group">
-                <label class="form-label">规模</label>
+                <label class="form-label">{{ $t('lead.scale') }}</label>
                 <select class="form-input" v-model="form.scale">
-                  <option value="">请选择</option>
-                  <option value="large">大型</option>
-                  <option value="medium">中型</option>
-                  <option value="small">小型</option>
+                  <option value="">{{ $t('lead.selectPlaceholder') }}</option>
+                  <option value="large">{{ $t('lead.scale_large') }}</option>
+                  <option value="medium">{{ $t('lead.scale_medium') }}</option>
+                  <option value="small">{{ $t('lead.scale_small') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">区域</label>
-                <input class="form-input" v-model="form.region" placeholder="所在区域" />
+                <label class="form-label">{{ $t('lead.region') }}</label>
+                <input class="form-input" v-model="form.region" :placeholder="$t('lead.regionPlaceholder')" />
               </div>
               <div class="form-group">
-                <label class="form-label">具体活动</label>
-                <input class="form-input" v-model="form.sourceActivity" placeholder="如：深圳高交会" />
+                <label class="form-label">{{ $t('lead.sourceActivity') }}</label>
+                <input class="form-input" v-model="form.sourceActivity" :placeholder="$t('lead.activityPlaceholder')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">介绍人类型</label>
+                <label class="form-label">{{ $t('lead.referrerType') }}</label>
                 <select class="form-input" v-model="form.referrerType">
-                  <option value="">无介绍人</option>
-                  <option value="customer">老客户</option>
-                  <option value="partner">合作伙伴</option>
-                  <option value="user">内部员工</option>
+                  <option value="">{{ $t('lead.referrerNone') }}</option>
+                  <option value="customer">{{ $t('lead.referrerCustomer') }}</option>
+                  <option value="partner">{{ $t('lead.referrerPartner') }}</option>
+                  <option value="user">{{ $t('lead.referrerUser') }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">介绍人名称</label>
-                <input class="form-input" v-model="form.referrerName" placeholder="如：张三 / XX公司" :disabled="!form.referrerType" />
+                <label class="form-label">{{ $t('lead.referrerName') }}</label>
+                <input class="form-input" v-model="form.referrerName" :placeholder="$t('lead.referrerNamePlaceholder')" :disabled="!form.referrerType" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">需求描述</label>
-              <textarea class="form-input" v-model="form.demand" rows="2" placeholder="客户需求简述"></textarea>
+              <label class="form-label">{{ $t('lead.demand') }}</label>
+              <textarea class="form-input" v-model="form.demand" rows="2" :placeholder="$t('lead.demandPlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ $t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="handleSubmit" :disabled="!form.companyName || !form.contactName || !form.phone || submitting">
-              {{ submitting ? '...' : '保存' }}
+              {{ submitting ? '...' : $t('common.save') }}
             </button>
           </div>
         </div>
@@ -217,22 +217,22 @@
       <div v-if="showAssign" class="modal-overlay" @click.self="showAssign = false">
         <div class="modal" style="width:400px;">
           <div class="modal-header">
-            <h3>分配线索</h3>
+            <h3>{{ $t('lead.assign') }}</h3>
             <button class="btn-ghost btn-icon" @click="showAssign = false">✕</button>
           </div>
           <div class="modal-body">
-            <p style="margin-bottom:16px;color:var(--text-secondary);">将线索「{{ assignTarget?.companyName }}」分配给：</p>
+            <p style="margin-bottom:16px;color:var(--text-secondary);">{{ $t('lead.assignDesc', { name: assignTarget?.companyName }) }}</p>
             <div class="form-group">
-              <label class="form-label">负责人</label>
+              <label class="form-label">{{ $t('lead.owner') }}</label>
               <select class="form-input" v-model="assignForm.ownerId">
-                <option value="">请选择负责人</option>
+                <option value="">{{ $t('lead.selectOwner') }}</option>
                 <option v-for="u in salesUsers" :key="u.id" :value="u.id">{{ u.name }} ({{ u.username }})</option>
               </select>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showAssign = false">取消</button>
-            <button class="btn btn-primary" @click="handleAssign" :disabled="!assignForm.ownerId">确认分配</button>
+            <button class="btn btn-outline" @click="showAssign = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="handleAssign" :disabled="!assignForm.ownerId">{{ $t('lead.confirmAssign') }}</button>
           </div>
         </div>
       </div>
@@ -243,26 +243,26 @@
       <div v-if="showConvert" class="modal-overlay" @click.self="showConvert = false">
         <div class="modal" style="width:480px;">
           <div class="modal-header">
-            <h3>转化为客户</h3>
+            <h3>{{ $t('lead.convert') }}</h3>
             <button class="btn-ghost btn-icon" @click="showConvert = false">✕</button>
           </div>
           <div class="modal-body">
-            <p style="margin-bottom:16px;color:var(--text-secondary);">将线索「{{ convertTarget?.companyName }}」转化为正式客户</p>
+            <p style="margin-bottom:16px;color:var(--text-secondary);">{{ $t('lead.convertDesc', { name: convertTarget?.companyName }) }}</p>
             <div class="form-group">
-              <label class="form-label">客户名称 *</label>
-              <input class="form-input" v-model="convertForm.name" placeholder="客户名称" />
+              <label class="form-label">{{ $t('lead.customerName') }} *</label>
+              <input class="form-input" v-model="convertForm.name" :placeholder="$t('lead.customerName')" />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">类型</label>
+                <label class="form-label">{{ $t('lead.type') }}</label>
                 <select class="form-input" v-model="convertForm.type">
-                  <option value="enterprise">企业</option>
-                  <option value="partner">合作伙伴</option>
-                  <option value="normal">普通</option>
+                  <option value="enterprise">{{ $t('lead.typeEnterprise') }}</option>
+                  <option value="partner">{{ $t('lead.typePartner') }}</option>
+                  <option value="normal">{{ $t('lead.typeNormal') }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">等级</label>
+                <label class="form-label">{{ $t('lead.level') }}</label>
                 <select class="form-input" v-model="convertForm.level">
                   <option value="A">A</option>
                   <option value="B">B</option>
@@ -271,13 +271,13 @@
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">行业</label>
-              <input class="form-input" v-model="convertForm.industry" placeholder="自动填充线索行业" />
+              <label class="form-label">{{ $t('lead.industry') }}</label>
+              <input class="form-input" v-model="convertForm.industry" :placeholder="$t('lead.autoFillPlaceholder')" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showConvert = false">取消</button>
-            <button class="btn btn-primary" @click="handleConvert" :disabled="!convertForm.name">确认转化</button>
+            <button class="btn btn-outline" @click="showConvert = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="handleConvert" :disabled="!convertForm.name">{{ $t('lead.confirmConvert') }}</button>
           </div>
         </div>
       </div>
@@ -288,27 +288,27 @@
       <div v-if="showDedupe" class="modal-overlay" @click.self="showDedupe = false">
         <div class="modal" style="width:720px;max-height:86vh;display:flex;flex-direction:column;">
           <div class="modal-header">
-            <h3>批量查重扫描（模糊匹配 + 同电话）</h3>
+            <h3>{{ $t('lead.dedupeScanTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showDedupe = false">✕</button>
           </div>
           <div class="modal-body" style="overflow-y:auto;">
-            <div v-if="dedupeLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">扫描中...</div>
-            <div v-else-if="!dedupeGroups.length" style="text-align:center;padding:24px;color:var(--text-tertiary)">未发现疑似重复线索 ✓</div>
+            <div v-if="dedupeLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">{{ $t('lead.scanning') }}</div>
+            <div v-else-if="!dedupeGroups.length" style="text-align:center;padding:24px;color:var(--text-tertiary)">{{ $t('lead.noDuplicates') }}</div>
             <div v-for="(g, gi) in dedupeGroups" :key="gi" class="dedupe-group">
-              <div class="dedupe-group-title">分组 {{ gi + 1 }} · {{ g.reason }}</div>
+              <div class="dedupe-group-title">{{ $t('lead.groupLabel', { index: gi + 1 }) }} · {{ g.reason }}</div>
               <table class="table" style="font-size:13px;">
                 <thead>
-                  <tr><th>公司名称</th><th>联系人</th><th>电话</th><th>状态</th><th>负责人</th><th></th></tr>
+                  <tr><th>{{ $t('lead.companyName') }}</th><th>{{ $t('lead.contactName') }}</th><th>{{ $t('lead.phone') }}</th><th>{{ $t('lead.status') }}</th><th>{{ $t('lead.owner') }}</th><th></th></tr>
                 </thead>
                 <tbody>
                   <tr v-for="(it, ii) in g.items" :key="it.id">
-                    <td>{{ it.companyName }}<span v-if="ii === 0" class="mini-tag" style="margin-left:6px;">保留</span></td>
+                    <td>{{ it.companyName }}<span v-if="ii === 0" class="mini-tag" style="margin-left:6px;">{{ $t('lead.keepLabel') }}</span></td>
                     <td>{{ it.contactName }}</td>
                     <td>{{ it.phone }}</td>
                     <td>{{ statusLabel(it.status) }}</td>
                     <td>{{ it.owner || '—' }}</td>
                     <td>
-                      <button v-if="ii > 0 && it.status !== 'converted'" class="btn-ghost btn-sm btn-action" @click="handleMerge(it, g.items[0])">并入首条</button>
+                      <button v-if="ii > 0 && it.status !== 'converted'" class="btn-ghost btn-sm btn-action" @click="handleMerge(it, g.items[0])">{{ $t('lead.mergeToFirst') }}</button>
                     </td>
                   </tr>
                 </tbody>
@@ -324,24 +324,24 @@
       <div v-if="showReferral" class="modal-overlay" @click.self="showReferral = false">
         <div class="modal" style="width:760px;max-height:86vh;display:flex;flex-direction:column;">
           <div class="modal-header">
-            <h3>转介绍看板</h3>
+            <h3>{{ $t('lead.referralBoard') }}</h3>
             <button class="btn-ghost btn-icon" @click="showReferral = false">✕</button>
           </div>
           <div class="modal-body" style="overflow-y:auto;">
             <div v-if="referralStats" class="referral-cards">
-              <div class="referral-card"><div class="referral-num">{{ referralStats.totalReferralLeads }}</div><div class="referral-label">转介绍线索</div></div>
-              <div class="referral-card"><div class="referral-num">{{ referralStats.converted }}</div><div class="referral-label">已转化</div></div>
-              <div class="referral-card"><div class="referral-num">{{ referralStats.conversionRate }}%</div><div class="referral-label">转化率</div></div>
-              <div class="referral-card"><div class="referral-num">¥{{ referralStats.pendingAmount.toFixed(0) }}</div><div class="referral-label">待发奖励</div></div>
-              <div class="referral-card"><div class="referral-num">¥{{ referralStats.paidAmount.toFixed(0) }}</div><div class="referral-label">已发奖励</div></div>
+              <div class="referral-card"><div class="referral-num">{{ referralStats.totalReferralLeads }}</div><div class="referral-label">{{ $t('lead.referralLeads') }}</div></div>
+              <div class="referral-card"><div class="referral-num">{{ referralStats.converted }}</div><div class="referral-label">{{ $t('lead.convertedCount') }}</div></div>
+              <div class="referral-card"><div class="referral-num">{{ referralStats.conversionRate }}%</div><div class="referral-label">{{ $t('lead.conversionRateLabel') }}</div></div>
+              <div class="referral-card"><div class="referral-num">¥{{ referralStats.pendingAmount.toFixed(0) }}</div><div class="referral-label">{{ $t('lead.pendingReward') }}</div></div>
+              <div class="referral-card"><div class="referral-num">¥{{ referralStats.paidAmount.toFixed(0) }}</div><div class="referral-label">{{ $t('lead.paidReward') }}</div></div>
             </div>
-            <h4 style="margin:16px 0 8px;font-size:14px;">奖励记录</h4>
+            <h4 style="margin:16px 0 8px;font-size:14px;">{{ $t('lead.rewardRecords') }}</h4>
             <table class="table" style="font-size:13px;">
               <thead>
-                <tr><th>介绍人</th><th>线索</th><th>规则</th><th>金额</th><th>状态</th><th></th></tr>
+                <tr><th>{{ $t('lead.referrer') }}</th><th>{{ $t('lead.leadName') }}</th><th>{{ $t('lead.ruleName') }}</th><th>{{ $t('lead.amount') }}</th><th>{{ $t('lead.status') }}</th><th></th></tr>
               </thead>
               <tbody>
-                <tr v-if="!referralRewards.length"><td colspan="6" style="text-align:center;padding:20px;color:var(--text-tertiary)">暂无奖励记录</td></tr>
+                <tr v-if="!referralRewards.length"><td colspan="6" style="text-align:center;padding:20px;color:var(--text-tertiary)">{{ $t('lead.noRewards') }}</td></tr>
                 <tr v-for="rr in referralRewards" :key="rr.id">
                   <td>{{ rr.referrerName || rr.referrerId }}<span class="mini-tag" style="margin-left:6px;">{{ referrerTypeLabel(rr.referrerType) }}</span></td>
                   <td>{{ rr.leadName }}</td>
@@ -349,8 +349,8 @@
                   <td>¥{{ Number(rr.amount).toFixed(0) }}</td>
                   <td><span class="badge" :class="rewardBadge(rr.status)">{{ rewardLabel(rr.status) }}</span></td>
                   <td style="white-space:nowrap;">
-                    <button v-if="rr.status === 'pending'" class="btn-ghost btn-sm btn-action" @click="handleReward(rr, 'approved')">批准</button>
-                    <button v-if="rr.status === 'approved'" class="btn-ghost btn-sm btn-action" @click="handleReward(rr, 'paid')">发放</button>
+                    <button v-if="rr.status === 'pending'" class="btn-ghost btn-sm btn-action" @click="handleReward(rr, 'approved')">{{ $t('lead.approveReward') }}</button>
+                    <button v-if="rr.status === 'approved'" class="btn-ghost btn-sm btn-action" @click="handleReward(rr, 'paid')">{{ $t('lead.payReward') }}</button>
                   </td>
                 </tr>
               </tbody>
@@ -364,12 +364,14 @@
 
 <script setup>
 import { ref, computed, onMounted, reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
@@ -382,10 +384,10 @@ const leadStats = computed(() => {
   const monthNew = all.filter(l => (l.createdAt || '').slice(0, 7) === thisMonth).length
   const rate = all.length ? Math.round(converted / all.length * 100) : 0
   return [
-    { label: '线索总量', value: all.length, tone: 'primary' },
-    { label: '跟进中', value: following, hint: `含已分配 ${all.filter(l => l.status === 'assigned').length} 条` },
-    { label: '已转化客户', value: converted, hint: `转化率 ${rate}%`, hintTone: rate >= 20 ? 'up' : '' },
-    { label: '本月新增', value: monthNew, hint: `未验证 ${all.filter(l => !l.validated && l.status !== 'new').length} 条`, tone: 'accent' },
+    { label: t('lead.totalLeads'), value: all.length, tone: 'primary' },
+    { label: t('lead.followingCount'), value: following, hint: t('lead.assignedCount', { count: all.filter(l => l.status === 'assigned').length }) },
+    { label: t('lead.convertedCustomers'), value: converted, hint: t('lead.conversionRateHint', { rate }), hintTone: rate >= 20 ? 'up' : '' },
+    { label: t('lead.monthNew'), value: monthNew, hint: t('lead.unverifiedCount', { count: all.filter(l => !l.validated && l.status !== 'new').length }), tone: 'accent' },
   ]
 })
 const search = ref('')
@@ -423,7 +425,7 @@ const referralRewards = ref([])
 
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch (e) { toast.error('加载失败') }
+    try { await dataStore.ensure(['leads', 'leadSources']) } catch (e) { toast.error(t('lead.toastLoadFailed')) }
   }
   try {
     const res = await api.get('/users/lookup')
@@ -461,30 +463,30 @@ function sourceLabel(primary, secondary) {
 }
 
 function cleaningLabel(status) {
-  const m = { needs_cleaning: '待清洗', invalid_phone: '无效号码', wrong_industry: '非目标行业', no_demand: '无需求', duplicate: '重复' }
+  const m = { needs_cleaning: t('lead.cleaningNeedsClean'), invalid_phone: t('lead.cleaningInvalidPhone'), wrong_industry: t('lead.cleaningWrongIndustry'), no_demand: t('lead.noDemandShort'), duplicate: t('lead.duplicateShort') }
   return m[status] || status
 }
 function verifyMethodLabel(method) {
-  const m = { phone: '电话验证', sms: '短信验证', email: '邮箱验证' }
+  const m = { phone: t('lead.verifyMethodPhone'), sms: t('lead.verifyMethodSms'), email: t('lead.verifyMethodEmail') }
   return m[method] || method
 }
 
 async function handleVerify(l) {
   try {
     await dataStore.verifyLead(l.id, 'phone')
-    toast.success('线索已验证')
-  } catch (e) { toast.error('验证失败') }
+    toast.success(t('lead.verifySuccess'))
+  } catch (e) { toast.error(t('lead.toastVerifyFailed')) }
 }
 
 async function handleAutoComplete(l) {
   try {
     const res = await dataStore.autoCompleteLead(l.id)
-    toast.success(`已补全：${res.completedFields?.join('、')}`)
-  } catch (e) { toast.error('补全失败') }
+    toast.success(t('lead.toastAutoCompleteSuccess', { fields: res.completedFields?.join('、') }))
+  } catch (e) { toast.error(t('lead.toastAutoCompleteFailed')) }
 }
 
 function statusLabel(status) {
-  const map = { new: '新建', assigned: '已分配', following: '跟进中', converted: '已转化', closed: '已关闭' }
+  const map = { new: t('lead.new'), assigned: t('lead.assigned'), following: t('lead.following'), converted: t('lead.converted'), closed: t('lead.closed') }
   return map[status] || status
 }
 
@@ -499,7 +501,7 @@ function cardTone(status) {
 }
 
 function gradeLabel(grade) {
-  const map = { hot: '热线索', warm: '温线索', cold: '冷线索' }
+  const map = { hot: t('lead.grade_hot'), warm: t('lead.grade_warm'), cold: t('lead.grade_cold') }
   return map[grade] || grade
 }
 
@@ -545,21 +547,21 @@ async function openDedupeScan() {
     const res = await api.get('/leads/dedupe-scan')
     dedupeGroups.value = res.data?.data?.groups || []
   } catch (e) {
-    toast.error('查重扫描失败')
+    toast.error(t('lead.toastDedupeFailed'))
   } finally {
     dedupeLoading.value = false
   }
 }
 
 async function handleMerge(source, target) {
-  if (!confirm(`确定将「${source.companyName}」并入「${target.companyName}」？\n来源线索将关闭并标记为重复，跟进记录会并入目标。`)) return
+  if (!confirm(t('lead.mergeConfirm', { source: source.companyName, target: target.companyName }))) return
   try {
     await api.post(`/leads/${target.id}/merge`, { sourceId: source.id })
-    toast.success('合并成功')
+    toast.success(t('lead.mergeSuccess'))
     await openDedupeScan()
     try { await dataStore.fetchLeads?.() } catch (e) { /* non-critical */ }
   } catch (e) {
-    toast.error(e.response?.data?.message || '合并失败')
+    toast.error(e.response?.data?.message || t('lead.mergeFailed'))
   }
 }
 
@@ -576,26 +578,26 @@ async function openReferralBoard() {
     referralStats.value = stats.data?.data || null
     referralRewards.value = rewards.data?.data || []
   } catch (e) {
-    toast.error('加载转介绍数据失败')
+    toast.error(t('lead.toastReferralFailed'))
   }
 }
 
 async function handleReward(rr, status) {
   try {
     await api.put(`/referral-rewards/${rr.id}`, { status })
-    toast.success(status === 'approved' ? '奖励已批准' : '奖励已发放')
+    toast.success(status === 'approved' ? t('lead.rewardApproved') : t('lead.rewardPaid'))
     await openReferralBoard()
   } catch (e) {
-    toast.error('操作失败')
+    toast.error(t('lead.toastOperationFailed'))
   }
 }
 
-function referrerTypeLabel(t) {
-  const m = { customer: '老客户', partner: '伙伴', user: '员工' }
-  return m[t] || t || '未知'
+function referrerTypeLabel(type) {
+  const m = { customer: t('lead.referrerCustomer'), partner: t('lead.referrerPartnerShort'), user: t('lead.referrerUserShort') }
+  return m[type] || type || t('lead.referrerUnknown')
 }
 function rewardLabel(s) {
-  const m = { pending: '待审核', approved: '已批准', paid: '已发放' }
+  const m = { pending: t('lead.rewardPending'), approved: t('lead.rewardApprovedLabel'), paid: t('lead.rewardPaidLabel') }
   return m[s] || s
 }
 function rewardBadge(s) {
@@ -608,22 +610,22 @@ async function handleSubmit() {
   submitting.value = true
   try {
     await dataStore.createLead({ ...form })
-    toast.success('创建成功')
+    toast.success(t('lead.toastCreateSuccess'))
     showModal.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('lead.toastOperationFailed'))
   } finally {
     submitting.value = false
   }
 }
 
 async function handleDelete(l) {
-  if (!confirm(`确定删除线索「${l.companyName}」？`)) return
+  if (!confirm(t('lead.deleteConfirm', { name: l.companyName }))) return
   try {
     await dataStore.deleteLead(l.id)
-    toast.success('删除成功')
+    toast.success(t('lead.toastDeleteSuccess'))
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('lead.toastDeleteFailed'))
   }
 }
 
@@ -639,29 +641,29 @@ async function handleAssign() {
   if (!user) return
   try {
     await dataStore.assignLead(assignTarget.value.id, user.id, user.name)
-    toast.success('线索分配成功')
+    toast.success(t('lead.assignSuccess'))
     showAssign.value = false
   } catch (e) {
-    toast.error('分配失败')
+    toast.error(t('lead.toastAssignFailed'))
   }
 }
 
 async function handleClaim(l) {
   try {
     await dataStore.claimLead(l.id)
-    toast.success('线索领取成功')
+    toast.success(t('lead.claimSuccess'))
   } catch (e) {
-    toast.error('领取失败：' + (e.response?.data?.message || '线索可能已被领取'))
+    toast.error(t('lead.toastClaimFailed', { msg: e.response?.data?.message || t('lead.claimFallback') }))
   }
 }
 
 async function handleReclaim(l) {
-  if (!confirm('确定要将该线索回收至公海吗？')) return
+  if (!confirm(t('lead.confirmReclaim'))) return
   try {
     await dataStore.reclaimLead(l.id)
-    toast.success('已回收至公海')
+    toast.success(t('lead.toastReclaimSuccess'))
   } catch (e) {
-    toast.error('回收失败')
+    toast.error(t('lead.toastReclaimFailed'))
   }
 }
 
@@ -678,10 +680,10 @@ async function handleConvert() {
   if (!convertForm.name) return
   try {
     await dataStore.convertLead(convertTarget.value.id, { ...convertForm })
-    toast.success('线索已成功转化为客户')
+    toast.success(t('lead.convertSuccess'))
     showConvert.value = false
   } catch (e) {
-    toast.error('转化失败：' + (e.response?.data?.message || '未知错误'))
+    toast.error(t('lead.toastConvertFailed', { msg: e.response?.data?.message || t('lead.convertFallback') }))
   }
 }
 </script>

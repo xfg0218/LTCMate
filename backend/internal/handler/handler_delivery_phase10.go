@@ -2,6 +2,8 @@ package handler
 
 import (
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"ltcmate/internal/model"
@@ -19,6 +21,17 @@ func (h *Handler) autoCreateProjectDraft(cont *model.Contract) {
 		return // 已有项目，幂等跳过
 	}
 	now := time.Now().Format(time.RFC3339)
+	// #21 BAC 语义：预算=交付成本，优先取来源商机最新成本估算 TotalCost；
+	// 合同 Amount 是收入，不得冒充成本预算；无估算时留 0，由 PM 立项时补填。
+	var budget float64
+	if cont.OpportunityID != "" {
+		for _, ce := range h.repo.GetCostEstimations(cont.OpportunityID) { // created_at DESC
+			if ce.TotalCost > 0 {
+				budget = ce.TotalCost
+				break
+			}
+		}
+	}
 	p := &model.Project{
 		ID:             fmt.Sprintf("prj-%d", time.Now().UnixNano()),
 		Name:           cont.Name + "（交付项目）",
@@ -27,14 +40,34 @@ func (h *Handler) autoCreateProjectDraft(cont *model.Contract) {
 		ProjectType:    "implementation",
 		Status:         "draft",
 		ProjectManager: cont.OwnerID,
-		BudgetAmount:   float64(cont.Amount),
+		BudgetAmount:   budget,
 		StartDate:      time.Now().Format("2006-01-02"),
+		PlannedEndDate: cont.EndDate, // #4 计划结束日期继承合同结束日期
 		Description:    "合同签署自动生成，请提交立项审批",
 		Remark:         "合同签署自动生成",
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}
-	h.repo.CreateProject(p)
+	// #4 订单关联与交付范围摘要：从合同名下订单带出，无订单不杜撰
+	if order := h.repo.GetOrderByContractID(cont.ID); order != nil {
+		p.OrderID = order.ID
+		var parts []string
+		for _, it := range h.repo.GetOrderItems(order.ID) {
+			part := it.ProductName
+			if it.Quantity > 0 {
+				part += fmt.Sprintf("×%g", it.Quantity)
+				if it.Unit != "" {
+					part += it.Unit
+				}
+			}
+			parts = append(parts, part)
+		}
+		p.DeliveryScope = strings.Join(parts, "；")
+	}
+	if err := h.repo.CreateProject(p); err != nil {
+		log.Printf("[Delivery] autoCreateProjectDraft(%s): %v", cont.ID, err)
+		return
+	}
 
 	content := fmt.Sprintf("合同「%s」已签署，项目「%s」已自动创建（%s），请提交立项审批", cont.Name, p.Name, p.ProjectNumber)
 	for _, u := range h.repo.GetUsers() {
@@ -71,7 +104,7 @@ func (h *Handler) notifyFatalBug(bug *model.Bug) {
 		notified[bug.AssigneeID] = true
 	}
 	if proj.ProjectManager != "" && !notified[proj.ProjectManager] {
-		h.notifyUser(proj.ProjectManager, "project", "P0", title, content,
+		h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", "P0", title, content,
 			fmt.Sprintf("/projects/%s", proj.ID), bug.ID, "bug")
 		notified[proj.ProjectManager] = true
 	}

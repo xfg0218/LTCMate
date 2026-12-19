@@ -53,12 +53,12 @@
         <tbody>
           <tr v-for="tgt in targets" :key="tgt.id">
             <td>{{ tgt.period }}</td>
-            <td>{{ t('sales.' + tgt.periodType) }}</td>
+            <td>{{ periodTypeLabel(tgt.periodType) }}</td>
             <td>¥{{ fmtNumber(tgt.revenueTarget) }}</td>
             <td>¥{{ fmtNumber(tgt.orderTarget) }}</td>
             <td>{{ tgt.newCustomerTarget }}</td>
             <td>{{ tgt.weight }}%</td>
-            <td><span class="badge badge-blue">{{ tgt.status }}</span></td>
+            <td><span class="badge badge-blue">{{ targetStatusLabel(tgt.status) }}</span></td>
             <td><button class="btn btn-sm btn-danger" @click="delTarget(tgt.id)">✕</button></td>
           </tr>
         </tbody>
@@ -146,14 +146,22 @@ const stats = computed(() => {
     ? ranking.value.reduce((s, r) => s + (r.winRate || 0), 0) / ranking.value.length
     : 0
   return [
-    { key: 'rev', label: '总业绩', value: '¥' + fmtNumber(totalRev), color: '#10b981' },
-    { key: 'won', label: '总赢单数', value: totalWon, color: '#3b82f6' },
-    { key: 'winRate', label: '平均赢率', value: avgWin.toFixed(1) + '%', color: '#f59e0b' },
-    { key: 'rank', label: '排名人数', value: ranking.value.length, color: '#8b5cf6' }
+    { key: 'rev', label: t('sales.totalRevenue'), value: '¥' + fmtNumber(totalRev), color: '#10b981' },
+    { key: 'won', label: t('sales.totalWonDeals'), value: totalWon, color: '#3b82f6' },
+    { key: 'winRate', label: t('sales.avgWinRate'), value: avgWin.toFixed(1) + '%', color: '#f59e0b' },
+    { key: 'rank', label: t('sales.rankedPeople'), value: ranking.value.length, color: '#8b5cf6' }
   ]
 })
 
 function fmtNumber(n) { return (n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }
+
+function targetStatusLabel(status) {
+  return { active: t('sales.active'), adjusted: t('sales.adjusted'), closed: t('sales.closed') }[status] || status
+}
+
+function periodTypeLabel(periodType) {
+  return { quarter: t('sales.quarter'), half_year: t('sales.halfYear'), year: t('sales.year') }[periodType] || periodType
+}
 
 function barWidth(r) {
   const max = Math.max(...ranking.value.map(x => x.revenueActual || 0), 1)
@@ -172,7 +180,7 @@ async function loadData() {
     if (targets.value.length) period.value = targets.value[0].period
   } catch (e) {
     console.warn('销售看板数据加载失败:', e)
-    toast.error('看板数据加载失败')
+    toast.error(t('sales.loadFailed'))
   }
 }
 
@@ -183,7 +191,7 @@ async function saveTarget() {
     await loadData()
   } catch (e) {
     console.warn('保存销售目标失败:', e)
-    toast.error('保存销售目标失败')
+    toast.error(t('sales.saveTargetFailed'))
   }
 }
 

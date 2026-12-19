@@ -3,26 +3,26 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ $t('renewal.title') }}</h1>
-        <p class="page-subtitle">到期预警 · 续约全流程 · 沟通谈判台账（到期 90/60 天自动建商机与跟进任务）</p>
+        <p class="page-subtitle">{{ $t('renewal.ui.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.push('/renewals/pipeline')">管线视图</button>
-        <button v-if="tab === 'renewal'" v-perm="'renewal:create'" class="btn btn-primary" @click="openCreate">+ 新建续约</button>
-        <button v-if="tab === 'upsell'" class="btn btn-primary" @click="openGenericModal('upsell')">+ 新建增购</button>
-        <button v-if="tab === 'crosssell'" class="btn btn-primary" @click="openGenericModal('crosssell')">+ 新建交叉销售</button>
-        <button v-if="tab === 'wallet'" class="btn btn-primary" @click="openGenericModal('wallet')">+ 新建钱包份额分析</button>
-        <button v-if="tab === 'expansion'" class="btn btn-primary" @click="openGenericModal('expansion')">+ 新建扩展记录</button>
+        <button class="btn btn-outline" @click="$router.push('/renewals/pipeline')">{{ $t('renewal.ui.pipeline') }}</button>
+        <button v-if="tab === 'renewal'" v-perm="'renewal:create'" class="btn btn-primary" @click="openCreate">+ {{ $t('renewal.ui.newRenewal') }}</button>
+        <button v-if="tab === 'upsell'" class="btn btn-primary" @click="openGenericModal('upsell')">+ {{ $t('renewal.ui.newUpsell') }}</button>
+        <button v-if="tab === 'crosssell'" class="btn btn-primary" @click="openGenericModal('crosssell')">+ {{ $t('renewal.ui.newCrossSell') }}</button>
+        <button v-if="tab === 'wallet'" class="btn btn-primary" @click="openGenericModal('wallet')">+ {{ $t('renewal.ui.newWallet') }}</button>
+        <button v-if="tab === 'expansion'" class="btn btn-primary" @click="openGenericModal('expansion')">+ {{ $t('renewal.ui.newExpansion') }}</button>
       </div>
     </div>
 
     <div class="tab-bar">
-      <div class="tab-item" :class="{ active: tab === 'alerts' }" @click="switchTab('alerts')">到期预警</div>
+      <div class="tab-item" :class="{ active: tab === 'alerts' }" @click="switchTab('alerts')">{{ $t('renewal.ui.alerts') }}</div>
       <div class="tab-item" :class="{ active: tab === 'renewal' }" @click="switchTab('renewal')">{{ $t('renewal.tabRenewals') }}</div>
       <div class="tab-item" :class="{ active: tab === 'upsell' }" @click="switchTab('upsell')">{{ $t('renewal.tabUpsell') }}</div>
       <div class="tab-item" :class="{ active: tab === 'crosssell' }" @click="switchTab('crosssell')">{{ $t('renewal.tabCrossSell') }}</div>
       <div class="tab-item" :class="{ active: tab === 'wallet' }" @click="switchTab('wallet')">{{ $t('renewal.tabWalletShare') }}</div>
-      <div class="tab-item" :class="{ active: tab === 'expansion' }" @click="switchTab('expansion')">客户扩展</div>
-      <div class="tab-item" :class="{ active: tab === 'stats' }" @click="switchTab('stats')">统计分析</div>
+      <div class="tab-item" :class="{ active: tab === 'expansion' }" @click="switchTab('expansion')">{{ $t('renewal.ui.expansion') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'stats' }" @click="switchTab('stats')">{{ $t('renewal.ui.statistics') }}</div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
@@ -30,30 +30,30 @@
     <!-- Alerts Tab -->
     <template v-if="tab === 'alerts' && !loading">
       <div class="contract-summary">
-        <div class="stat-card danger"><div class="stat-label">30 天内到期</div><div class="stat-value">{{ rstats.expiring?.['30d'] || 0 }}</div></div>
-        <div class="stat-card warning"><div class="stat-label">60 天内到期</div><div class="stat-value">{{ rstats.expiring?.['60d'] || 0 }}</div></div>
-        <div class="stat-card info"><div class="stat-label">90 天内到期</div><div class="stat-value">{{ rstats.expiring?.['90d'] || 0 }}</div></div>
-        <div class="stat-card accent"><div class="stat-label">续约率</div><div class="stat-value">{{ rstats.renewalRate || '0.0' }}%</div></div>
-        <div class="stat-card"><div class="stat-label">续约赢单金额</div><div class="stat-value">¥{{ Math.round(rstats.wonAmount || 0).toLocaleString() }}</div></div>
+        <div class="stat-card danger"><div class="stat-label">{{ $t('renewal.ui.expiring30') }}</div><div class="stat-value">{{ rstats.expiring?.['30d'] || 0 }}</div></div>
+        <div class="stat-card warning"><div class="stat-label">{{ $t('renewal.ui.expiring60') }}</div><div class="stat-value">{{ rstats.expiring?.['60d'] || 0 }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('renewal.ui.expiring90') }}</div><div class="stat-value">{{ rstats.expiring?.['90d'] || 0 }}</div></div>
+        <div class="stat-card accent"><div class="stat-label">{{ $t('renewal.ui.renewalRate') }}</div><div class="stat-value">{{ rstats.renewalRate || '0.0' }}%</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('renewal.ui.wonAmount') }}</div><div class="stat-value">¥{{ Math.round(rstats.wonAmount || 0).toLocaleString() }}</div></div>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>合同</th><th>客户</th><th>到期日</th><th>剩余</th><th>金额</th><th>健康度</th><th>流失风险</th><th>续约进展</th></tr></thead>
+          <thead><tr><th>{{ $t('renewal.contract') }}</th><th>{{ $t('renewal.customer') }}</th><th>{{ $t('renewal.ui.expiryDate') }}</th><th>{{ $t('renewal.ui.remaining') }}</th><th>{{ $t('renewal.ui.amount') }}</th><th>{{ $t('renewal.ui.healthScore') }}</th><th>{{ $t('renewal.ui.churnRisk') }}</th><th>{{ $t('renewal.ui.progress') }}</th></tr></thead>
           <tbody>
             <tr v-for="a in alerts" :key="a.contractId">
               <td>{{ a.contractName }}</td>
               <td>{{ a.customerName || '-' }}</td>
               <td :class="{ 'text-danger': a.daysLeft <= 30 }">{{ a.endDate }}</td>
-              <td><span class="badge" :class="a.daysLeft < 0 ? 'badge-danger' : a.daysLeft <= 30 ? 'badge-warning' : 'badge-info'">{{ a.daysLeft < 0 ? '已过期' : a.daysLeft + ' 天' }}</span></td>
+              <td><span class="badge" :class="a.daysLeft < 0 ? 'badge-danger' : a.daysLeft <= 30 ? 'badge-warning' : 'badge-info'">{{ a.daysLeft < 0 ? $t('renewal.ui.expired') : $t('renewal.ui.daysLeft', { count: a.daysLeft }) }}</span></td>
               <td style="font-weight:600">¥{{ (a.amount || 0).toLocaleString() }}</td>
               <td>{{ a.healthScore }}</td>
-              <td><span class="badge" :class="a.churnRisk === 'red' ? 'badge-danger' : a.churnRisk === 'yellow' ? 'badge-warning' : 'badge-success'">{{ { none: '无', yellow: '黄色', red: '红色' }[a.churnRisk] || a.churnRisk }}</span></td>
+              <td><span class="badge" :class="a.churnRisk === 'red' ? 'badge-danger' : a.churnRisk === 'yellow' ? 'badge-warning' : 'badge-success'">{{ { none: $t('renewal.ui.none'), yellow: $t('renewal.ui.yellow'), red: $t('renewal.ui.red') }[a.churnRisk] || a.churnRisk }}</span></td>
               <td>
                 <span v-if="a.renewalId" class="badge" :class="renewalStatusBadge(a.renewalStatus)">{{ renewalStatusLabel(a.renewalStatus) }}</span>
-                <span v-else style="font-size:12px;color:var(--text-tertiary)">待创建</span>
+                <span v-else style="font-size:12px;color:var(--text-tertiary)">{{ $t('renewal.ui.pendingCreate') }}</span>
               </td>
             </tr>
-            <tr v-if="!alerts.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">近 90 天无到期合同</td></tr>
+            <tr v-if="!alerts.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">{{ $t('renewal.ui.noAlerts') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -80,7 +80,7 @@
               <td style="max-width:160px;font-size:12px">{{ (r.riskFactors || []).join(', ') || '-' }}</td>
               <td><span class="badge" :class="renewalStatusBadge(r.status)">{{ renewalStatusLabel(r.status) }}</span></td>
               <td style="white-space:nowrap">
-                <button class="btn-ghost btn-sm" @click="openRecords(r)">记录</button>
+                <button class="btn-ghost btn-sm" @click="openRecords(r)">{{ $t('renewal.ui.records') }}</button>
                 <button v-perm="'renewal:edit'" class="btn-ghost btn-sm" @click="openEdit(r)">&#x270E;</button>
                 <button class="btn-ghost btn-sm" @click="handleDelete(r.id)">✕</button>
               </td>
@@ -105,7 +105,7 @@
               <td>{{ u.timeline || '-' }}</td>
               <td><span class="badge" :class="renewalStatusBadge(u.status)">{{ renewalStatusLabel(u.status) }}</span></td>
               <td style="white-space:nowrap">
-                <button v-if="u.status === 'quoted' || u.status === 'negotiating'" class="btn btn-sm btn-primary" style="font-size:12px;padding:2px 8px" @click="openCloseWonModal(u)">赢单</button>
+                <button v-if="u.status === 'quoted' || u.status === 'negotiating'" class="btn btn-sm btn-primary" style="font-size:12px;padding:2px 8px" @click="openCloseWonModal(u)">{{ $t('renewal.ui.won') }}</button>
                 <button class="btn-ghost btn-sm" @click="openGenericModal('upsell', u)">✎</button>
                 <button class="btn-ghost btn-sm" @click="handleDeleteUpsell(u.id)">✕</button>
               </td>
@@ -169,7 +169,7 @@
     <template v-if="tab === 'expansion' && !loading">
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>客户</th><th>扩展类型</th><th>目标实体</th><th>预估价值</th><th>实际价值</th><th>状态</th><th>负责人</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('renewal.customer') }}</th><th>{{ $t('renewal.ui.expansionType') }}</th><th>{{ $t('renewal.ui.targetEntity') }}</th><th>{{ $t('renewal.ui.estimatedValue') }}</th><th>{{ $t('renewal.ui.actualValue') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('renewal.ui.owner') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="e in expansions" :key="e.id">
               <td>{{ customerName(e.customerId) }}</td>
@@ -184,7 +184,7 @@
                 <button class="btn-ghost btn-sm" @click="handleDeleteExpansion(e.id)">✕</button>
               </td>
             </tr>
-            <tr v-if="!expansions.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">暂无扩展记录</td></tr>
+            <tr v-if="!expansions.length"><td colspan="8" style="text-align:center;color:var(--text-tertiary)">{{ $t('renewal.ui.noExpansions') }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -193,7 +193,7 @@
     <!-- Statistics Tab -->
     <template v-if="tab === 'stats' && !loading">
       <!-- 续约率趋势图 (CSS-based) -->
-      <h3 style="margin:0 0 12px;font-weight:600">月度续约率趋势</h3>
+      <h3 style="margin:0 0 12px;font-weight:600">{{ $t('renewal.ui.monthlyTrend') }}</h3>
       <div class="renewal-trend-chart" v-if="renewalTrendData.length">
         <div v-for="point in renewalTrendData" :key="point.month" class="trend-point">
           <div class="trend-bar-container">
@@ -204,26 +204,26 @@
           <div class="trend-month-label">{{ point.month }}</div>
         </div>
       </div>
-      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无趋势数据</div>
+      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('renewal.ui.noTrend') }}</div>
 
       <!-- 分层分析表 -->
-      <h3 style="margin:24px 0 12px;font-weight:600">客户分层续约分析</h3>
+      <h3 style="margin:24px 0 12px;font-weight:600">{{ $t('renewal.ui.tierAnalysis') }}</h3>
       <div class="table-wrap" v-if="renewalTierData.length">
         <table class="table">
           <thead>
             <tr>
-              <th>层级</th>
-              <th>续约数</th>
-              <th>总金额</th>
-              <th>续约率</th>
-              <th>平均赢率</th>
+              <th>{{ $t('renewal.ui.tier') }}</th>
+              <th>{{ $t('renewal.ui.renewalCount') }}</th>
+              <th>{{ $t('renewal.ui.totalAmount') }}</th>
+              <th>{{ $t('renewal.ui.renewalRate') }}</th>
+              <th>{{ $t('renewal.ui.averageWinRate') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="tier in renewalTierData" :key="tier.tier">
               <td>
                 <span class="badge" :class="{ strategic: 'badge-danger', key: 'badge-warning', normal: 'badge-info', small: 'badge-default' }[tier.tier] || 'badge-default'">
-                  {{ { strategic: '战略客户', key: '重要客户', normal: '普通客户', small: '小客户' }[tier.tier] || tier.tier }}
+                  {{ { strategic: $t('renewal.ui.strategicCustomer'), key: $t('renewal.ui.keyCustomer'), normal: $t('renewal.ui.normalCustomer'), small: $t('renewal.ui.smallCustomer') }[tier.tier] || tier.tier }}
                 </span>
               </td>
               <td style="font-weight:600">{{ tier.count || 0 }}</td>
@@ -239,17 +239,17 @@
           </tbody>
         </table>
       </div>
-      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无分层数据</div>
+      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('renewal.ui.noTiers') }}</div>
 
       <!-- 流失原因分析 -->
-      <h3 style="margin:24px 0 12px;font-weight:600">流失原因分析</h3>
+      <h3 style="margin:24px 0 12px;font-weight:600">{{ $t('renewal.ui.lossAnalysis') }}</h3>
       <div class="table-wrap" v-if="lossReasons.length">
         <table class="table">
           <thead>
             <tr>
-              <th>流失原因</th>
-              <th>出现次数</th>
-              <th>占比</th>
+              <th>{{ $t('renewal.ui.lossReason') }}</th>
+              <th>{{ $t('renewal.ui.occurrences') }}</th>
+              <th>{{ $t('renewal.ui.percentage') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -266,33 +266,33 @@
           </tbody>
         </table>
       </div>
-      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无流失续约记录</div>
+      <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('renewal.ui.noLostRenewals') }}</div>
     </template>
 
     <!-- 续约新建/编辑弹窗 -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal">
-        <div class="modal-header"><h2>{{ editing ? $t('renewal.edit') : '新建续约商机' }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ editing ? $t('renewal.edit') : $t('renewal.ui.newOpportunity') }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
         <div class="modal-body">
-          <div class="form-group" v-if="!editing"><label>标题 *</label><input class="form-input" v-model="form.title" placeholder="如：XX 系统年度续约" /></div>
+          <div class="form-group" v-if="!editing"><label>{{ $t('renewal.ui.title') }} *</label><input class="form-input" v-model="form.title" :placeholder="$t('renewal.ui.titlePlaceholder')" /></div>
           <div class="form-grid2" v-if="!editing">
-            <div class="form-group"><label>客户 *</label>
+            <div class="form-group"><label>{{ $t('renewal.customer') }} *</label>
               <select class="form-input" v-model="form.customerId">
-                <option value="" disabled>选择客户</option>
+                <option value="" disabled>{{ $t('renewal.ui.selectCustomer') }}</option>
                 <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
               </select>
             </div>
-            <div class="form-group"><label>原合同到期日</label><input class="form-input" type="date" v-model="form.expiryDate" /></div>
-            <div class="form-group"><label>原合同金额</label><input class="form-input" type="number" v-model.number="form.currentAmount" /></div>
-            <div class="form-group"><label>续约类型</label>
-              <select class="form-input" v-model="form.renewalType"><option value="renewal">续约</option><option value="extension">延期</option><option value="re_sign">重签</option></select>
+            <div class="form-group"><label>{{ $t('renewal.ui.originalExpiry') }}</label><input class="form-input" type="date" v-model="form.expiryDate" /></div>
+            <div class="form-group"><label>{{ $t('renewal.ui.originalAmount') }}</label><input class="form-input" type="number" v-model.number="form.currentAmount" /></div>
+            <div class="form-group"><label>{{ $t('renewal.ui.renewalType') }}</label>
+              <select class="form-input" v-model="form.renewalType"><option value="renewal">{{ $t('renewal.ui.renewal') }}</option><option value="extension">{{ $t('renewal.ui.extension') }}</option><option value="re_sign">{{ $t('renewal.ui.reSign') }}</option></select>
             </div>
           </div>
           <div class="form-grid2">
             <div class="form-group"><label>{{ $t('renewal.status') }}</label>
               <select class="form-input" v-model="form.status">
-                <option value="identified">{{ $t('renewal.status_identified') }}</option><option value="contacted">沟通中</option>
-                <option value="quoted">{{ $t('renewal.status_quoted') }}</option><option value="negotiating">谈判中</option>
+                <option value="identified">{{ $t('renewal.status_identified') }}</option><option value="contacted">{{ $t('renewal.status_in_contact') }}</option>
+                <option value="quoted">{{ $t('renewal.status_quoted') }}</option><option value="negotiating">{{ $t('renewal.ui.negotiating') }}</option>
                 <option value="won">{{ $t('renewal.status_won') }}</option><option value="lost">{{ $t('renewal.status_lost') }}</option>
               </select>
             </div>
@@ -333,26 +333,26 @@
     <!-- 沟通/谈判记录弹窗 -->
     <div v-if="showRecords" class="modal-overlay" @click.self="showRecords = false">
       <div class="modal" style="max-width:640px">
-        <div class="modal-header"><h2>续约记录 · {{ recordsTarget?.title }}</h2><button class="btn-ghost" @click="showRecords = false">✕</button></div>
+        <div class="modal-header"><h2>{{ $t('renewal.ui.renewalRecords') }} · {{ recordsTarget?.title }}</h2><button class="btn-ghost" @click="showRecords = false">✕</button></div>
         <div class="modal-body">
-          <div v-if="!records.length" style="color:var(--text-tertiary);font-size:13px;padding:8px 0">暂无沟通/谈判记录</div>
+          <div v-if="!records.length" style="color:var(--text-tertiary);font-size:13px;padding:8px 0">{{ $t('renewal.ui.noRecords') }}</div>
           <div v-for="rec in records" :key="rec.id" style="border-bottom:1px solid var(--border-color);padding:8px 0">
             <div style="font-size:12px;color:var(--text-tertiary)">
-              <span class="badge" :class="{ contact: 'badge-info', negotiation: 'badge-warning', concession: 'badge-danger' }[rec.recordType] || 'badge-default'">{{ { contact: '意向沟通', negotiation: '谈判', concession: '让步' }[rec.recordType] || rec.recordType }}</span>
-              {{ rec.createdAt?.slice(0, 16) }} · {{ rec.operatorName || '系统' }}
+              <span class="badge" :class="{ contact: 'badge-info', negotiation: 'badge-warning', concession: 'badge-danger' }[rec.recordType] || 'badge-default'">{{ { contact: $t('renewal.ui.intentContact'), negotiation: $t('renewal.ui.negotiation'), concession: $t('renewal.ui.concession') }[rec.recordType] || rec.recordType }}</span>
+              {{ rec.createdAt?.slice(0, 16) }} · {{ rec.operatorName || $t('renewal.ui.system') }}
             </div>
             <div style="font-size:13px;margin-top:4px">{{ rec.content }}</div>
           </div>
           <div class="form-grid2" style="margin-top:12px">
-            <div class="form-group"><label>类型</label>
-              <select class="form-input" v-model="recordForm.recordType"><option value="contact">意向沟通</option><option value="negotiation">谈判</option><option value="concession">让步</option></select>
+            <div class="form-group"><label>{{ $t('renewal.ui.type') }}</label>
+              <select class="form-input" v-model="recordForm.recordType"><option value="contact">{{ $t('renewal.ui.intentContact') }}</option><option value="negotiation">{{ $t('renewal.ui.negotiation') }}</option><option value="concession">{{ $t('renewal.ui.concession') }}</option></select>
             </div>
           </div>
-          <div class="form-group"><label>内容 *</label><textarea class="form-input" rows="2" v-model="recordForm.content"></textarea></div>
+          <div class="form-group"><label>{{ $t('renewal.ui.content') }} *</label><textarea class="form-input" rows="2" v-model="recordForm.content"></textarea></div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" @click="showRecords = false">关闭</button>
-          <button class="btn btn-primary" @click="addRecord" :disabled="!recordForm.content">添加记录</button>
+          <button class="btn btn-ghost" @click="showRecords = false">{{ $t('renewal.ui.close') }}</button>
+          <button class="btn btn-primary" @click="addRecord" :disabled="!recordForm.content">{{ $t('renewal.ui.addRecord') }}</button>
         </div>
       </div>
     </div>
@@ -360,28 +360,28 @@
     <!-- 增购赢单弹窗 -->
     <div v-if="showCloseWonModal" class="modal-overlay" @click.self="showCloseWonModal = false">
       <div class="modal" style="max-width:480px">
-        <div class="modal-header"><h2>增购赢单</h2><button class="btn-ghost" @click="showCloseWonModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ $t('renewal.ui.closeWon') }}</h2><button class="btn-ghost" @click="showCloseWonModal = false">✕</button></div>
         <div class="modal-body">
           <div class="form-group">
-            <label>增购商机</label>
+            <label>{{ $t('renewal.ui.upsellOpportunity') }}</label>
             <div style="font-weight:600">{{ closeWonTarget?.title }}</div>
           </div>
           <div class="form-group">
-            <label>最终金额</label>
+            <label>{{ $t('renewal.ui.finalAmount') }}</label>
             <input type="number" class="form-input" v-model.number="closeWonForm.finalAmount" :placeholder="String(closeWonTarget?.estimatedAmount || 0)" />
           </div>
           <div class="form-group">
-            <label>操作类型</label>
+            <label>{{ $t('renewal.ui.actionType') }}</label>
             <select class="form-select" v-model="closeWonForm.action">
-              <option value="new_order">生成增购订单</option>
-              <option value="amend_contract">仅标记赢单</option>
+              <option value="new_order">{{ $t('renewal.ui.createOrder') }}</option>
+              <option value="amend_contract">{{ $t('renewal.ui.markWon') }}</option>
             </select>
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-ghost" @click="showCloseWonModal = false">{{ $t('common.cancel') }}</button>
           <button class="btn btn-primary" :disabled="closeWonSaving" @click="handleCloseWon">
-            {{ closeWonSaving ? '处理中...' : '确认赢单' }}
+            {{ closeWonSaving ? $t('renewal.ui.processing') : $t('renewal.ui.confirmWon') }}
           </button>
         </div>
       </div>
@@ -422,8 +422,10 @@ const renewalTierData = ref([])
 
 // 通用弹窗
 const showGenericModal = ref(false)
-const genericTitle = ref('')
-const genericFields = ref([])
+const genericTitleFactory = ref(() => '')
+const genericFieldsFactory = ref(() => [])
+const genericTitle = computed(() => genericTitleFactory.value())
+const genericFields = computed(() => genericFieldsFactory.value())
 const genericForm = ref({})
 const genericSaveAction = ref(null)
 
@@ -455,11 +457,11 @@ function trendBarHeight(rate) {
 function customerName(id) { return customerMap.value[id] || (id ? id.slice(0, 8) : '-') }
 function isExpiringSoon(date) { if (!date) return false; const d = new Date(date); const now = new Date(); const diff = (d - now) / (1000 * 60 * 60 * 24); return diff <= 30 && diff >= 0 }
 function probBadge(p) { if (p >= 70) return 'badge-success'; if (p >= 40) return 'badge-warning'; return 'badge-danger' }
-function renewalStatusLabel(s) { return { identified: t('renewal.status_identified'), contacted: '沟通中', in_contact: t('renewal.status_in_contact'), quoted: t('renewal.status_quoted'), negotiating: '谈判中', won: t('renewal.status_won'), lost: t('renewal.status_lost'), canceled: '已取消', open: '进行中', in_progress: '进行中', closed: '已关闭' }[s] || s }
+function renewalStatusLabel(s) { return { identified: t('renewal.status_identified'), contacted: t('renewal.status_in_contact'), in_contact: t('renewal.status_in_contact'), quoted: t('renewal.status_quoted'), negotiating: t('renewal.ui.negotiating'), won: t('renewal.status_won'), lost: t('renewal.status_lost'), canceled: t('renewal.ui.cancelled'), open: t('renewal.ui.ongoing'), in_progress: t('renewal.ui.ongoing'), closed: t('renewal.ui.closed') }[s] || s }
 function renewalStatusBadge(s) { return { identified: 'badge-default', contacted: 'badge-info', in_contact: 'badge-info', quoted: 'badge-warning', negotiating: 'badge-warning', won: 'badge-success', lost: 'badge-danger', canceled: 'badge-default', open: 'badge-info', in_progress: 'badge-warning', closed: 'badge-default' }[s] || 'badge-default' }
 function sharePct(w) { if (!w.customerTotalBudget) return 0; return Math.round((w.ourShare / w.customerTotalBudget) * 100) }
 function formatCompetitors(cs) { if (!cs || !Array.isArray(cs)) return '-'; return cs.join('; ') }
-function expansionTypeLabel(v) { return { upsell: '增购', cross_sell: '交叉销售', expansion: '扩展', upgrade: '升级', new_unit: '新单元' }[v] || v || '-' }
+function expansionTypeLabel(v) { return { upsell: t('renewal.ui.upsell'), cross_sell: t('renewal.tabCrossSell'), expansion: t('renewal.ui.expand'), upgrade: t('renewal.ui.upgrade'), new_unit: t('renewal.ui.newUnit') }[v] || v || '-' }
 
 // ── 续约 CRUD ──
 function openCreate() { editing.value = false; form.value = { status: 'identified', winProbability: 50, renewalType: 'renewal' }; showModal.value = true }
@@ -516,7 +518,7 @@ async function handleCloseWon() {
     showCloseWonModal.value = false
     upsells.value = await store.fetchUpsellOpportunities()
   } catch (e) {
-    alert(e.response?.data?.message || '操作失败')
+    alert(e.response?.data?.message || t('renewal.ui.operationFailed'))
   } finally {
     closeWonSaving.value = false
   }
@@ -542,16 +544,16 @@ function openGenericModal(type, existing) {
   genericForm.value = existing ? { ...existing } : {}
 
   if (type === 'upsell') {
-    genericTitle.value = isEdit ? '编辑增购机会' : '新建增购机会'
-    genericFields.value = [
-      { key: 'customerId', label: '客户', type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
-      { key: 'title', label: '产品/服务', type: 'text', required: true },
-      { key: 'upsellType', label: '增购类型', type: 'select', options: [{ value: 'license', label: 'License 增购' }, { value: 'module', label: '模块追加' }, { value: 'capacity', label: '容量扩容' }, { value: 'user', label: '用户数增加' }, { value: 'other', label: '其他' }] },
-      { key: 'estimatedAmount', label: '预估金额', type: 'number' },
-      { key: 'probability', label: '赢率(%)', type: 'number' },
-      { key: 'timeline', label: '时间线', type: 'text' },
-      { key: 'status', label: '状态', type: 'select', options: [{ value: 'identified', label: '已识别' }, { value: 'contacted', label: '沟通中' }, { value: 'quoted', label: '已报价' }, { value: 'negotiating', label: '谈判中' }, { value: 'won', label: '赢单' }, { value: 'lost', label: '丢单' }] },
-      { key: 'description', label: '描述', type: 'textarea' },
+    genericTitleFactory.value = () => isEdit ? t('renewal.ui.editUpsell') : t('renewal.ui.newUpsellOpportunity')
+    genericFieldsFactory.value = () => [
+      { key: 'customerId', label: t('renewal.customer'), type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
+      { key: 'title', label: t('renewal.productService'), type: 'text', required: true },
+      { key: 'upsellType', label: t('renewal.ui.upsellType'), type: 'select', options: [{ value: 'license', label: t('renewal.ui.license') }, { value: 'module', label: t('renewal.ui.module') }, { value: 'capacity', label: t('renewal.ui.capacity') }, { value: 'user', label: t('renewal.ui.user') }, { value: 'other', label: t('common.other') }] },
+      { key: 'estimatedAmount', label: t('renewal.estimatedAmount'), type: 'number' },
+      { key: 'probability', label: t('renewal.ui.winRatePercent'), type: 'number' },
+      { key: 'timeline', label: t('renewal.ui.timeline'), type: 'text' },
+      { key: 'status', label: t('common.status'), type: 'select', options: [{ value: 'identified', label: t('renewal.status_identified') }, { value: 'contacted', label: t('renewal.status_in_contact') }, { value: 'quoted', label: t('renewal.status_quoted') }, { value: 'negotiating', label: t('renewal.ui.negotiating') }, { value: 'won', label: t('renewal.ui.won') }, { value: 'lost', label: t('renewal.ui.lost') }] },
+      { key: 'description', label: t('renewal.ui.description'), type: 'textarea' },
     ]
     genericSaveAction.value = async () => {
       if (isEdit) await store.updateUpsellOpportunity(existing.id, genericForm.value)
@@ -559,16 +561,16 @@ function openGenericModal(type, existing) {
       upsells.value = await store.fetchUpsellOpportunities()
     }
   } else if (type === 'crosssell') {
-    genericTitle.value = isEdit ? '编辑交叉销售' : '新建交叉销售'
-    genericFields.value = [
-      { key: 'customerId', label: '客户', type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
-      { key: 'title', label: '推荐产品', type: 'text', required: true },
-      { key: 'productLine', label: '产品线', type: 'text' },
-      { key: 'estimatedAmount', label: '预估金额', type: 'number' },
-      { key: 'probability', label: '赢率(%)', type: 'number' },
-      { key: 'status', label: '状态', type: 'select', options: [{ value: 'identified', label: '已识别' }, { value: 'contacted', label: '沟通中' }, { value: 'quoted', label: '已报价' }, { value: 'negotiating', label: '谈判中' }, { value: 'won', label: '赢单' }, { value: 'lost', label: '丢单' }] },
-      { key: 'source', label: '来源', type: 'text' },
-      { key: 'description', label: '描述', type: 'textarea' },
+    genericTitleFactory.value = () => isEdit ? t('renewal.ui.editCrossSell') : t('renewal.ui.newCrossSell')
+    genericFieldsFactory.value = () => [
+      { key: 'customerId', label: t('renewal.customer'), type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
+      { key: 'title', label: t('renewal.recommendedProduct'), type: 'text', required: true },
+      { key: 'productLine', label: t('renewal.ui.productLine'), type: 'text' },
+      { key: 'estimatedAmount', label: t('renewal.estimatedAmount'), type: 'number' },
+      { key: 'probability', label: t('renewal.ui.winRatePercent'), type: 'number' },
+      { key: 'status', label: t('common.status'), type: 'select', options: [{ value: 'identified', label: t('renewal.status_identified') }, { value: 'contacted', label: t('renewal.status_in_contact') }, { value: 'quoted', label: t('renewal.status_quoted') }, { value: 'negotiating', label: t('renewal.ui.negotiating') }, { value: 'won', label: t('renewal.ui.won') }, { value: 'lost', label: t('renewal.ui.lost') }] },
+      { key: 'source', label: t('renewal.ui.source'), type: 'text' },
+      { key: 'description', label: t('renewal.ui.description'), type: 'textarea' },
     ]
     genericSaveAction.value = async () => {
       if (isEdit) await store.updateCrossSellOpportunity(existing.id, genericForm.value)
@@ -576,15 +578,15 @@ function openGenericModal(type, existing) {
       crossSells.value = await store.fetchCrossSellOpportunities()
     }
   } else if (type === 'wallet') {
-    genericTitle.value = isEdit ? '编辑钱包份额分析' : '新建钱包份额分析'
-    genericFields.value = [
-      { key: 'customerId', label: '客户', type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
-      { key: 'analysisPeriod', label: '分析周期', type: 'text' },
-      { key: 'customerTotalBudget', label: '客户总预算', type: 'number' },
-      { key: 'ourShare', label: '我方份额', type: 'number' },
-      { key: 'growthPotential', label: '增长潜力', type: 'text' },
-      { key: 'analysisSummary', label: '分析摘要', type: 'textarea' },
-      { key: 'recommendations', label: '建议', type: 'textarea' },
+    genericTitleFactory.value = () => isEdit ? t('renewal.ui.editWallet') : t('renewal.ui.newWallet')
+    genericFieldsFactory.value = () => [
+      { key: 'customerId', label: t('renewal.customer'), type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
+      { key: 'analysisPeriod', label: t('renewal.ui.analysisPeriod'), type: 'text' },
+      { key: 'customerTotalBudget', label: t('renewal.totalBudget'), type: 'number' },
+      { key: 'ourShare', label: t('renewal.ourShare'), type: 'number' },
+      { key: 'growthPotential', label: t('renewal.ui.growthPotential'), type: 'text' },
+      { key: 'analysisSummary', label: t('renewal.ui.analysisSummary'), type: 'textarea' },
+      { key: 'recommendations', label: t('renewal.ui.recommendations'), type: 'textarea' },
     ]
     genericSaveAction.value = async () => {
       if (isEdit) await store.updateWalletShareAnalysis(existing.id, genericForm.value)
@@ -593,16 +595,16 @@ function openGenericModal(type, existing) {
       walletShares.value = store._unwrap(res)
     }
   } else if (type === 'expansion') {
-    genericTitle.value = isEdit ? '编辑扩展记录' : '新建客户扩展记录'
-    genericFields.value = [
-      { key: 'customerId', label: '客户', type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
-      { key: 'expansionType', label: '扩展类型', type: 'select', options: [{ value: 'upsell', label: '增购' }, { value: 'cross_sell', label: '交叉销售' }, { value: 'expansion', label: '扩展' }, { value: 'upgrade', label: '升级' }, { value: 'new_unit', label: '新单元' }] },
-      { key: 'targetEntity', label: '目标实体', type: 'text' },
-      { key: 'estimatedValue', label: '预估价值', type: 'number' },
-      { key: 'actualValue', label: '实际价值', type: 'number' },
-      { key: 'contactPerson', label: '联系人', type: 'text' },
-      { key: 'status', label: '状态', type: 'select', options: [{ value: 'identified', label: '已识别' }, { value: 'contacted', label: '沟通中' }, { value: 'won', label: '赢单' }, { value: 'lost', label: '丢单' }] },
-      { key: 'description', label: '描述', type: 'textarea' },
+    genericTitleFactory.value = () => isEdit ? t('renewal.ui.editExpansion') : t('renewal.ui.newCustomerExpansion')
+    genericFieldsFactory.value = () => [
+      { key: 'customerId', label: t('renewal.customer'), type: 'select', required: true, options: customers.value.map(c => ({ value: c.id, label: c.name })) },
+      { key: 'expansionType', label: t('renewal.ui.expansionType'), type: 'select', options: [{ value: 'upsell', label: t('renewal.ui.upsell') }, { value: 'cross_sell', label: t('renewal.tabCrossSell') }, { value: 'expansion', label: t('renewal.ui.expand') }, { value: 'upgrade', label: t('renewal.ui.upgrade') }, { value: 'new_unit', label: t('renewal.ui.newUnit') }] },
+      { key: 'targetEntity', label: t('renewal.ui.targetEntity'), type: 'text' },
+      { key: 'estimatedValue', label: t('renewal.ui.estimatedValue'), type: 'number' },
+      { key: 'actualValue', label: t('renewal.ui.actualValue'), type: 'number' },
+      { key: 'contactPerson', label: t('renewal.ui.contact'), type: 'text' },
+      { key: 'status', label: t('common.status'), type: 'select', options: [{ value: 'identified', label: t('renewal.status_identified') }, { value: 'contacted', label: t('renewal.status_in_contact') }, { value: 'won', label: t('renewal.ui.won') }, { value: 'lost', label: t('renewal.ui.lost') }] },
+      { key: 'description', label: t('renewal.ui.description'), type: 'textarea' },
     ]
     genericSaveAction.value = async () => {
       if (isEdit) await store.updateCustomerExpansionRecord(existing.id, genericForm.value)

@@ -1,0 +1,5 @@
+{"type":"receive","time":1790137832105.4531,"opcode":1,"data":"{\"type\":\"connected\"}"}
+{"type":"receive","time":1790137833610.31,"opcode":1,"data":"{\"type\":\"custom\",\"event\":\"file-changed\",\"data\":{\"file\":\"/Users/xiaoxu/idea/project_management/LTCMate/frontend/src/views/customers/CustomerDetailView.vue.tmp.76770.1790137832195\"}}"}
+{"type":"receive","time":1790137835964.6162,"opcode":1,"data":"{\"type\":\"custom\",\"event\":\"file-changed\",\"data\":{\"file\":\"/Users/xiaoxu/idea/project_management/LTCMate/frontend/src/views/customers/CustomerDetailView.vue.tmp.76770.1790137832195\"}}"}
+{"type":"receive","time":1790137838840.5771,"opcode":1,"data":"{\"type\":\"custom\",\"event\":\"file-changed\",\"data\":{\"file\":\"/Users/xiaoxu/idea/project_management/LTCMate/frontend/src/views/customers/CustomerDetailView.vue\"}}"}
+{"type":"send","time":1790137862112.2961,"opcode":1,"data":"{\"type\":\"ping\"}"}

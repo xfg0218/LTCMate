@@ -13,55 +13,55 @@
 
     <div class="filter-row">
       <select class="form-input" v-model="filterCategory" style="width:150px">
-        <option value="">全部类型</option>
-        <option value="proposal">项目建议书</option>
-        <option value="plan">项目计划</option>
-        <option value="report">报告模板</option>
-        <option value="checklist">检查清单</option>
-        <option value="presentation">演示文稿</option>
-        <option value="other">其他</option>
+        <option value="">{{ $t('documentTemplate.ui.allTypes') }}</option>
+        <option value="proposal">{{ $t('documentTemplate.ui.proposal') }}</option>
+        <option value="plan">{{ $t('documentTemplate.ui.plan') }}</option>
+        <option value="report">{{ $t('documentTemplate.ui.report') }}</option>
+        <option value="checklist">{{ $t('documentTemplate.ui.checklist') }}</option>
+        <option value="presentation">{{ $t('documentTemplate.ui.presentation') }}</option>
+        <option value="other">{{ $t('common.other') }}</option>
       </select>
     </div>
 
-    <div v-if="loading" class="loading">加载中...</div>
+    <div v-if="loading" class="loading">{{ $t('common.loading') }}</div>
 
     <div v-else class="template-grid">
-      <div v-for="t in filteredTemplates" :key="t.id" class="template-card">
-        <div class="template-icon">{{ iconFor(t.category) }}</div>
+      <div v-for="template in filteredTemplates" :key="template.id" class="template-card">
+        <div class="template-icon">{{ iconFor(template.category) }}</div>
         <div class="template-body">
-          <div class="template-name">{{ t.name }}</div>
-          <div class="template-meta">{{ t.category }} | v{{ t.version || 1 }}</div>
-          <div class="template-desc">{{ (t.description || '').slice(0, 80) }}</div>
+          <div class="template-name">{{ template.name }}</div>
+          <div class="template-meta">{{ categoryLabel(template.category) }} | v{{ template.version || 1 }}</div>
+          <div class="template-desc">{{ (template.description || '').slice(0, 80) }}</div>
         </div>
         <div class="template-actions">
-          <button class="btn-ghost btn-sm" @click="openEdit(t)">{{ $t('common.edit') }}</button>
-          <button class="btn-ghost btn-sm" @click="handleDelete(t.id)">{{ $t('common.delete') }}</button>
+          <button class="btn-ghost btn-sm" @click="openEdit(template)">{{ $t('common.edit') }}</button>
+          <button class="btn-ghost btn-sm" @click="handleDelete(template.id)">{{ $t('common.delete') }}</button>
         </div>
       </div>
-      <div v-if="!filteredTemplates.length" class="empty-state">暂无模板</div>
+      <div v-if="!filteredTemplates.length" class="empty-state">{{ $t('documentTemplate.noData') }}</div>
     </div>
 
     <!-- Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal">
-        <div class="modal-header"><h2>{{ editing ? '编辑模板' : '新建模板' }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ editing ? $t('documentTemplate.edit') : $t('documentTemplate.create') }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>模板名称 *</label><input class="form-input" v-model="form.name" /></div>
+          <div class="form-group"><label>{{ $t('documentTemplate.name') }} *</label><input class="form-input" v-model="form.name" /></div>
           <div class="form-grid2">
-            <div class="form-group"><label>分类</label>
+            <div class="form-group"><label>{{ $t('documentTemplate.ui.category') }}</label>
               <select class="form-input" v-model="form.category">
-                <option value="proposal">项目建议书</option><option value="plan">项目计划</option><option value="report">报告模板</option>
-                <option value="checklist">检查清单</option><option value="presentation">演示文稿</option><option value="other">其他</option>
+                <option value="proposal">{{ $t('documentTemplate.ui.proposal') }}</option><option value="plan">{{ $t('documentTemplate.ui.plan') }}</option><option value="report">{{ $t('documentTemplate.ui.report') }}</option>
+                <option value="checklist">{{ $t('documentTemplate.ui.checklist') }}</option><option value="presentation">{{ $t('documentTemplate.ui.presentation') }}</option><option value="other">{{ $t('common.other') }}</option>
               </select>
             </div>
-            <div class="form-group"><label>版本</label><input class="form-input" type="number" v-model="form.version" /></div>
+            <div class="form-group"><label>{{ $t('common.version') }}</label><input class="form-input" type="number" v-model="form.version" /></div>
           </div>
-          <div class="form-group"><label>描述</label><textarea class="form-input" v-model="form.description" rows="3"></textarea></div>
-          <div class="form-group"><label>模板内容</label><textarea class="form-input" v-model="form.content" rows="5" placeholder="支持Markdown格式..."></textarea></div>
+          <div class="form-group"><label>{{ $t('documentTemplate.description') }}</label><textarea class="form-input" v-model="form.description" rows="3"></textarea></div>
+          <div class="form-group"><label>{{ $t('documentTemplate.ui.content') }}</label><textarea class="form-input" v-model="form.content" rows="5" :placeholder="$t('documentTemplate.ui.contentPlaceholder')"></textarea></div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" @click="showModal = false">取消</button>
-          <button class="btn btn-primary" @click="handleSave">保存</button>
+          <button class="btn btn-ghost" @click="showModal = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="handleSave">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -71,7 +71,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const store = useDataStore()
 const templates = ref([])
 const loading = ref(false)
@@ -83,17 +85,21 @@ const form = ref({})
 
 const filteredTemplates = computed(() => {
   let list = templates.value
-  if (filterCategory.value) list = list.filter(t => t.category === filterCategory.value)
-  if (search.value) list = list.filter(t => t.name.includes(search.value) || (t.description||'').includes(search.value))
+  if (filterCategory.value) list = list.filter(template => template.category === filterCategory.value)
+  if (search.value) list = list.filter(template => template.name.includes(search.value) || (template.description||'').includes(search.value))
   return list
 })
+
+function categoryLabel(category) {
+  return { proposal: t('documentTemplate.ui.proposal'), plan: t('documentTemplate.ui.plan'), report: t('documentTemplate.ui.report'), checklist: t('documentTemplate.ui.checklist'), presentation: t('documentTemplate.ui.presentation'), other: t('common.other') }[category] || category || '-'
+}
 
 function iconFor(c) {
   return { proposal: '📋', plan: '📊', report: '📈', checklist: '✅', presentation: '🖥️' }[c] || '📄'
 }
 
 function openCreate() { editing.value = false; form.value = { category: 'report', version: 1 }; showModal.value = true }
-function openEdit(t) { editing.value = true; form.value = { ...t }; showModal.value = true }
+function openEdit(template) { editing.value = true; form.value = { ...template }; showModal.value = true }
 
 async function handleSave() {
   if (!form.value.name) return
@@ -104,7 +110,7 @@ async function handleSave() {
 }
 
 async function handleDelete(id) {
-  if (!confirm('确认删除？')) return
+  if (!confirm(t('common.confirmDelete'))) return
   await store.deleteDocumentTemplate(id)
   await load()
 }

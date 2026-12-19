@@ -91,7 +91,7 @@ func (h *Handler) runMilestoneSweep() int {
 			title = fmt.Sprintf("里程碑临近：%s", m.Name)
 			content = fmt.Sprintf("项目「%s」里程碑「%s」将于 %d 天后到期（%s），请提前安排", proj.Name, m.Name, daysLeft, m.PlannedDate)
 		}
-		h.notifyUser(proj.ProjectManager, "project", priority, title, content,
+		h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", priority, title, content,
 			fmt.Sprintf("/projects/%s", proj.ID), m.ID, "milestone")
 		h.repo.UpdateProjectMilestone(m.ID, map[string]interface{}{"remind_stage": stage})
 		count++
@@ -114,7 +114,7 @@ func (h *Handler) runEvmAlertSweep() int {
 		if evm["PV"] > 0 {
 			spi := evm["SPI"]
 			if spi < 0.9 && !p.SpiAlerted {
-				h.notifyUser(p.ProjectManager, "project", "P1",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(p.ProjectManager), "project", "P1",
 					fmt.Sprintf("SPI 预警：%.2f < 0.9", spi),
 					fmt.Sprintf("项目「%s」进度绩效指数 SPI=%.2f，进度滞后，请分析原因并纠偏", p.Name, spi),
 					fmt.Sprintf("/projects/%s", p.ID), p.ID, "project")
@@ -128,7 +128,7 @@ func (h *Handler) runEvmAlertSweep() int {
 		if evm["AC"] > 0 {
 			cpi := evm["CPI"]
 			if cpi < 0.9 && !p.CpiAlerted {
-				h.notifyUser(p.ProjectManager, "project", "P1",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(p.ProjectManager), "project", "P1",
 					fmt.Sprintf("CPI 预警：%.2f < 0.9", cpi),
 					fmt.Sprintf("项目「%s」成本绩效指数 CPI=%.2f，成本超支，请分析原因并纠偏", p.Name, cpi),
 					fmt.Sprintf("/projects/%s", p.ID), p.ID, "project")
@@ -195,7 +195,7 @@ func (h *Handler) runRiskAlertSweep() int {
 			notified[r.OwnerID] = true
 		}
 		if proj.ProjectManager != "" && !notified[proj.ProjectManager] {
-			h.notifyUser(proj.ProjectManager, "project", "P1", title, content,
+			h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", "P1", title, content,
 				fmt.Sprintf("/projects/%s", proj.ID), r.ID, "risk")
 			notified[proj.ProjectManager] = true
 		}
@@ -216,13 +216,33 @@ func (h *Handler) runRiskAlertSweep() int {
 
 	// 风险状态变化通知：最近 1 小时内标记为 occurred 的风险
 	for _, risk := range h.repo.GetRecentlyOccurredRisks(now.Add(-1 * time.Hour)) {
+		// #16 occurred 自动升级问题（EscalatedIssueID 幂等），不再只发通知
+		if risk.EscalatedIssueID == "" {
+			severity := "minor"
+			switch risk.RiskLevel {
+			case "critical":
+				severity = "critical"
+			case "high":
+				severity = "major"
+			}
+			if err := h.repo.EscalateRiskToIssue(risk.ID, &model.ProjectIssue{
+				Title:      "风险已发生：" + risk.Title,
+				IssueType:  "risk",
+				Severity:   severity,
+				Status:     "open",
+				RaisedBy:   risk.OwnerID,
+				AssignedTo: risk.OwnerID,
+			}); err != nil {
+				log.Printf("[Delivery] auto escalate occurred risk %s: %v", risk.ID, err)
+			}
+		}
 		h.notifyUser(risk.OwnerID, "risk", "P0",
 			fmt.Sprintf("风险已发生：%s", risk.Title),
 			fmt.Sprintf("项目风险「%s」已标记为发生，请立即启动应对计划", risk.Title),
 			fmt.Sprintf("/projects/%s/risks", risk.ProjectID), risk.ID, "risk")
 		// 通知项目经理
 		if proj, ok := h.repo.GetProject(risk.ProjectID); ok && proj.ProjectManager != "" && proj.ProjectManager != risk.OwnerID {
-			h.notifyUser(proj.ProjectManager, "risk", "P0",
+			h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "risk", "P0",
 				fmt.Sprintf("风险已发生：%s", risk.Title),
 				fmt.Sprintf("项目「%s」风险「%s」已发生", proj.Name, risk.Title),
 				fmt.Sprintf("/projects/%s/risks", risk.ProjectID), risk.ID, "risk")
@@ -240,7 +260,7 @@ func (h *Handler) runRiskAlertSweep() int {
 			}
 		}
 		if proj, ok := h.repo.GetProject(risk.ProjectID); ok && proj.ProjectManager != "" {
-			h.notifyUser(proj.ProjectManager, "risk", "P1",
+			h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "risk", "P1",
 				fmt.Sprintf("新增高风险：%s", risk.Title),
 				fmt.Sprintf("项目「%s」7 天内新增高风险「%s」", proj.Name, risk.Title),
 				fmt.Sprintf("/projects/%s/risks", risk.ProjectID), risk.ID, "risk")
@@ -277,9 +297,16 @@ func (h *Handler) runRiskAlertSweep() int {
 			if cpi > 0 && cpi < 0.9 {
 				ruleRisks = append(ruleRisks, "CPI低于0.9，成本严重超支")
 			}
-			// L2 AI 预测
-			userPrompt := fmt.Sprintf("项目ID：%s\n当前开放风险：%d个，其中高风险：%d个\nSPI：%.2f，CPI：%.2f\n规则预警：%s\n请预测3个最可能的潜在风险。格式：风险名: 概率(高/中/低) | 影响(高/中/低) | 建议措施",
-				p.ID, openRisks, highRisks, spi, cpi, strings.Join(ruleRisks, "；"))
+			// L2 AI 预测（#19：无 EVM 数据时明示"数据不足"，不得以 0/1 伪装健康或滞后）
+			spiText, cpiText := "数据不足", "数据不足"
+			if spi > 0 {
+				spiText = fmt.Sprintf("%.2f", spi)
+			}
+			if cpi > 0 {
+				cpiText = fmt.Sprintf("%.2f", cpi)
+			}
+			userPrompt := fmt.Sprintf("项目ID：%s\n当前开放风险：%d个，其中高风险：%d个\nSPI：%s，CPI：%s\n规则预警：%s\n请预测3个最可能的潜在风险。格式：风险名: 概率(高/中/低) | 影响(高/中/低) | 建议措施",
+				p.ID, openRisks, highRisks, spiText, cpiText, strings.Join(ruleRisks, "；"))
 			systemPrompt := "你是资深项目风险管理专家，根据项目数据预测潜在风险。"
 			if aiOut, aiErr := aiSvc.Chat("risk_predict", "项目风险AI预测", systemPrompt, userPrompt, p.ID, "project", "system"); aiErr == nil && aiOut != "" {
 				// 记录 AI 任务审计（幂等控制依赖此记录）
@@ -366,7 +393,7 @@ func (h *Handler) runWeeklyReportAutoGen() int {
 		wr.Summary = h.enrichWeeklyReportWithAI(&wr, &model.User{ID: "system", Name: "系统"})
 		h.repo.CreateWeeklyReport(wr)
 		if p.ProjectManager != "" {
-			h.notifyUser(p.ProjectManager, "project", "P2",
+			h.notifyUser(h.repo.ResolveProjectManagerUserID(p.ProjectManager), "project", "P2",
 				"周报已自动生成",
 				fmt.Sprintf("项目「%s」%s 周报草稿已自动生成，请审阅完善", p.Name, period),
 				fmt.Sprintf("/projects/%s", p.ID), p.ID, "project")
@@ -394,7 +421,7 @@ func (h *Handler) runReportSubmitReminderSweep() int {
 		for _, proj := range projects {
 			hasReport := h.repo.HasWeeklyReportForWeek(proj.ID, period)
 			if !hasReport && proj.ProjectManager != "" {
-				h.notifyUser(proj.ProjectManager, "project", "P2",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", "P2",
 					"周报提交提醒",
 					fmt.Sprintf("项目「%s」本周周报（%s）尚未提交，请及时完成", proj.Name, period),
 					fmt.Sprintf("/projects/%s/reports", proj.ID), proj.ID, "project")
@@ -412,7 +439,7 @@ func (h *Handler) runReportSubmitReminderSweep() int {
 		for _, proj := range projects {
 			hasReport := h.repo.HasWeeklyReportForWeek(proj.ID, period)
 			if !hasReport && proj.ProjectManager != "" {
-				h.notifyUser(proj.ProjectManager, "project", "P1",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", "P1",
 					"周报逾期提醒",
 					fmt.Sprintf("项目「%s」上周周报（%s）仍未提交，请尽快完成", proj.Name, period),
 					fmt.Sprintf("/projects/%s/reports", proj.ID), proj.ID, "project")
@@ -429,7 +456,7 @@ func (h *Handler) runReportSubmitReminderSweep() int {
 		for _, proj := range projects {
 			hasReport := h.repo.HasMonthlyReport(proj.ID, monthKey)
 			if !hasReport && proj.ProjectManager != "" {
-				h.notifyUser(proj.ProjectManager, "project", "P2",
+				h.notifyUser(h.repo.ResolveProjectManagerUserID(proj.ProjectManager), "project", "P2",
 					"月报提交提醒",
 					fmt.Sprintf("项目「%s」本月月报（%s）尚未提交，请及时完成", proj.Name, monthKey),
 					fmt.Sprintf("/projects/%s/reports", proj.ID), proj.ID, "project")
@@ -470,7 +497,7 @@ func (h *Handler) runMonthlyReportAutoGen() int {
 		mr.Summary = h.enrichMonthlyReportWithAI(ruleSummary, data, p.ID, p.Name)
 		h.repo.CreateMonthlyReport(mr)
 		if p.ProjectManager != "" {
-			h.notifyUser(p.ProjectManager, "report", "P2", "月报已自动生成",
+			h.notifyUser(h.repo.ResolveProjectManagerUserID(p.ProjectManager), "report", "P2", "月报已自动生成",
 				fmt.Sprintf("项目「%s」的%s月月报已自动生成，请审核提交。", p.Name, yearMonth),
 				fmt.Sprintf("/projects/%s", p.ID), p.ID, "project")
 		}

@@ -18,24 +18,26 @@ import (
 // 工单表直接执行生产 DDL，不能用 AutoMigrate 把 TIMESTAMPTZ 悄悄替成 VARCHAR。
 func ticketRuntimeFixture(t *testing.T) (*Handler, *gorm.DB) {
 	t.Helper()
-	db := testdb.Open(t, &model.User{}, &model.UserRole{}, &model.Role{}, &model.Customer{}, &model.Notification{}, &model.NotificationPreference{})
-	for _, file := range []string{"16_support.sql", "31_ticket_sla_runtime.sql", "31_ticket_sla_runtime.sql"} {
-		content, err := os.ReadFile("../../../sql/schema/" + file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := db.Exec(string(content)).Error; err != nil {
-			t.Fatalf("ticketRuntimeFixture(%s) = %v, want valid DDL", file, err)
-		}
-	}
-	// 24_review_fixes.sql 中该表的独立历史补列，其他域无需为工单测试建表。
-	if err := db.Exec("ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS response_warn_stage VARCHAR(8)").Error; err != nil {
+	db := testdb.Open(t)
+	content, err := os.ReadFile("../../../sql/schema/00_schema.sql")
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := db.Exec(string(content)).Error; err != nil {
+		t.Fatalf("ticketRuntimeFixture(00_schema.sql) = %v, want valid DDL", err)
+	}
 	for _, id := range []string{"ticket-admin", "ticket-owner", "ticket-other"} {
-		marketingCreate(t, db, &model.User{ID: id, Username: id, Name: id, Status: 1, IsAdmin: id == "ticket-admin"})
+		if err := db.Exec(
+			"INSERT INTO users (id, username, password, name, status, is_admin) VALUES (?, ?, '', ?, 1, ?)",
+			id, id, id, id == "ticket-admin",
+		).Error; err != nil {
+			t.Fatal(err)
+		}
 		InvalidatePermCache(id)
 		t.Cleanup(func() { InvalidatePermCache(id) })
+	}
+	if err := db.Exec("INSERT INTO customers (id, name) VALUES ('customer', '测试客户')").Error; err != nil {
+		t.Fatal(err)
 	}
 	return &Handler{repo: (&repository.Repository{}).WithTx(db)}, db
 }

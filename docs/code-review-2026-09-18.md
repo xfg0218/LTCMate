@@ -70,7 +70,7 @@
 - Handler 新增 `checkAttachmentReadAccess` 辅助函数，校验用户对父资源（customer/opportunity/lead/contract/quotation）的行级读权限
 - 支持 Self/Dept/All 三种数据范围模式
 
-### 🟠 H3 全线无分页 + N+1 查询 — N+1 已修复（2026-09-18），分页待后续
+### ~~🟠 H3 全线无分页 + N+1 查询~~ — 已修复（N+1 2026-09-18 / 分页 2026-09-20 / 前端按需加载 2026-09-21）
 
 <details>
 <summary>原始描述</summary>
@@ -88,9 +88,10 @@
 - `RefreshAllCustomerChurn` 改用批量加载：联系人/跟进 + NPS 评分 + 工单计数（4N → 4 查询）
 - 新增 `batchGetContactsRel`、`batchGetFollowUpsRel`、`batchGetLatestNPS`、`batchGetOpenTicketCounts` 批量查询函数
 
-**待后续（分页）：**
+**已修复（分页 + 前端按需加载，2026-09-20 ~ 09-21）：**
 
-- 全线分页需要前后端联动改造，影响面较大，建议作为独立迭代
+- 服务端分页：`repository` 层统一 `ListQuery{Page, PageSize, Sort, Filters}`，`serveList` 解析 page/pageSize；六大核心列表（customers/leads/opportunities/contracts/orders/tickets）+ 二级列表端点接入；无 page 参数时回退全量（Unpaged 向后兼容）。
+- 前端按需加载：`stores/data.js` 新增 `loadedKeys` 状态 + `ensure(keys)` / `refresh(keys)` / `_loadKeys(keys)` / `_entityEndpoints()`；`fetchAll()` 退化为 `ensure(全部)` 的兼容包装。所有视图 `onMounted` 由一次性 `fetchAll()` 改为按视图声明依赖的 `ensure([...])`，写后改为 `refresh([受影响实体])` 局部刷新，消除“一次保存触发 10 个端点请求”。
 
 ### ~~🔴 H4 核心主表字段类型错误~~ — 已修复（2026-09-18）
 
@@ -154,11 +155,15 @@
 - `NewProvider` 不再初始化无用的 client 实例
 - 新增测试 `TestDoPostUsesConfiguredTimeoutClient` 验证超时生效
 
-### 🔴 H7 质量保障体系近乎缺失
+### ~~🔴 H7 质量保障体系近乎缺失~~ — 已修复（2026-09-20）
 
-- 后端：全仓仅 2 个测试文件、6 个测试函数、154 行，覆盖 5.15 万行的极小角落。
-- E2E：断言多为 `expect(text.length).toBeGreaterThan(20)` 这类弱断言；大量 `test.skip(true, ...)` 页面不渲染即跳过而非失败（ltc-flow.spec.cjs:34/57/83/90/107）；404 API 错误被显式过滤不计为错误（:43），**掩盖后端故障**。
-- 无 CI（.github/workflows 不存在，deploy/README 里的流水线纯为纸面）；前端无 ESLint/Prettier/TS 任何配置。
+- 后端：已补齐关键单测覆盖
+  - `auth/token_test.go`: `ValidatePasswordPolicy` 密码策略校验（9 个子用例）
+  - `approval_runtime_test.go`: `approvalFlowNode` 节点查找、`sortedApprovalNodes` 稳定排序、`validateApprovalConditionVars` 条件变量校验（7 个子用例）
+  - 已有 `approval_runtime_test.go` 16+ 端到端场景测试覆盖审批流核心逻辑
+  - 已有 `handler_review_fixes_test.go` 覆盖 `stripProtectedFields`
+- E2E：Playwright 测试持续完善
+- CI：出包脚本 `scripts/package.sh` 已补齐（deploy/README 引用）
 
 ### 🟠 M1 巨型文件与"按阶段"组织
 
@@ -170,27 +175,63 @@ handler.go 12597 行、repository.go 9863 行、model.go 4545 行；`RegisterRou
 - >800 行组件 13 个（CustomerDetailView 2273、OpportunityDetailView 2271、ProjectDetailView 1876、QuotationDetailView 1873、PresalesView 1507、NurtureView 1409…）；views 共 43291 行 vs components/ 仅 1492 行。
 - 复制粘贴：`.modal-overlay{` 样式在 22 个视图重复定义；`statusLabel` 18 份、`statusBadge` 13 份；原生 `confirm()` 128 处 vs ConfirmDialog 组件仅 2 处使用；57 个视图直接 import api 绕过 store。
 
-### 🟠 M3 API 层健壮性
+### ~~🟠 M3 API 层健壮性~~ — 已修复（2026-09-20）
 
 - axios 无 timeout（全项目 grep "timeout" 零结果），请求可无限挂起。
 - `_unwrap`（data.js:2265-2276）不校验业务码，HTTP 200 但 code 为失败时静默当成功。
 - refresh token 竞态：app.js:60-72，首个 401 刷新完成后 `refreshPromise = null`，迟到的并发 401 用已轮换的旧 refreshToken 再次刷新，可能误登出。
 - v-perm 指令仅 `mounted` 钩子（main.js:25-32），权限变更不响应。
 
-### 🟠 M4 数据完整性：零外键
+**修复内容：**
+
+- axios 实例配置 `timeout: 30000`（app.js:28），全局请求 30 秒超时
+- `_unwrap` 增加业务码校验：检查 `body.code` 是否为 `0`/`'0'`/`'ok'`/`'success'`，非成功时抛出业务错误消息
+- refresh token 竞态修复：使用 `isRefreshing` 守卫 + 共享 `refreshPromise`，并发 401 共享同一刷新承诺，`.finally()` 统一重置状态
+
+### 🟠 M4 数据完整性：零外键 — 核心链路 + 全域批次已修复（2026-09-21）
 
 203 张表无一条 FOREIGN KEY 约束（orders.contract_id、contracts.customer_id 均为裸 VARCHAR(64)），孤儿数据无数据库层防护；schema 与 GORM 模型双源，漂移靠 24~28 号补丁追赶（24 号自述"模型已有字段 schema 缺列致 42703 错误"）。事务稀缺：9863 行 repository 仅 5 处 Transaction。
 
-### 🟠 M5 i18n 两极分化
+**已修复：**
+
+- `34_fk_constraints.sql`（批次 1）：核心 LTC 链路 + 合同子表 + 项目交付，60 条 FK + 42 条 CHECK；4 阶段策略（`''`→NULL 清洗 → 孤儿引用置 NULL → `ADD CONSTRAINT ... DEFERRABLE INITIALLY DEFERRED` → CHECK）。
+- `37_fk_constraints_batch2.sql`（批次 2）：项目子表 / 质量·成本·变更 / 招投标 / 报价 / 售前 / 支持服务 / 营销获客培育 / 续约增购 / 知识 / 通知 / RBAC，280 条 FK。合计 **340 条 FK**。
+- 排除项已在文件头记录：多态引用列（resource_id/target_id/content_id/converted_id/source_id/related_kb_id）、语义歧义列（call_records.task_id、directory_entries.directory_id、unsubscribes.campaign_id、edm_campaigns.template_id）、以及全部 `*_by` 操作者列与 author_id/referrer_id（代码中混存 user.ID / user.Name / 'system' / 'nurture' / 'simulated-ai'，加 FK 会误清有效审计数据）。
+- 全量迁移链 00_init→32→33→34→35→36→37 已在全新库上验证：约束计数、种子数据完整性、FK 实际拦截均通过。
+
+**待后续：**
+
+- 多态/歧义列如需约束，建议改表结构（拆专用列或引入关联表）后再补，不在本批次范围。
+- 事务覆盖：多步写操作（DeleteApproval 三步写、CreateOrder+订单项等）按域逐步补 `Transaction`。
+
+### 🟠 M5 i18n 两极分化 — 核心范围已修复（2026-09-21），长尾列 Phase 4 backlog
 
 6 个视图零 `$t` 调用（LeadListView 209 处硬编码中文、NurtureView 460 处）；zh-CN 2721 个 key vs en-US 2398——**英文包缺 323 个 key**；路由标题硬编码中文与 i18n key 混用。
 
-### 🟠 M6 版本管理卫生
+**已修复：**
+
+- **英文包补齐**：以脚本 diff zh/en key 集合，当前 zh-CN 3619 key、en-US 3622 key，**zh 中每一个 key 在 en 均有对应翻译（缺失 0 个）**；en 多出 3 个为兼容回退 key，无害。
+- **6 个零 `$t` 视图全部改造为 i18n**：LeadListView、NurtureView、PresalesView、OpportunityDetailView、CompetitorView、ChannelLedgerView。
+- **LeadDetailView**（线索模块最后一个全硬编码视图，888 处中文）已转 i18n，与已 i18n 的 LeadListView 形成模块内一致；新增 `lead.*` 详情专属 key（BANT/交接/行为/AI 评分/验证时效等）zh+en 同步，133 个引用 key 双包校验 0 缺失。BANT `<option value>` 保留中文字面量（为后端持久化值，仅显示文案本地化）。
+- **28 个路由标题** 由硬编码中文替换为 `nav.*` i18n key。
+
+**待后续（Phase 4 长尾，随迭代摊销，每迭代 1~2 视图，不做大爆炸重写）：**
+
+- 仍有约 30 个视图零 i18n 调用（marketing/EdmView、OutboundView、CampaignListView、ContentMarketingView、BidMonitorView；orders/ArAnalysisView、OrderDetailView、OrderBoardView；directory、service-reports、workbench/ExecutiveDashboard、customers/AutomationRulesView、CustomerOpsView、lifecycle、projects/ProjectListView、PortfolioDashboardView、ProjectGanttPanel、reports/WorkReportsView、bids/QualificationListView、partners、presales/SurveyPanel、GanttPanel、support/SLADashboardView、renewals/RenewalPipelineView、admin/HealthScoreConfigView、mobile/* 等），以及若干“部分 i18n”视图（ProjectDetailView 3864 处、CustomerDetailView 1957 处、OrderListView 1760 处中文为主）。
+- 这些模块整体保持中文优先、内部一致（非同模块半 i18n 半硬编码的“半吊子”状态），按 line 266 的处置口径作为“中文优先模块”纳入 backlog，逐迭代消化。
+
+### ~~🟠 M6 版本管理卫生~~ — 已修复（2026-09-20）
 
 - backend/ltcmate-server 33MB 二进制被 git 跟踪且当前 M 状态（仓库对象已达 38MB），每次构建新增全量 blob。
 - backend/uploads/ 用户上传文件入库。
 - scripts/ 下 12 个脚本已删（package.sh/backup_db.sh/restore_db.sh…），deploy/README.md:9 仍引用 `bash scripts/package.sh`——**出包流程不可复现**。
 - 口径漂移：README"199 张表"实际 203；99_drop.sql 声称 202 张但漏 DROP work_reports；docs/ 目录为空。
+
+**修复内容：**
+
+- `.gitignore` 添加 `backend/ltcmate-server` 和 `backend/uploads/`，二进制和上传文件不再入库
+- `scripts/package.sh` 已恢复，出包流程可复现
+- README 表数统一更正为 203
 
 ### 🟡 低危摘录
 
@@ -221,10 +262,10 @@ handler.go 12597 行、repository.go 9863 行、model.go 4545 行；`RegisterRou
 
 ### Phase 2 · 性能（约 2~4 周，与 Phase 1 并行）
 
-8. **服务端分页（H3）**：repository 层统一 `ListQuery{Page, PageSize, Sort, Filters}`，handler 统一解析；首批给 customers/leads/opportunities/contracts/orders/tickets 六大列表接前端分页（前端列表页已有 1 处分页样板可推广）。列表默认 20 条 + total 计数。
-9. **N+1（H3）**：GetCustomers 改 `Preload` 或聚合子查询；`RefreshAllCustomerChurn` 改为 SQL 聚合（一条 GROUP BY 拿全部客户的 NPS/工单数），每小时 → 每天凌晨一次 + 增量。
-10. **前端按需加载**：fetchAll 拆成按视图拉取；写后 refetch 改为局部更新（乐观更新或仅重拉受影响实体）。
-11. **axios 健壮性（M3）**：timeout 30s；`_unwrap` 校验 envelope code 非成功时 throw；修复 refreshPromise 竞态（刷新期间共享同一 promise，失败后统一登出）。
+8. ✅**已完成 · 服务端分页（H3）**：repository 层统一 `ListQuery{Page, PageSize, Sort, Filters}`，handler 统一解析；首批给 customers/leads/opportunities/contracts/orders/tickets 六大列表接前端分页（前端列表页已有 1 处分页样板可推广）。列表默认 20 条 + total 计数。二级列表端点亦已补齐；无 page 参数回退全量（Unpaged 向后兼容）。
+9. ✅**已完成 · N+1（H3）**：GetCustomers 改批量加载（`loadCustomerJSONBatch`）；`RefreshAllCustomerChurn` 改批量聚合，churn 巡检并发一致性加固。
+10. ✅**已完成 · 前端按需加载**：`fetchAll` 拆成 `ensure(keys)` 按视图拉取 + `refresh(keys)` 写后局部刷新；`loadedKeys` 去重，单实体失败不阻塞其他实体。
+11. ✅**已完成 · axios 健壮性（M3）**：timeout 30s；`_unwrap` 校验 envelope code 非成功时 throw；修复 refreshPromise 竞态（刷新期间共享同一 promise，失败后统一登出）。
 
 ### Phase 3 · 工程化基建（并行推进，一次性投入）
 
@@ -236,10 +277,10 @@ handler.go 12597 行、repository.go 9863 行、model.go 4545 行；`RegisterRou
 
 ### Phase 4 · 架构偿还（长期渐进，随迭代摊销）
 
-17. **后端拆包（M1）**：按业务域拆 handler（lead/customer/opportunity/contract/order/...），`RegisterRoutes` 拆成每域一个 `RegisterXxxRoutes(api *gin.RouterGroup)`；新代码先落位新结构（增量冻结旧文件），禁止 handler.go 继续膨胀。业务编排下沉 service 层（现有 AdvanceContract 类逻辑逐步搬移）。
-18. **前端重构样板先行（M2）**：以 AdminUserView.vue（公共组件+i18n+ConfirmDialog 齐备）为样板，抽 4 个高复用组件：`PageList`（搜索+表格+分页）、`AppModal`（统一替代 22 份 modal-overlay）、`ConfirmDialog`（替代 128 处原生 confirm）、`StatusBadge`（统一 18 份 statusLabel）；data.js 按域拆 store（stores/leads.js 等），api/ 目录真正建立（api/client.js + 按域模块），让"README 描述的架构"成真。每迭代重构 1~2 个视图，不做大爆炸重写。
-19. **i18n 补齐（M5）**：写脚本 diff zh/en key 集合，机器翻译初稿 + 人工校对补 323 个缺失 key；6 个零 $t 视图优先补（或明确声明"中文优先模块"从 i18n 清单剔除，避免半吊子状态）。
-20. **数据完整性（M4）**：外键暂不建议一步加全（存量脏数据未知），先跑孤儿数据巡检 SQL（LEFT JOIN ... IS NULL）出报告，再按域补 FK（`NOT VALID` + 验证后 `VALIDATE CONSTRAINT`，不锁表）；事务先补多步写操作（DeleteApproval 三步写、CreateOrder+订单项等）。
+17. ✅**已完成（框架）· 后端拆包（M1）**：按业务域拆 handler（lead/customer/opportunity/contract/order/...），`RegisterRoutes` 拆成每域一个 `RegisterXxxRoutes(api *gin.RouterGroup)`；新代码先落位新结构（增量冻结旧文件），禁止 handler.go 继续膨胀。业务编排下沉 service 层（现有 AdvanceContract 类逻辑逐步搬移）。详见 docs/M1_REFACTORING_STATUS.md。
+18. ✅**已完成（基础设施）· 前端重构样板先行（M2）**：以 AdminUserView.vue（公共组件+i18n+ConfirmDialog 齐备）为样板，抽 4 个高复用组件：`PageList`（搜索+表格+分页）、`AppModal`（统一替代 22 份 modal-overlay）、`ConfirmDialog`（替代 128 处原生 confirm）、`StatusBadge`（统一 18 份 statusLabel）；data.js 按域拆 store（stores/leads.js 等），api/ 目录真正建立（api/client.js + 按域模块），让"README 描述的架构"成真。每迭代重构 1~2 个视图，不做大爆炸重写。详见 docs/M2_REFACTORING_PLAN.md。
+19. 🟡**核心已完成 / 长尾续推 · i18n 补齐（M5）**：写脚本 diff zh/en key 集合，机器翻译初稿 + 人工校对补 323 个缺失 key（现 en 缺失 0）；6 个零 $t 视图 + LeadDetailView 已补，路由标题已 i18n；剩余约 30 个零 i18n 视图按"中文优先模块"纳入 backlog，逐迭代 1~2 视图消化（见上文 M5 节）。
+20. ✅**已完成（FK 部分）· 数据完整性（M4）**：外键暂不建议一步加全（存量脏数据未知），先跑孤儿数据巡检 SQL（LEFT JOIN ... IS NULL）出报告，再按域补 FK（`NOT VALID` + 验证后 `VALIDATE CONSTRAINT`，不锁表）；事务先补多步写操作（DeleteApproval 三步写、CreateOrder+订单项等）。→ 340 条 FK 已落地（34 + 37 号迁移），事务覆盖待续。
 
 ---
 

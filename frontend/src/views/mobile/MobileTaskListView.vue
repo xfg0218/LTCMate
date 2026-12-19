@@ -2,13 +2,13 @@
   <div class="m-page">
     <header class="m-head">
       <router-link to="/m" class="m-back">‹</router-link>
-      <span class="m-title">我的任务</span>
+      <span class="m-title">{{ t('mobile.myTasks') }}</span>
       <span class="m-head-spacer"></span>
     </header>
 
     <div class="m-body">
-      <div v-if="loading" class="m-loading">加载中...</div>
-      <div v-else-if="tasks.length === 0" class="m-empty">暂无任务</div>
+      <div v-if="loading" class="m-loading">{{ t('mobile.loading') }}</div>
+      <div v-else-if="tasks.length === 0" class="m-empty">{{ t('mobile.noTasks') }}</div>
 
       <div v-for="task in tasks" :key="task.id" class="m-card">
         <div class="m-card-header">
@@ -17,7 +17,7 @@
         </div>
         <div class="m-card-meta">
           <span v-if="task.deadline || task.dueDate" class="m-card-time">
-            截止: {{ formatDate(task.deadline || task.dueDate) }}
+            {{ t('mobile.deadline', { date: formatDate(task.deadline || task.dueDate) }) }}
           </span>
         </div>
         <div class="m-card-actions">
@@ -30,20 +30,29 @@
     </div>
 
     <div class="m-foot">
-      <router-link to="/m" class="m-back-btn">返回首页</router-link>
+      <router-link to="/m" class="m-back-btn">{{ t('mobile.backHome') }}</router-link>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 
+const { t, locale } = useI18n()
 const tasks = ref([])
 const loading = ref(true)
 
 function statusLabel(s) {
-  const map = { todo: '待办', pending: '待办', in_progress: '进行中', processing: '进行中', done: '已完成', completed: '已完成' }
+  const map = {
+    todo: t('mobile.taskStatuses.todo'),
+    pending: t('mobile.taskStatuses.todo'),
+    in_progress: t('mobile.taskStatuses.inProgress'),
+    processing: t('mobile.taskStatuses.inProgress'),
+    done: t('mobile.taskStatuses.done'),
+    completed: t('mobile.taskStatuses.done'),
+  }
   return map[s] || s
 }
 
@@ -52,15 +61,15 @@ function getActions(status) {
   const s = (status || '').toLowerCase()
   if (s === 'done' || s === 'completed') return []
   if (s === 'in_progress' || s === 'processing') {
-    return [{ label: '标记完成', value: 'done' }]
+    return [{ label: t('mobile.markDone'), value: 'done' }]
   }
   // 默认待办状态
-  return [{ label: '开始处理', value: 'in_progress' }]
+  return [{ label: t('mobile.startProcessing'), value: 'in_progress' }]
 }
 
 function formatDate(d) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('zh-CN')
+  return new Date(d).toLocaleDateString(locale.value)
 }
 
 async function changeStatus(task, newStatus) {

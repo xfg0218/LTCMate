@@ -2,51 +2,51 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">SLA 监控看板</h1>
-        <p class="page-subtitle">服务等级协议达标率、违约记录与升级分布</p>
+        <h1 class="page-title">{{ tr('sla.monitorTitle') }}</h1>
+        <p class="page-subtitle">{{ tr('sla.monitorSubtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="loadData">刷新数据</button>
+        <button class="btn btn-outline" @click="loadData">{{ tr('sla.refreshData') }}</button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ tr('common.loading') }}</div>
     </div>
 
     <template v-else>
       <!-- KPI 卡片 -->
       <div class="workbench-grid">
         <div class="stat-card">
-          <div class="stat-label">SLA 达标率</div>
-          <div class="stat-value" :style="{ color: slaRate >= 95 ? 'var(--success)' : slaRate >= 80 ? 'var(--warning)' : 'var(--danger)' }">
-            {{ slaRate }}%
+          <div class="stat-label">{{ tr('sla.compliance') }}</div>
+          <div class="stat-value" :style="{ color: slaRateColor }">
+            {{ slaRateText }}
           </div>
-          <div class="stat-change" :class="slaRate >= 95 ? 'up' : 'down'">
-            {{ slaTracked }} 个 SLA 跟踪工单
+          <div class="stat-change" :class="slaRate == null ? '' : (slaRate >= 95 ? 'up' : 'down')">
+            {{ tr('sla.trackedTickets', { count: slaTracked }) }}
           </div>
         </div>
         <div class="stat-card accent">
-          <div class="stat-label">平均响应时间</div>
-          <div class="stat-value">{{ avgResponseHours }}h</div>
-          <div class="stat-change up">目标 < 2h</div>
+          <div class="stat-label">{{ tr('sla.avgResponseTime') }}</div>
+          <div class="stat-value">{{ tr('sla.hours', { value: avgResponseHours }) }}</div>
+          <div class="stat-change up">{{ tr('sla.responseTarget') }}</div>
         </div>
         <div class="stat-card info">
-          <div class="stat-label">平均解决时间</div>
-          <div class="stat-value">{{ avgResolutionHours }}h</div>
+          <div class="stat-label">{{ tr('sla.avgResolutionTime') }}</div>
+          <div class="stat-value">{{ tr('sla.hours', { value: avgResolutionHours }) }}</div>
         </div>
         <div class="stat-card danger">
-          <div class="stat-label">违约工单</div>
+          <div class="stat-label">{{ tr('sla.breachedTicketCount') }}</div>
           <div class="stat-value">{{ breached }}</div>
-          <div class="stat-change down">{{ total }} 个工单总量</div>
+          <div class="stat-change down">{{ tr('sla.totalTicketCount', { count: total }) }}</div>
         </div>
       </div>
 
       <div class="dashboard-grid">
         <!-- 优先级分布 -->
         <div class="card-flat">
-          <h3 class="card-title">优先级分布</h3>
+          <h3 class="card-title">{{ tr('sla.priorityDistribution') }}</h3>
           <div class="dist-list">
             <div v-for="(count, key) in byPriority" :key="key" class="dist-row">
               <span class="dist-label">
@@ -57,13 +57,13 @@
               </div>
               <span class="dist-value">{{ count }}</span>
             </div>
-            <div v-if="Object.keys(byPriority).length === 0" class="empty-hint">暂无数据</div>
+            <div v-if="Object.keys(byPriority).length === 0" class="empty-hint">{{ tr('common.noData') }}</div>
           </div>
         </div>
 
         <!-- 状态分布 -->
         <div class="card-flat">
-          <h3 class="card-title">状态分布</h3>
+          <h3 class="card-title">{{ tr('sla.statusDistribution') }}</h3>
           <div class="dist-list">
             <div v-for="(count, key) in byStatus" :key="key" class="dist-row">
               <span class="dist-label">{{ statusLabel(key) }}</span>
@@ -72,24 +72,24 @@
               </div>
               <span class="dist-value">{{ count }}</span>
             </div>
-            <div v-if="Object.keys(byStatus).length === 0" class="empty-hint">暂无数据</div>
+            <div v-if="Object.keys(byStatus).length === 0" class="empty-hint">{{ tr('common.noData') }}</div>
           </div>
         </div>
       </div>
 
       <!-- SLA 违约记录 -->
       <div class="card-flat" style="margin-top:20px">
-        <h3 class="card-title">SLA 升级/违约工单</h3>
+        <h3 class="card-title">{{ tr('sla.escalatedTickets') }}</h3>
         <div class="table-wrap" style="border:none">
           <table class="table">
             <thead>
               <tr>
-                <th>工单</th>
-                <th>客户</th>
-                <th>优先级</th>
-                <th>状态</th>
-                <th>SLA 阶段</th>
-                <th>违约</th>
+                <th>{{ tr('sla.ticket') }}</th>
+                <th>{{ tr('sla.customer') }}</th>
+                <th>{{ tr('sla.priority') }}</th>
+                <th>{{ tr('sla.status') }}</th>
+                <th>{{ tr('sla.stage') }}</th>
+                <th>{{ tr('sla.breached') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -102,13 +102,13 @@
                   <span class="badge" :class="slaStageClass(t.slaWarnStage)">{{ t.slaWarnStage || '-' }}</span>
                 </td>
                 <td>
-                  <span v-if="t.slaBreached" class="badge badge-danger">违约</span>
-                  <span v-else class="badge badge-success">正常</span>
+                  <span v-if="t.slaBreached" class="badge badge-danger">{{ tr('sla.breached') }}</span>
+                  <span v-else class="badge badge-success">{{ tr('sla.normal') }}</span>
                 </td>
               </tr>
               <tr v-if="slaTickets.length === 0">
                 <td colspan="6" style="text-align:center;padding:40px;color:var(--text-tertiary)">
-                  暂无 SLA 升级/违约工单
+                  {{ tr('sla.noEscalatedTickets') }}
                 </td>
               </tr>
             </tbody>
@@ -118,15 +118,15 @@
 
       <!-- 满意度 -->
       <div class="card-flat" style="margin-top:20px">
-        <h3 class="card-title">客户满意度</h3>
+        <h3 class="card-title">{{ tr('sla.customerSatisfaction') }}</h3>
         <div style="display:flex;align-items:center;gap:24px;padding:16px 0">
           <div style="font-size:48px;font-weight:700;color:var(--primary)">
             {{ avgSatisfaction || '-' }}
           </div>
           <div>
-            <div style="font:var(--text-sm);color:var(--text-secondary)">平均满意度评分</div>
+            <div style="font:var(--text-sm);color:var(--text-secondary)">{{ tr('sla.avgSatisfaction') }}</div>
             <div style="font:var(--text-xs);color:var(--text-tertiary);margin-top:4px">
-              已解决 {{ resolved }} 个工单 · 开放 {{ open }} 个
+              {{ tr('sla.ticketSummary', { resolved, open }) }}
             </div>
           </div>
         </div>
@@ -137,9 +137,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t: tr } = useI18n()
 const toast = useToast()
 const loading = ref(true)
 const stats = ref({})
@@ -150,21 +152,31 @@ const open = computed(() => stats.value.open || 0)
 const resolved = computed(() => stats.value.resolved || 0)
 const breached = computed(() => stats.value.breached || 0)
 const slaTracked = computed(() => stats.value.slaTracked || 0)
-const slaRate = computed(() => stats.value.slaCompliancePct || 0)
+// #24：无完结样本时后端返回 null，显示"-"而非假 100%
+const slaRate = computed(() => stats.value.slaCompliancePct == null ? null : Number(stats.value.slaCompliancePct))
+const slaRateText = computed(() => slaRate.value == null ? '-' : tr('sla.percentage', { value: slaRate.value }))
+const slaRateColor = computed(() => slaRate.value == null ? 'var(--text-tertiary)' : slaRate.value >= 95 ? 'var(--success)' : slaRate.value >= 80 ? 'var(--warning)' : 'var(--danger)')
 const avgResolutionHours = computed(() => stats.value.avgResolutionHours ? Number(stats.value.avgResolutionHours).toFixed(1) : '-')
 const avgResponseHours = computed(() => stats.value.avgResponseHours ? Number(stats.value.avgResponseHours).toFixed(1) : '-')
 const avgSatisfaction = computed(() => stats.value.avgSatisfaction ? Number(stats.value.avgSatisfaction).toFixed(1) : '-')
-const byPriority = computed(() => stats.value.byPriority || {})
-const byStatus = computed(() => stats.value.byStatus || {})
+// #24：后端 byPriority/byStatus 为 [{k,v}] 数组，转对象供模板遍历
+function kvListToMap(list) {
+  const out = {}
+  for (const item of Array.isArray(list) ? list : []) out[item.k] = item.v
+  return out
+}
+const byPriority = computed(() => kvListToMap(stats.value.byPriority))
+const byStatus = computed(() => kvListToMap(stats.value.byStatus))
 
 function priorityClass(p) {
   return { P0: 'badge-danger', P1: 'badge-warning', P2: 'badge-primary', P3: 'badge-neutral' }[p] || 'badge-neutral'
 }
 function statusLabel(s) {
-  return { open: '待处理', in_progress: '处理中', escalated: '已升级', resolved: '已解决', closed: '已关闭', pending_verify: '待验证' }[s] || s
+  const keys = ['open', 'assigned', 'in_progress', 'waiting', 'reopened', 'escalated', 'resolved', 'verified', 'closed']
+  return keys.includes(s) ? tr('sla.ticketStatus.' + s) : s
 }
 function statusColor(s) {
-  return { open: 'var(--primary)', in_progress: 'var(--warning)', escalated: 'var(--danger)', resolved: 'var(--success)', closed: 'var(--text-tertiary)' }[s] || 'var(--primary)'
+  return { open: 'var(--primary)', assigned: 'var(--primary)', in_progress: 'var(--warning)', waiting: 'var(--text-tertiary)', reopened: 'var(--warning)', escalated: 'var(--danger)', resolved: 'var(--success)', verified: 'var(--success)', closed: 'var(--text-tertiary)' }[s] || 'var(--primary)'
 }
 function slaStageClass(stage) {
   return { '50': 'badge-primary', '80': 'badge-warning', '100': 'badge-danger' }[stage] || 'badge-neutral'
@@ -177,20 +189,21 @@ function distWidth(count, map) {
 async function loadData() {
   loading.value = true
   try {
+    // #24：全量工单列表路由为 /all/support-tickets（/support-tickets 无列表端点）
     const [statsRes, ticketsRes] = await Promise.all([
       api.get('/support-tickets/stats'),
-      api.get('/support-tickets?status=escalated'),
+      api.get('/all/support-tickets?status=escalated'),
     ])
     stats.value = statsRes.data.data || {}
     // 也加载有 SLA 违约标记的工单
-    const breachedRes = await api.get('/support-tickets?slaBreached=true')
+    const breachedRes = await api.get('/all/support-tickets?slaBreached=true')
     const escalated = ticketsRes.data.data || []
     const breachedList = breachedRes.data.data || []
     const map = new Map()
     for (const t of [...escalated, ...breachedList]) { map.set(t.id, t) }
     slaTickets.value = Array.from(map.values())
   } catch (e) {
-    toast.error('加载 SLA 数据失败')
+    toast.error(tr('sla.loadDashboardFailed'))
   } finally {
     loading.value = false
   }

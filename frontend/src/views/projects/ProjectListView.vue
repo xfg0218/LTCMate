@@ -2,42 +2,43 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">项目交付</h1>
-        <p class="page-subtitle">管理项目立项、里程碑、任务、风险与交付物</p>
+        <h1 class="page-title">{{ $t('project.list') }}</h1>
+        <p class="page-subtitle">{{ $t('project.listSubtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" v-perm="'project:edit'" @click="openCreate">+ 新建项目</button>
+        <router-link to="/project-templates" class="btn" v-perm="'project:view'">{{ $t('project.template.manage') }}</router-link>
+        <button class="btn btn-primary" v-perm="'project:edit'" @click="openCreate">+ {{ $t('project.create') }}</button>
       </div>
     </div>
 
     <div class="contract-summary">
-      <div class="stat-card"><div class="stat-label">项目总数</div><div class="stat-value">{{ projects.length }}</div></div>
-      <div class="stat-card accent"><div class="stat-label">进行中</div><div class="stat-value">{{ statusCount('in_progress') }}</div></div>
-      <div class="stat-card info"><div class="stat-label">已完工</div><div class="stat-value">{{ statusCount('completed') }}</div></div>
-      <div class="stat-card danger"><div class="stat-label">延期</div><div class="stat-value">{{ delayedCount }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ $t('project.totalCount') }}</div><div class="stat-value">{{ projects.length }}</div></div>
+      <div class="stat-card accent"><div class="stat-label">{{ $t('project.status_in_progress') }}</div><div class="stat-value">{{ statusCount('in_progress') }}</div></div>
+      <div class="stat-card info"><div class="stat-label">{{ $t('project.status_closed') }}</div><div class="stat-value">{{ statusCount('closed') }}</div></div>
+      <div class="stat-card danger"><div class="stat-label">{{ $t('project.status_delayed') }}</div><div class="stat-value">{{ delayedCount }}</div></div>
     </div>
 
     <div class="customer-filters">
       <div class="search-box">
         <span class="search-icon">⌕</span>
-        <input class="form-input" v-model="search" placeholder="搜索项目..." />
+        <input class="form-input" v-model="search" :placeholder="$t('project.searchProjects')" />
       </div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'initiated' }" @click="statusFilter = 'initiated'">立项中</div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'in_progress' }" @click="statusFilter = 'in_progress'">进行中</div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'completed' }" @click="statusFilter = 'completed'">已完工</div>
-      <div class="filter-chip" :class="{ active: statusFilter === 'suspended' }" @click="statusFilter = 'suspended'">暂停</div>
+      <div class="filter-chip" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">{{ $t('common.all') }}</div>
+      <div class="filter-chip" :class="{ active: statusFilter === 'initiated' }" @click="statusFilter = 'initiated'">{{ $t('project.status_initiated') }}</div>
+      <div class="filter-chip" :class="{ active: statusFilter === 'in_progress' }" @click="statusFilter = 'in_progress'">{{ $t('project.status_in_progress') }}</div>
+      <div class="filter-chip" :class="{ active: statusFilter === 'closed' }" @click="statusFilter = 'closed'">{{ $t('project.status_closed') }}</div>
+      <div class="filter-chip" :class="{ active: statusFilter === 'on_hold' }" @click="statusFilter = 'on_hold'">{{ $t('project.status_on_hold') }}</div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <template v-else>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>项目编号</th><th>项目名称</th><th>客户</th><th>项目经理</th>
-              <th>进度</th><th>预算</th><th>状态</th><th>健康度</th><th></th>
+              <th>{{ $t('project.projectCode') }}</th><th>{{ $t('project.projectName') }}</th><th>{{ $t('project.customer') }}</th><th>{{ $t('project.projectManager') }}</th>
+              <th>{{ $t('project.progress') }}</th><th>{{ $t('project.budget') }}</th><th>{{ $t('project.status') }}</th><th>{{ $t('project.health') }}</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -54,6 +55,7 @@
               <td><span class="badge" :class="projStatusBadge(p.status)">{{ projStatusLabel(p.status) }}</span></td>
               <td><span class="health-dot" :class="'health-' + (p.healthStatus || 'green')"></span></td>
               <td>
+                <button v-if="p.status === 'draft' || p.status === 'initiation_rejected'" class="btn btn-sm" v-perm="'project:edit'" @click="handleSubmitInitiation(p)">{{ $t('project.submitInitiation') }}</button>
                 <button class="btn-ghost btn-sm" @click="openEdit(p)">✎</button>
                 <button class="btn-ghost btn-sm" @click="handleDelete(p)">✕</button>
               </td>
@@ -65,36 +67,46 @@
 
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal" style="max-width:640px">
-        <div class="modal-header"><h2>{{ editing ? '编辑项目' : '新建项目' }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ editing ? $t('project.edit') : $t('project.create') }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
         <div class="modal-body">
           <div class="form-grid">
-            <div class="form-group"><label>项目名称 *</label><input class="form-input" v-model="form.name" /></div>
-            <div class="form-group"><label>客户ID</label><input class="form-input" v-model="form.customerId" /></div>
-            <div class="form-group"><label>项目类型</label>
+            <div class="form-group"><label>{{ $t('project.projectName') }} *</label><input class="form-input" v-model="form.name" /></div>
+            <div class="form-group"><label>{{ $t('project.customer') }} *</label>
+              <select class="form-input" v-model="form.customerId" @change="form.contractId = ''">
+                <option value="" disabled>{{ $t('common.pleaseSelect') }}</option>
+                <option v-for="c in store.customers" :key="c.id" :value="c.id">{{ c.name }}</option>
+              </select>
+            </div>
+            <div class="form-group"><label>{{ $t('project.projectType') }}</label>
               <select class="form-input" v-model="form.projectType">
-                <option value="">请选择</option>
-                <option value="software">软件开发</option>
-                <option value="implementation">系统实施</option>
-                <option value="consulting">咨询服务</option>
-                <option value="integration">系统集成</option>
-                <option value="outsourcing">运维外包</option>
+                <option value="">{{ $t('common.select') }}</option>
+                <option value="software">{{ $t('project.type_software') }}</option>
+                <option value="implementation">{{ $t('project.type_implementation') }}</option>
+                <option value="consulting">{{ $t('project.type_consulting') }}</option>
+                <option value="integration">{{ $t('project.type_integration') }}</option>
+                <option value="outsourcing">{{ $t('project.type_outsourcing') }}</option>
               </select>
             </div>
-            <div class="form-group"><label>优先级</label>
+            <div class="form-group"><label>{{ $t('project.priority') }}</label>
               <select class="form-input" v-model="form.priority">
-                <option value="high">高</option><option value="medium">中</option><option value="low">低</option>
+                <option value="high">{{ $t('project.priority_high') }}</option><option value="medium">{{ $t('project.priority_medium') }}</option><option value="low">{{ $t('project.priority_low') }}</option>
               </select>
             </div>
-            <div class="form-group"><label>预算金额</label><input class="form-input" type="number" v-model.number="form.budgetAmount" /></div>
-            <div class="form-group"><label>开始日期</label><input class="form-input" type="date" v-model="form.startDate" /></div>
-            <div class="form-group"><label>计划完工</label><input class="form-input" type="date" v-model="form.plannedEndDate" /></div>
-            <div class="form-group"><label>合同ID</label><input class="form-input" v-model="form.contractId" /></div>
-            <div class="form-group full"><label>描述</label><textarea class="form-input" v-model="form.description" rows="2"></textarea></div>
+            <div class="form-group"><label>{{ $t('project.budgetAmount') }}</label><input class="form-input" type="number" v-model.number="form.budgetAmount" /></div>
+            <div class="form-group"><label>{{ $t('project.startDate') }}</label><input class="form-input" type="date" v-model="form.startDate" /></div>
+            <div class="form-group"><label>{{ $t('project.plannedEndDate') }}</label><input class="form-input" type="date" v-model="form.plannedEndDate" /></div>
+            <div class="form-group"><label>{{ $t('project.contractId') }}</label>
+              <select class="form-input" v-model="form.contractId" :disabled="!form.customerId">
+                <option value="">{{ $t('common.pleaseSelect') }}</option>
+                <option v-for="ct in customerContracts" :key="ct.id" :value="ct.id">{{ ct.name }}</option>
+              </select>
+            </div>
+            <div class="form-group full"><label>{{ $t('project.description') }}</label><textarea class="form-input" v-model="form.description" rows="2"></textarea></div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" @click="showModal = false">取消</button>
-          <button class="btn btn-primary" @click="handleSave">保存</button>
+          <button class="btn btn-ghost" @click="showModal = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="handleSave">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -103,9 +115,14 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
+import { useToast } from '@/composables/useToast'
+import { contractsOfCustomer } from '@/utils/ownership'
 
 const store = useDataStore()
+const { t } = useI18n()
+const toast = useToast()
 const loading = ref(false)
 const search = ref('')
 const statusFilter = ref('all')
@@ -114,6 +131,7 @@ const editing = ref(false)
 const form = ref({})
 
 const projects = computed(() => store.projects)
+const customerContracts = computed(() => contractsOfCustomer(store.contracts, form.value.customerId))
 const filteredProjects = computed(() => {
   let list = projects.value
   if (search.value) {
@@ -127,25 +145,47 @@ const statusCount = (s) => projects.value.filter(p => p.status === s).length
 const delayedCount = computed(() => projects.value.filter(p => p.status === 'in_progress' && p.plannedEndDate && new Date(p.plannedEndDate) < new Date()).length)
 
 function customerName(id) { const c = store.customers.find(c => c.id === id); return c ? c.name : id?.slice(0, 8) || '-' }
-function projStatusLabel(s) { return { draft: '待立项', pending_initiation: '立项审批中', initiation_rejected: '立项驳回', initiated: '已立项', in_progress: '进行中', completed: '已完工', suspended: '暂停', cancelled: '已取消' }[s] || s }
-function projStatusBadge(s) { return { draft: 'badge-default', pending_initiation: 'badge-warning', initiation_rejected: 'badge-danger', initiated: 'badge-default', in_progress: 'badge-info', completed: 'badge-success', suspended: 'badge-warning', cancelled: 'badge-danger' }[s] || 'badge-default' }
+function projStatusLabel(s) {
+  const keys = { draft: 'status_draft', pending_initiation: 'status_pending_initiation', initiation_rejected: 'status_initiation_rejected', initiated: 'status_initiated', planning: 'status_planning', in_progress: 'status_in_progress', accepting: 'status_accepting', closing: 'status_closing', closed: 'status_closed', on_hold: 'status_on_hold', canceled: 'status_canceled', completed: 'status_completed', suspended: 'status_suspended', cancelled: 'status_cancelled' }
+  return keys[s] ? t('project.' + keys[s]) : s
+}
+function projStatusBadge(s) { return { draft: 'badge-default', pending_initiation: 'badge-warning', initiation_rejected: 'badge-danger', initiated: 'badge-default', planning: 'badge-info', in_progress: 'badge-info', accepting: 'badge-warning', closing: 'badge-warning', closed: 'badge-success', on_hold: 'badge-warning', canceled: 'badge-danger', completed: 'badge-success', suspended: 'badge-warning', cancelled: 'badge-danger' }[s] || 'badge-default' }
 
-function openCreate() { editing.value = false; form.value = { priority: 'medium', status: 'initiated' }; showModal.value = true }
+function openCreate() { editing.value = false; form.value = { priority: 'medium' }; showModal.value = true }
 function openEdit(p) { editing.value = true; form.value = { ...p }; showModal.value = true }
 async function handleSave() {
-  if (!form.value.name) return
-  if (editing.value) await store.updateProject(form.value.id, form.value)
-  else await store.createProject(form.value)
-  showModal.value = false
+  if (!form.value.name?.trim()) { toast.error(t('validation.required')); return }
+  if (!form.value.customerId) { toast.error(t('project.customerRequired')); return }
+  try {
+    if (editing.value) await store.updateProject(form.value.id, form.value)
+    else await store.createProject(form.value)
+    toast.success(t('common.saveSuccess'))
+    showModal.value = false
+  } catch (e) {
+    toast.error(e.response?.data?.message || e.message || t('common.saveFailed'))
+  }
+}
+// #1 立项审批：draft/initiation_rejected → pending_initiation，审批在审批中心完成
+async function handleSubmitInitiation(p) {
+  try {
+    await store.submitProjectInitiationApproval(p.id)
+    toast.success(t('project.submitInitiationSuccess'))
+  } catch (e) {
+    toast.error(e.response?.data?.message || e.message || t('common.saveFailed'))
+  }
 }
 async function handleDelete(p) {
-  if (!confirm(`确认删除项目"${p.name}"？`)) return
+  if (!confirm(t('project.deleteConfirmName', { name: p.name }))) return
   await store.deleteProject(p.id)
 }
 
 onMounted(async () => {
   loading.value = true
-  await Promise.all([store.fetchProjects(), store.fetchCustomers ? store.fetchCustomers() : Promise.resolve()])
+  await Promise.all([
+    store.fetchProjects(),
+    store.fetchCustomers ? store.fetchCustomers() : Promise.resolve(),
+    store.fetchContracts ? store.fetchContracts() : Promise.resolve(),
+  ])
   loading.value = false
 })
 </script>

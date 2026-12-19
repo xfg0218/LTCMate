@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -78,10 +79,25 @@ func (h *Handler) mutateSupportTicket(c *gin.Context, fn func(*Handler, *model.S
 	case errors.Is(err, repository.ErrTicketState):
 		response.Fail(c, http.StatusConflict, "当前工单状态不允许此操作")
 	case err != nil:
+		println("DEBUG mutate ticket err:", err.Error())
 		response.Fail(c, http.StatusInternalServerError, "工单更新失败")
 	default:
 		response.OK(c, nil)
 	}
+}
+
+// canVerifyTicket #27 客户侧验收：报障人可验证自己的工单，无需内部 ticket:edit 权限；
+// 管理员与持 ticket:edit 权限者亦可。行级数据范围仍由 mutateSupportTicket 兜底。
+func (h *Handler) canVerifyTicket(user *model.User, ticket *model.SupportTicket) bool {
+	if user.IsAdmin || user.ID == ticket.ReporterID {
+		return true
+	}
+	for _, p := range h.cachedUserPerms(user.ID) {
+		if p == "ticket:edit" {
+			return true
+		}
+	}
+	return false
 }
 
 // VerifySupportTicket 客户验证关单（#436：resolved → verified/closed + 满意度）
@@ -95,7 +111,11 @@ func (h *Handler) VerifySupportTicket(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "请提供 pass/fail 验证结果及有效评分（1-5，可不填）")
 		return
 	}
+	user := c.MustGet("user").(*model.User)
 	h.mutateSupportTicket(c, func(tx *Handler, ticket *model.SupportTicket) error {
+		if !tx.canVerifyTicket(user, ticket) {
+			return errTicketAccess
+		}
 		if ticket.Status != "resolved" {
 			return repository.ErrTicketState
 		}
@@ -105,9 +125,44 @@ func (h *Handler) VerifySupportTicket(c *gin.Context) {
 			updates["verified_at"] = time.Now().Format(time.RFC3339)
 			updates["satisfaction_score"] = body.SatisfactionScore
 			updates["satisfaction_comment"] = body.Comment
+		} else {
+			updates["reopen_count"] = ticket.ReopenCount + 1
+			if ticket.TicketType == "complaint" {
+				// #29 投诉重开自动升级：重开 1 次 → serious，≥2 次 → major（只升级不降级）
+				target := "serious"
+				if ticket.ReopenCount+1 >= 2 {
+					target = "major"
+				}
+				if lv := maxComplaintLevel(ticket.ComplaintLevel, target); lv != ticket.ComplaintLevel {
+					updates["complaint_level"] = lv
+				}
+			}
 		}
 		if err := tx.repo.UpdateSupportTicketState(ticket, updates, time.Now()); err != nil {
 			return err
+		}
+		if body.Result == "pass" {
+			tx.archiveTicketToKB(ticket) // #30 关单沉淀 KB
+		}
+		// #29 低分（1-2）关单自动建 3 天内回访计划，确定性 ID 保证幂等
+		if body.Result == "pass" && body.SatisfactionScore > 0 && body.SatisfactionScore <= 2 {
+			vpID := "vp-lowcsat-" + ticket.ID
+			if tx.repo.GetVisitPlan(vpID) == nil {
+				owner := tx.ticketAssignee(ticket)
+				tx.repo.CreateVisitPlan(model.VisitPlan{
+					ID:          vpID,
+					CustomerID:  ticket.CustomerID,
+					Title:       "低满意度回访：" + ticket.Title,
+					PlannedDate: time.Now().AddDate(0, 0, 3).Format("2006-01-02"),
+					Type:        "visit",
+					Status:      "planned",
+					OwnerID:     owner,
+					Purpose:     fmt.Sprintf("工单「%s」满意度仅 %d 分：%s", ticket.Title, body.SatisfactionScore, body.Comment),
+				})
+				tx.notifyUser(owner, "reminder", "P2", "低满意度工单回访："+ticket.Title,
+					fmt.Sprintf("工单「%s」客户评分 %d 分，已安排 3 天内回访，请提前准备改进说明", ticket.Title, body.SatisfactionScore),
+					"/tickets", ticket.ID, "ticket")
+			}
 		}
 		if ticket.TicketType == "complaint" && ticket.AssigneeID != "" {
 			title := "投诉工单验证未通过，已重新打开"
@@ -119,6 +174,38 @@ func (h *Handler) VerifySupportTicket(c *gin.Context) {
 		}
 		return nil
 	})
+}
+
+// GetSimilarSupportTickets #30 建单预检：?title= 返回同客户相似的未关闭工单（最多 5 条）
+func (h *Handler) GetSimilarSupportTickets(c *gin.Context) {
+	title := strings.TrimSpace(c.Query("title"))
+	if title == "" {
+		response.OK(c, []model.SupportTicket{})
+		return
+	}
+	response.OK(c, h.repo.FindSimilarOpenTickets(c.Param("id"), title, c.Query("excludeId")))
+}
+
+// archiveTicketToKB #30 关单沉淀：有解决方案的工单自动生成 KB 草稿并回填关联（确定性 ID 幂等）
+func (h *Handler) archiveTicketToKB(ticket *model.SupportTicket) {
+	if ticket.Resolution == "" || ticket.RelatedKBID != "" {
+		return
+	}
+	kbID := "kb-ticket-" + ticket.ID
+	if _, ok := h.repo.GetKBArticle(kbID); !ok {
+		h.repo.CreateKBArticle(model.KnowledgeBaseArticle{
+			ID:               kbID,
+			Title:            ticket.Title,
+			Category:         "troubleshooting",
+			Content:          ticket.Resolution,
+			RelatedTicketIDs: []string{ticket.ID},
+			AuthorID:         ticket.AssigneeID,
+			Status:           "draft",
+		})
+	}
+	if err := h.repo.UpdateSupportTicketState(ticket, map[string]interface{}{"related_kb_id": kbID}, time.Now()); err != nil {
+		log.Printf("[TicketKB] 回填 related_kb_id 失败 ticket=%s: %v", ticket.ID, err)
+	}
 }
 
 // ── 服务报告（CS-03 #461-464）──
@@ -479,7 +566,8 @@ func parseTicketClassification(aiOutput string) (category, priority string) {
 	return
 }
 
-// findBestAssignee 按工单类型从人员技能库中匹配最佳处理人
+// findBestAssignee 按工单类型匹配处理人；技能矩阵已删除（#22），
+// 无技能匹配时回退最空闲的可用客服成员，不得永远空转。
 func (h *Handler) findBestAssignee(category string) string {
 	members := h.repo.GetSupportTeamMembers()
 	for _, m := range members {
@@ -487,7 +575,16 @@ func (h *Handler) findBestAssignee(category string) string {
 			return m.UserID
 		}
 	}
-	return ""
+	bestID, bestCount := "", int(^uint(0)>>1)
+	for _, m := range members {
+		if m.Status != "available" {
+			continue
+		}
+		if count := h.repo.CountOpenTicketsByAssignee(m.UserID); count < bestCount {
+			bestID, bestCount = m.UserID, count
+		}
+	}
+	return bestID
 }
 
 // ═══════════════════════════════════════════

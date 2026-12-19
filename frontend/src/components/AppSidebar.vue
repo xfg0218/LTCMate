@@ -163,9 +163,9 @@ function goProfile() {
   router.push('/profile')
 }
 
-function handleLogout() {
+async function handleLogout() {
   showUserMenu.value = false
-  appStore.logout()
+  await appStore.logout()
   router.push('/login')
 }
 

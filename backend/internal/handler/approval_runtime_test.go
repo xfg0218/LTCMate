@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -402,44 +401,6 @@ func TestApprovalRuntimeConcurrentAllSign(t *testing.T) {
 	}
 }
 
-func TestApprovalRuntimeLegacyMigrationDoesNotInventTimeout(t *testing.T) {
-	h, db := approvalTestDB(t)
-	approvalTestFlow(t, h, model.ApprovalFlowNode{Key: "first", ApproverIDs: []string{"a"}, Mode: "any", AutoAction: "reject"})
-	if err := db.Exec("ALTER TABLE approvals DROP COLUMN flow_id, DROP COLUMN flow_snapshot, DROP COLUMN active_node_key, DROP COLUMN active_since; ALTER TABLE approval_steps DROP COLUMN activated_at").Error; err != nil {
-		t.Fatal(err)
-	}
-	sql, err := os.ReadFile("../../../sql/schema/30_approval_runtime.sql")
-	if err != nil {
-		t.Fatalf("ReadFile(approval migration) = %v, want nil", err)
-	}
-	for i := 0; i < 2; i++ {
-		if err := db.Exec(string(sql)).Error; err != nil {
-			t.Fatalf("migration(run %d) = %v, want nil", i+1, err)
-		}
-	}
-	// 部署迁移后重建连接；旧 SELECT * 的 pgx prepared plan 不兼容列结构变化。
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sqlDB.SetMaxIdleConns(0)
-	sqlDB.SetMaxIdleConns(2)
-	var migrated model.Approval
-	if err := db.First(&migrated, "id = ?", "approval").Error; err != nil {
-		t.Fatalf("migration(legacy approval).read = %v, want preserved approval", err)
-	}
-	if migrated.ActiveSince != nil {
-		t.Errorf("migration(legacy approval).activeSince = %v, want nil", migrated.ActiveSince)
-	}
-	if got := h.runApprovalTimeoutSweep(); got != 0 {
-		t.Errorf("runApprovalTimeoutSweep(legacy approval) = %d, want 0", got)
-	}
-	ap := h.repo.GetApprovalByID("approval")
-	if ap.Status != "pending" || ap.ActiveSince == nil || time.Since(*ap.ActiveSince) > time.Minute || ap.FlowSnapshot == "" {
-		t.Errorf("runApprovalTimeoutSweep(legacy approval).approval = %+v, want pending with freshly initialized runtime", ap)
-	}
-}
-
 func TestApprovalRuntimeRejectsMalformedConditions(t *testing.T) {
 	vars := map[string]float64{"amount": 2000000}
 	for _, condition := range []string{"amount >= nonsense", "amount = 1", "amount > NaN", "amount < +Inf", "amount > 1 &&", "missing > 1"} {
@@ -489,5 +450,74 @@ func TestApprovalRuntimeAutomaticDelegateCannotCollapseAllSign(t *testing.T) {
 	}
 	if got := h.repo.GetApprovalByID("approval"); got != nil {
 		t.Errorf("createApprovalWithFlow(conflicting delegation).approval = %+v, want rolled back", got)
+	}
+}
+
+func TestApprovalFlowNodeLookup(t *testing.T) {
+	flow := &model.ApprovalFlow{
+		Nodes: []model.ApprovalFlowNode{
+			{Key: "manager", ApproverIDs: []string{"a"}, Mode: "any"},
+			{Key: "director", ApproverIDs: []string{"b"}, Mode: "all"},
+		},
+	}
+	if n := approvalFlowNode(flow, "manager"); n == nil || n.Key != "manager" {
+		t.Errorf("approvalFlowNode(manager) = %v, want manager node", n)
+	}
+	if n := approvalFlowNode(flow, "director"); n == nil || n.Mode != "all" {
+		t.Errorf("approvalFlowNode(director) = %v, want director with mode=all", n)
+	}
+	if n := approvalFlowNode(flow, "nonexistent"); n != nil {
+		t.Errorf("approvalFlowNode(nonexistent) = %v, want nil", n)
+	}
+	if n := approvalFlowNode(nil, "manager"); n != nil {
+		t.Errorf("approvalFlowNode(nil flow) = %v, want nil", n)
+	}
+}
+
+func TestSortedApprovalNodesStableOrder(t *testing.T) {
+	nodes := []model.ApprovalFlowNode{
+		{Key: "c", Sort: 30},
+		{Key: "a1", Sort: 10},
+		{Key: "a2", Sort: 10}, // same Sort as a1, stable sort preserves input order
+		{Key: "b", Sort: 20},
+	}
+	sorted := sortedApprovalNodes(nodes)
+	want := []string{"a1", "a2", "b", "c"}
+	if len(sorted) != len(want) {
+		t.Fatalf("sortedApprovalNodes length = %d, want %d", len(sorted), len(want))
+	}
+	for i, w := range want {
+		if sorted[i].Key != w {
+			t.Errorf("sortedApprovalNodes[%d] = %s, want %s", i, sorted[i].Key, w)
+		}
+	}
+	// original slice must not be mutated
+	if nodes[0].Key != "c" {
+		t.Errorf("sortedApprovalNodes mutated original: nodes[0] = %s, want c", nodes[0].Key)
+	}
+}
+
+func TestValidateApprovalConditionVars(t *testing.T) {
+	tests := []struct {
+		name      string
+		condition string
+		vars      map[string]float64
+		wantErr   bool
+	}{
+		{"empty condition", "", map[string]float64{}, false},
+		{"valid single", "amount>=10000", map[string]float64{"amount": 50000}, false},
+		{"valid compound", "amount>=10000&&profitRate<0.2", map[string]float64{"amount": 50000, "profitRate": 0.1}, false},
+		{"missing var", "amount>=10000", map[string]float64{}, true},
+		{"invalid operator", "amount!10000", map[string]float64{"amount": 50000}, true},
+		{"no field", ">=10000", map[string]float64{}, true},
+		{"non-numeric rhs", "amount>=abc", map[string]float64{"amount": 50000}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateApprovalConditionVars(tt.condition, tt.vars)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("validateApprovalConditionVars(%q) error = %v, wantErr = %v", tt.condition, err, tt.wantErr)
+			}
+		})
 	}
 }

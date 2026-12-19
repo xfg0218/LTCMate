@@ -1,23 +1,23 @@
 <template>
   <div>
     <div class="section-head">
-      <h3 class="section-title">调研问卷（#125 问卷设计器）</h3>
-      <button class="btn btn-primary btn-sm" @click="openModal()">+ 新建问卷</button>
+      <h3 class="section-title">{{ t('presales.survey.section') }}</h3>
+      <button class="btn btn-primary btn-sm" @click="openModal()">+ {{ t('presales.survey.create') }}</button>
     </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>问卷标题</th><th>商机</th><th>题目数</th><th>分发渠道</th><th>回收</th><th>状态</th><th></th></tr></thead>
+        <thead><tr><th>{{ t('presales.survey.title') }}</th><th>{{ t('presales.label.opp') }}</th><th>{{ t('presales.survey.questionCount') }}</th><th>{{ t('presales.survey.channels') }}</th><th>{{ t('presales.survey.responses') }}</th><th>{{ t('common.status') }}</th><th></th></tr></thead>
         <tbody>
-          <tr v-if="surveys.length === 0"><td colspan="7" class="empty-cell">暂无问卷</td></tr>
+          <tr v-if="surveys.length === 0"><td colspan="7" class="empty-cell">{{ t('presales.survey.empty') }}</td></tr>
           <tr v-for="s in surveys" :key="s.id">
             <td><span class="table-link" @click="openModal(s)">{{ s.title }}</span></td>
             <td>{{ oppName(s.opportunityId) }}</td>
-            <td>{{ (s.questions || []).length }} 题</td>
+            <td>{{ t('presales.survey.questionsUnit', { count: (s.questions || []).length }) }}</td>
             <td><span class="tag" v-for="ch in (s.channels || [])" :key="ch">{{ channelLabel(ch) }}</span></td>
-            <td>{{ s.responseCount || 0 }} 份 <button v-if="s.status === 'published'" class="btn-ghost btn-sm" @click="viewResponses(s)">查看</button></td>
+            <td>{{ t('presales.survey.responsesUnit', { count: s.responseCount || 0 }) }} <button v-if="s.status === 'published'" class="btn-ghost btn-sm" @click="viewResponses(s)">{{ t('common.view') }}</button></td>
             <td><span class="status-pill" :class="'st-' + s.status">{{ statusLabel(s.status) }}</span></td>
             <td class="row-actions" @click.stop>
-              <button v-if="s.status === 'draft'" class="btn-ghost btn-sm" @click="publish(s)">发布分发</button>
+              <button v-if="s.status === 'draft'" class="btn-ghost btn-sm" @click="publish(s)">{{ t('presales.survey.publish') }}</button>
               <button class="btn-ghost btn-sm" @click="openModal(s)">✎</button>
               <button class="btn-ghost btn-sm" @click="remove(s)">✕</button>
             </td>
@@ -30,25 +30,25 @@
     <Teleport to="body">
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal" style="max-width:680px;">
-          <div class="modal-header"><h3>{{ form.id ? '编辑问卷' : '新建问卷' }}</h3><button class="btn-ghost btn-icon" @click="showModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ form.id ? t('presales.survey.edit') : t('presales.survey.create') }}</h3><button class="btn-ghost btn-icon" @click="showModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">问卷标题</label><input class="form-input" v-model="form.title" /></div>
+            <div class="form-group"><label class="form-label">{{ t('presales.survey.title') }}</label><input class="form-input" v-model="form.title" /></div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">关联商机</label>
+                <label class="form-label">{{ t('presales.modal.linkedOpp') }}</label>
                 <select class="form-input" v-model="form.opportunityId">
-                  <option value="">请选择</option>
+                  <option value="">{{ t('common.pleaseSelect') }}</option>
                   <option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">截止日期</label>
+                <label class="form-label">{{ t('presales.taskDueDate') }}</label>
                 <input class="form-input" type="date" v-model="form.deadline" />
               </div>
             </div>
-            <div class="form-group"><label class="form-label">问卷说明</label><textarea class="form-input" rows="2" v-model="form.description"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ t('presales.survey.description') }}</label><textarea class="form-input" rows="2" v-model="form.description"></textarea></div>
             <div class="form-group">
-              <label class="form-label">分发渠道</label>
+              <label class="form-label">{{ t('presales.survey.channels') }}</label>
               <div style="display:flex;gap:12px;flex-wrap:wrap;">
                 <label v-for="ch in channelOptions" :key="ch.value" style="display:flex;align-items:center;gap:4px;font-size:13px;">
                   <input type="checkbox" :value="ch.value" v-model="form.channels" /> {{ ch.label }}
@@ -56,25 +56,25 @@
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">题目设计</label>
+              <label class="form-label">{{ t('presales.survey.design') }}</label>
               <div v-for="(q, i) in form.questions" :key="i" class="survey-q-row">
                 <select class="form-input" style="width:110px;" v-model="q.qType">
-                  <option value="single">单选</option>
-                  <option value="multiple">多选</option>
-                  <option value="text">开放问答</option>
-                  <option value="rating">评分(1-5)</option>
+                  <option value="single">{{ t('presales.survey.types.single') }}</option>
+                  <option value="multiple">{{ t('presales.survey.types.multiple') }}</option>
+                  <option value="text">{{ t('presales.survey.types.text') }}</option>
+                  <option value="rating">{{ t('presales.survey.types.rating') }}</option>
                 </select>
-                <input class="form-input" style="flex:1;" v-model="q.title" placeholder="题目内容" />
-                <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" v-model="q.required" />必答</label>
+                <input class="form-input" style="flex:1;" v-model="q.title" :placeholder="t('presales.survey.questionPlaceholder')" />
+                <label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" v-model="q.required" />{{ t('presales.survey.required') }}</label>
                 <button class="btn-ghost btn-sm" @click="form.questions.splice(i, 1)">✕</button>
-                <input v-if="q.qType === 'single' || q.qType === 'multiple'" class="form-input" style="flex-basis:100%;" v-model="q.optionsText" placeholder="选项（用 / 分隔）" />
+                <input v-if="q.qType === 'single' || q.qType === 'multiple'" class="form-input" style="flex-basis:100%;" v-model="q.optionsText" :placeholder="t('presales.survey.optionsPlaceholder')" />
               </div>
-              <button class="btn btn-outline btn-sm" style="margin-top:8px;" @click="addQuestion">+ 添加题目</button>
+              <button class="btn btn-outline btn-sm" style="margin-top:8px;" @click="addQuestion">+ {{ t('presales.survey.addQuestion') }}</button>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
-            <button class="btn btn-primary" :disabled="!form.title || !form.opportunityId || saving" @click="save">{{ saving ? '保存中...' : '保存' }}</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ t('common.cancel') }}</button>
+            <button class="btn btn-primary" :disabled="!form.title || !form.opportunityId || saving" @click="save">{{ saving ? t('common.saving') : t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -84,13 +84,13 @@
     <Teleport to="body">
       <div v-if="showRespModal" class="modal-overlay" @click.self="showRespModal = false">
         <div class="modal" style="max-width:560px;">
-          <div class="modal-header"><h3>「{{ respSurvey?.title }}」回收答卷（{{ responses.length }} 份）</h3><button class="btn-ghost btn-icon" @click="showRespModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('presales.survey.responsesTitle', { title: respSurvey?.title, count: responses.length }) }}</h3><button class="btn-ghost btn-icon" @click="showRespModal = false">✕</button></div>
           <div class="modal-body">
-            <p v-if="responses.length === 0" class="empty-cell">暂无回收答卷</p>
+            <p v-if="responses.length === 0" class="empty-cell">{{ t('presales.survey.noResponses') }}</p>
             <div v-for="r in responses" :key="r.id" class="resp-card">
-              <div style="font-size:12px;color:var(--text-tertiary);">{{ r.respondent || '匿名' }} · {{ channelLabel(r.channel) }} · {{ r.submittedAt }}</div>
+              <div style="font-size:12px;color:var(--text-tertiary);">{{ r.respondent || t('presales.survey.anonymous') }} · {{ channelLabel(r.channel) }} · {{ r.submittedAt }}</div>
               <div v-for="(v, k) in r.answers" :key="k" style="font-size:13px;margin-top:4px;">
-                <span class="text-dim">{{ questionTitle(k) }}：</span>{{ v }}
+                <span class="text-dim">{{ t('presales.survey.answerLabel', { title: questionTitle(k) }) }}</span>{{ v }}
               </div>
             </div>
           </div>
@@ -101,13 +101,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({ opportunityId: { type: String, default: '' } })
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
@@ -116,16 +118,16 @@ const showModal = ref(false)
 const saving = ref(false)
 const form = reactive({ id: '', opportunityId: '', title: '', description: '', deadline: '', channels: ['link'], questions: [] })
 
-const channelOptions = [
-  { value: 'link', label: '链接' },
-  { value: 'email', label: '邮件' },
-  { value: 'sms', label: '短信' },
-  { value: 'wechat', label: '微信' },
-]
-const channelMap = Object.fromEntries(channelOptions.map(c => [c.value, c.label]))
-const channelLabel = v => channelMap[v] || v || '—'
-const statusMap = { draft: '草稿', published: '已发布', closed: '已关闭' }
-const statusLabel = v => statusMap[v] || v
+const channelOptions = computed(() => [
+  { value: 'link', label: t('presales.survey.channel.link') },
+  { value: 'email', label: t('presales.survey.channel.email') },
+  { value: 'sms', label: t('presales.survey.channel.sms') },
+  { value: 'wechat', label: t('presales.survey.channel.wechat') },
+])
+const channelMap = computed(() => Object.fromEntries(channelOptions.value.map(c => [c.value, c.label])))
+const channelLabel = v => channelMap.value[v] || v || '—'
+const statusMap = computed(() => ({ draft: t('presales.opt.draft'), published: t('presales.survey.published'), closed: t('presales.opt.closed') }))
+const statusLabel = v => statusMap.value[v] || v
 
 function oppName(id) {
   const o = dataStore.opportunities.find(x => x.id === id)
@@ -179,11 +181,11 @@ async function save() {
     }
     if (form.id) await api.put(`/surveys/${form.id}`, payload)
     else await api.post(`/opportunities/${form.opportunityId}/surveys`, payload)
-    toast.success('问卷已保存')
+    toast.success(t('presales.survey.saved'))
     showModal.value = false
     await loadAll()
   } catch (e) {
-    toast.error('保存失败')
+    toast.error(t('common.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -192,22 +194,22 @@ async function save() {
 async function publish(s) {
   try {
     const res = await api.post(`/surveys/${s.id}/publish`)
-    toast.success(`已发布并通过渠道分发（${(s.channels || []).map(channelLabel).join('、')}，模拟）`)
-    if (res.data?.data?.shareUrl) toast.info(`分享链接：${res.data.data.shareUrl}`)
+    toast.success(t('presales.survey.distributed', { channels: (s.channels || []).map(channelLabel).join(t('presales.survey.channelSeparator')) }))
+    if (res.data?.data?.shareUrl) toast.info(t('presales.survey.shareLink', { url: res.data.data.shareUrl }))
     await loadAll()
   } catch (e) {
-    toast.error(e.response?.data?.message || '发布失败')
+    toast.error(e.response?.data?.message || t('presales.survey.publishFailed'))
   }
 }
 
 async function remove(s) {
-  if (!confirm(`确认删除问卷「${s.title}」？`)) return
+  if (!confirm(t('presales.survey.deleteConfirm', { title: s.title }))) return
   try {
     await api.delete(`/surveys/${s.id}`)
-    toast.success('已删除')
+    toast.success(t('common.deleted'))
     await loadAll()
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('common.deleteFailed'))
   }
 }
 

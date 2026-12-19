@@ -1,45 +1,45 @@
 <template>
   <div>
     <div class="section-head">
-      <h3 class="section-title">项目任务甘特图 / 关键路径（#340/#403）</h3>
+      <h3 class="section-title">{{ $t('project.gantt.title') }}</h3>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn-sm btn-primary" @click="recalcCritical" :disabled="criticalLoading">
-          {{ criticalLoading ? '计算中...' : '重新计算关键路径' }}
+          {{ criticalLoading ? $t('project.gantt.calculating') : $t('project.gantt.recalc') }}
         </button>
-        <span class="text-dim" style="font-size:12px;">拖拽任务条可整体平移排期</span>
+        <span class="text-dim" style="font-size:12px;">{{ $t('project.gantt.dragHint') }}</span>
       </div>
     </div>
 
-    <div v-if="tasks.length === 0" class="empty-cell" style="padding:32px;">暂无带排期的项目任务（请在项目任务中设置起始/截止日期）</div>
+    <div v-if="tasks.length === 0" class="empty-cell" style="padding:32px;">{{ $t('project.gantt.empty') }}</div>
 
     <div v-else class="gantt-wrap">
       <div class="gantt-grid" :style="{ width: totalDays * dayWidth + 220 + 'px' }">
         <div class="gantt-head">
-          <div class="gantt-label-col">任务</div>
+          <div class="gantt-label-col">{{ $t('project.gantt.taskCol') }}</div>
           <div class="gantt-timeline">
             <div v-for="d in days" :key="d.key" class="gantt-day-head" :class="{ weekend: d.weekend, today: d.today }" :style="{ width: dayWidth + 'px' }">
               {{ d.label }}
             </div>
           </div>
         </div>
-        <div v-for="t in tasks" :key="t.id" class="gantt-row">
-          <div class="gantt-label-col" :title="t.title">
+        <div v-for="task in tasks" :key="task.id" class="gantt-row">
+          <div class="gantt-label-col" :title="task.title">
             <span class="gantt-title">
-              <span v-if="t.isCritical" class="critical-dot" title="关键路径"></span>
-              {{ t.title }}
+              <span v-if="task.isCritical" class="critical-dot" :title="$t('project.gantt.criticalPath')"></span>
+              {{ task.title }}
             </span>
-            <span class="text-dim" style="font-size:11px;">{{ t.status || '未开始' }}</span>
+            <span class="text-dim" style="font-size:11px;">{{ task.status || $t('project.gantt.notStarted') }}</span>
           </div>
           <div class="gantt-timeline">
             <div v-for="d in days" :key="d.key" class="gantt-day-cell" :class="{ weekend: d.weekend, today: d.today }" :style="{ width: dayWidth + 'px' }"></div>
             <div
               class="gantt-bar"
-              :class="barClass(t)"
-              :style="barStyle(t)"
-              :title="`${t.startDate || t.start_date} ~ ${t.dueDate || t.due_date}${t.isCritical ? ' [关键路径]' : ''}`"
-              @mousedown="startDrag($event, t)"
+              :class="barClass(task)"
+              :style="barStyle(task)"
+              :title="`${task.startDate || task.start_date} ~ ${task.dueDate || task.due_date}${task.isCritical ? ' [' + $t('project.gantt.criticalPath') + ']' : ''}`"
+              @mousedown="startDrag($event, task)"
             >
-              {{ durationDays(t) }}天
+              {{ $t('project.gantt.daysCount', { n: durationDays(task) }) }}
             </div>
           </div>
         </div>
@@ -47,19 +47,21 @@
     </div>
 
     <div v-if="criticalInfo" class="critical-summary">
-      <span>项目总工期：<strong>{{ criticalInfo.projectDuration }}</strong> 天</span>
-      <span style="margin-left:16px;">关键任务：<strong class="text-danger">{{ criticalInfo.criticalCount }}</strong> / {{ criticalInfo.total }}</span>
+      <span>{{ $t('project.gantt.totalDuration') }}<strong>{{ criticalInfo.projectDuration }}</strong> {{ $t('common.days') }}</span>
+      <span style="margin-left:16px;">{{ $t('project.gantt.criticalTasks') }}<strong class="text-danger">{{ criticalInfo.criticalCount }}</strong> / {{ criticalInfo.total }}</span>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({ projectId: { type: String, default: '' } })
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
@@ -86,7 +88,7 @@ function getDueDate(t) { return t.dueDate || t.due_date }
 async function load() {
   try {
     const list = await dataStore.fetchProjectTasks(props.projectId) || []
-    tasks.value = list.filter(t => parseDate(getStartDate(t)) && parseDate(getDueDate(t)))
+    tasks.value = list.filter(x => parseDate(getStartDate(x)) && parseDate(getDueDate(x)))
   } catch (e) {
     tasks.value = []
   }
@@ -94,8 +96,8 @@ async function load() {
 
 const range = computed(() => {
   let min = null, max = null
-  for (const t of tasks.value) {
-    const s = parseDate(getStartDate(t)), e = parseDate(getDueDate(t))
+  for (const tk of tasks.value) {
+    const s = parseDate(getStartDate(tk)), e = parseDate(getDueDate(tk))
     if (s && (!min || s < min)) min = s
     if (e && (!max || e > max)) max = e
   }
@@ -192,9 +194,9 @@ async function endDrag() {
       startDate: getStartDate(task),
       dueDate: getDueDate(task),
     })
-    toast.success(`「${task.title}」排期已更新`)
+    toast.success(t('project.gantt.scheduleUpdated', { title: task.title }))
   } catch (e) {
-    toast.error('排期保存失败')
+    toast.error(t('project.gantt.scheduleSaveFailed'))
     await load()
   }
 }
@@ -204,7 +206,7 @@ async function recalcCritical() {
   try {
     const result = await dataStore.computeCriticalPath(props.projectId) || []
     const taskMap = {}
-    for (const t of tasks.value) taskMap[t.id] = t
+    for (const tk of tasks.value) taskMap[tk.id] = tk
     let maxEF = 0
     let criticalCount = 0
     for (const r of result) {
@@ -225,9 +227,9 @@ async function recalcCritical() {
       criticalCount,
       total: result.length,
     }
-    toast.success('关键路径计算完成')
+    toast.success(t('project.gantt.calcDone'))
   } catch (e) {
-    toast.error('关键路径计算失败')
+    toast.error(t('project.gantt.calcFailed'))
   } finally {
     criticalLoading.value = false
   }

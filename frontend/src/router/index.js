@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
+import i18n from '@/i18n'
 
 const MainLayout = () => import('@/layouts/MainLayout.vue')
 
@@ -27,6 +28,12 @@ const routes = [
         name: 'Workbench',
         component: () => import('@/views/workbench/WorkbenchView.vue'),
         meta: { title: 'nav.workbench', perm: 'workbench:view' }
+      },
+      {
+        path: 'my-work',
+        name: 'MyWork',
+        component: () => import('@/views/workbench/MyWorkView.vue'),
+        meta: { title: 'nav.myWork', perm: 'workbench:view' }
       },
       {
         path: 'leads',
@@ -56,49 +63,49 @@ const routes = [
         path: 'directories',
         name: 'DirectoryList',
         component: () => import('@/views/directory/DirectoryListView.vue'),
-        meta: { title: '名录管理', perm: 'lead:view' }
+        meta: { title: 'directory.title', perm: 'lead:view' }
       },
       {
         path: 'outbound',
         name: 'Outbound',
         component: () => import('@/views/marketing/OutboundView.vue'),
-        meta: { title: '外呼任务', perm: 'lead:view' }
+        meta: { title: 'outbound.title', perm: 'lead:view' }
       },
       {
         path: 'edm',
         name: 'Edm',
         component: () => import('@/views/marketing/EdmView.vue'),
-        meta: { title: 'EDM营销', perm: 'lead:view' }
+        meta: { title: 'edm.title', perm: 'lead:view' }
       },
       {
         path: 'content-marketing',
         name: 'ContentMarketing',
         component: () => import('@/views/marketing/ContentMarketingView.vue'),
-        meta: { title: '内容营销', perm: 'lead:view' }
+        meta: { title: 'contentMarketing.title', perm: 'lead:view' }
       },
       {
         path: 'competitors',
         name: 'CompetitorCustomers',
         component: () => import('@/views/marketing/CompetitorView.vue'),
-        meta: { title: '竞品客户库', perm: 'lead:view' }
+        meta: { title: 'competitor.title', perm: 'lead:view' }
       },
       {
         path: 'channel-ledger',
         name: 'ChannelLedger',
         component: () => import('@/views/marketing/ChannelLedgerView.vue'),
-        meta: { title: '渠道台账', perm: 'lead:view' }
+        meta: { title: 'channelLedger.title', perm: 'lead:view' }
       },
       {
         path: 'bid-monitor',
         name: 'BidMonitor',
         component: () => import('@/views/marketing/BidMonitorView.vue'),
-        meta: { title: '招标监控', perm: 'lead:view' }
+        meta: { title: 'bidMonitor.title', perm: 'lead:view' }
       },
       {
         path: 'message-center',
         name: 'MessageCenter',
         component: () => import('@/views/message-center/MessageCenterView.vue'),
-        meta: { title: '消息中心', perm: 'lead:view' }
+        meta: { title: 'messageCenter.title', perm: 'lead:view' }
       },
       {
         path: 'customers',
@@ -122,13 +129,13 @@ const routes = [
         path: 'automation-rules',
         name: 'AutomationRules',
         component: () => import('@/views/customers/AutomationRulesView.vue'),
-        meta: { title: '自动化规则', perm: 'customer:view' }
+        meta: { title: 'automation.title', perm: 'customer:view' }
       },
       {
         path: 'customer-ops',
         name: 'CustomerOps',
         component: () => import('@/views/customers/CustomerOpsView.vue'),
-        meta: { title: '客户域配置', perm: 'customer:view', hidden: true }
+        meta: { title: 'customerOps.title', perm: 'customer:view', hidden: true }
       },
       {
         path: 'opportunities',
@@ -164,7 +171,7 @@ const routes = [
         path: 'presales',
         name: 'Presales',
         component: () => import('@/views/presales/PresalesView.vue'),
-        meta: { title: '售前支持', perm: 'opportunity:view' }
+        meta: { title: 'presales.title', perm: 'opportunity:view' }
       },
       {
         path: 'approvals',
@@ -188,7 +195,7 @@ const routes = [
         path: 'contract-templates',
         name: 'ContractTemplateList',
         component: () => import('@/views/contracts/ContractTemplateListView.vue'),
-        meta: { title: '合同模板管理', perm: 'contract:view' }
+        meta: { title: 'contractTemplate.title', perm: 'contract:view' }
       },
       {
         path: 'bids',
@@ -206,19 +213,19 @@ const routes = [
         path: 'qualifications',
         name: 'QualificationList',
         component: () => import('@/views/bids/QualificationListView.vue'),
-        meta: { title: '资质证件库', perm: 'bidding:view' }
+        meta: { title: 'qualification.title', perm: 'bidding:view' }
       },
       {
         path: 'performance-records',
         name: 'PerformanceRecordList',
         component: () => import('@/views/bids/PerformanceListView.vue'),
-        meta: { title: '业绩库', perm: 'bidding:view' }
+        meta: { title: 'performance.title', perm: 'bidding:view' }
       },
       {
         path: 'personnel-profiles',
         name: 'PersonnelProfileList',
         component: () => import('@/views/bids/PersonnelListView.vue'),
-        meta: { title: '人员简历库', perm: 'bidding:view' }
+        meta: { title: 'personnel.title', perm: 'bidding:view' }
       },
       {
         path: 'projects',
@@ -230,13 +237,25 @@ const routes = [
         path: 'projects/portfolio',
         name: 'PortfolioDashboard',
         component: () => import('@/views/projects/PortfolioDashboardView.vue'),
-        meta: { title: '项目组合', perm: 'project:view' }
+        meta: { title: 'portfolio.title', perm: 'project:view' }
+      },
+      {
+        path: 'projects/kanban',
+        name: 'PortfolioKanban',
+        component: () => import('@/views/projects/PortfolioKanbanView.vue'),
+        meta: { title: 'nav.portfolioKanban', perm: 'project:view' }
       },
       {
         path: 'projects/:id',
         name: 'ProjectDetail',
         component: () => import('@/views/projects/ProjectDetailView.vue'),
         meta: { title: 'project.title', perm: 'project:view', hidden: true }
+      },
+      {
+        path: 'projects/:id/cockpit',
+        name: 'ProjectCockpit',
+        component: () => import('@/views/projects/ProjectCockpitView.vue'),
+        meta: { title: 'nav.projectCockpit', perm: 'project:view', hidden: true }
       },
       {
         path: 'orders',
@@ -248,7 +267,7 @@ const routes = [
         path: 'orders/board',
         name: 'OrderBoard',
         component: () => import('@/views/orders/OrderBoardView.vue'),
-        meta: { title: '订单看板', perm: 'contract:view' }
+        meta: { title: 'orderBoard.title', perm: 'contract:view' }
       },
       {
         path: 'orders/:id',
@@ -260,7 +279,7 @@ const routes = [
         path: 'ar-analysis',
         name: 'ArAnalysis',
         component: () => import('@/views/orders/ArAnalysisView.vue'),
-        meta: { title: '账龄分析', perm: 'contract:view' }
+        meta: { title: 'arAnalysis.title', perm: 'contract:view' }
       },
       {
         path: 'tickets',
@@ -272,19 +291,19 @@ const routes = [
         path: 'sla-config',
         name: 'SLAConfig',
         component: () => import('@/views/support/SLAConfigView.vue'),
-        meta: { title: 'SLA 规则', perm: 'customer:view' }
+        meta: { title: 'sla.title', perm: 'customer:view' }
       },
       {
         path: 'sla-dashboard',
         name: 'SLADashboard',
         component: () => import('@/views/support/SLADashboardView.vue'),
-        meta: { title: 'SLA 看板', perm: 'customer:view' }
+        meta: { title: 'sla.dashboardTitle', perm: 'customer:view' }
       },
       {
         path: 'service-reports',
         name: 'ServiceReports',
         component: () => import('@/views/service-reports/ServiceReportView.vue'),
-        meta: { title: '服务报告', perm: 'customer:view' }
+        meta: { title: 'serviceReport.title', perm: 'customer:view' }
       },
       {
         path: 'renewals',
@@ -296,19 +315,19 @@ const routes = [
         path: 'renewals/pipeline',
         name: 'RenewalPipeline',
         component: () => import('@/views/renewals/RenewalPipelineView.vue'),
-        meta: { title: '续约管线', perm: 'customer:view' }
+        meta: { title: 'renewalPipeline.title', perm: 'customer:view' }
       },
       {
         path: 'health-score-config',
         name: 'HealthScoreConfig',
         component: () => import('@/views/admin/HealthScoreConfigView.vue'),
-        meta: { title: '健康分配置', perm: 'admin', admin: true }
+        meta: { title: 'healthScore.title', perm: 'admin', admin: true }
       },
       {
         path: 'lifecycle',
         name: 'Lifecycle',
         component: () => import('@/views/lifecycle/LifecycleView.vue'),
-        meta: { title: '客户生命周期', perm: 'customer:view' }
+        meta: { title: 'lifecycle.title', perm: 'customer:view' }
       },
       {
         path: 'insights',
@@ -344,19 +363,19 @@ const routes = [
         path: 'partners',
         name: 'PartnerList',
         component: () => import('@/views/partners/PartnerListView.vue'),
-        meta: { title: '合作伙伴', perm: 'opportunity:view' }
+        meta: { title: 'partner.title', perm: 'opportunity:view' }
       },
       {
         path: 'notifications',
         name: 'NotificationList',
         component: () => import('@/views/notifications/NotificationListView.vue'),
-        meta: { title: '通知中心', perm: 'workbench:view' }
+        meta: { title: 'notification.title', perm: 'workbench:view' }
       },
       {
         path: 'work-reports',
         name: 'WorkReports',
         component: () => import('@/views/reports/WorkReportsView.vue'),
-        meta: { title: '日报周报', perm: 'workbench:view' }
+        meta: { title: 'workReport.title', perm: 'workbench:view' }
       },
       {
         path: 'profile',
@@ -411,6 +430,12 @@ const routes = [
         name: 'DocumentTemplateList',
         component: () => import('@/views/templates/DocumentTemplateListView.vue'),
         meta: { title: 'documentTemplate.title', perm: 'project:view' }
+      },
+      {
+        path: 'project-templates',
+        name: 'ProjectTemplateList',
+        component: () => import('@/views/templates/ProjectTemplateListView.vue'),
+        meta: { title: 'project.template.mgmtTitle', perm: 'project:view' }
       },
       {
         path: 'case-studies',
@@ -479,25 +504,25 @@ const routes = [
     path: '/m/tickets',
     name: 'MobileTickets',
     component: () => import('@/views/mobile/MobileTicketListView.vue'),
-    meta: { title: '我的工单', perm: 'ticket:view', mobile: true, hidden: true }
+    meta: { title: 'mobile.myTickets', perm: 'ticket:view', mobile: true, hidden: true }
   },
   {
     path: '/m/tasks',
     name: 'MobileTasks',
     component: () => import('@/views/mobile/MobileTaskListView.vue'),
-    meta: { title: '我的任务', perm: 'workbench:view', mobile: true, hidden: true }
+    meta: { title: 'mobile.myTasks', perm: 'workbench:view', mobile: true, hidden: true }
   },
   {
     path: '/m/notifications',
     name: 'MobileNotifications',
     component: () => import('@/views/mobile/MobileNotificationListView.vue'),
-    meta: { title: '通知', mobile: true, hidden: true }
+    meta: { title: 'mobile.notifications', mobile: true, hidden: true }
   },
   {
     path: '/not-found',
     name: 'NotFound',
     component: () => import('@/views/NotFoundView.vue'),
-    meta: { title: '页面不存在', hidden: true }
+    meta: { title: 'notFound.title', hidden: true }
   },
   {
     // P2：未知路径展示 404 页（原静默重定向工作台，掩盖了路由缺失问题）
@@ -510,6 +535,16 @@ const router = createRouter({
   history: createWebHistory(),
   routes
 })
+
+// 按路由声明顺序选择可直接访问的页面，保持工作台优先，不放宽权限或管理员限制。
+function getAccessibleFallback(appStore) {
+  const route = routes.find(route => route.path === '/').children.find(route =>
+    !route.meta?.hidden && !route.path.includes(':') && !route.redirect &&
+    route.meta?.perm && appStore.hasPerm(route.meta.perm) &&
+    (!route.meta.admin || appStore.isAdmin)
+  )
+  return route ? `/${route.path}` : '/not-found'
+}
 
 router.beforeEach((to, from, next) => {
   const appStore = useAppStore()
@@ -540,15 +575,16 @@ router.beforeEach((to, from, next) => {
   // P2：无权限时明确提示（原静默跳工作台，用户无法区分"跳转"与"无权限"）
   const requiredPerm = to.meta.perm
   if (requiredPerm && !appStore.hasPerm(requiredPerm)) {
-    useToast().warning(`无「${to.meta.title || '该页面'}」访问权限`)
-    next('/workbench')
+    const title = to.meta.title ? i18n.global.t(to.meta.title) : i18n.global.t('common.other')
+    useToast().warning(i18n.global.t('routerGuard.noPermission', { title }))
+    next(getAccessibleFallback(appStore))
     return
   }
 
   // Admin check
   if (to.meta.admin && !appStore.isAdmin) {
-    useToast().warning('该页面需要管理员权限')
-    next('/workbench')
+    useToast().warning(i18n.global.t('routerGuard.needAdmin'))
+    next(getAccessibleFallback(appStore))
     return
   }
 

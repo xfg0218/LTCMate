@@ -54,17 +54,17 @@
         <!-- CLV 客户价值卡 -->
         <div class="card clv-card">
           <div class="clv-head">
-            <h3 class="card-title">客户价值 (CLV)</h3>
+            <h3 class="card-title">{{ $t('customer.ui.clv') }}</h3>
             <span v-if="clvInfo" :class="['clv-level', 'clv-level-' + (clvInfo.level || 'low')]">{{ clvLevelLabel(clvInfo.level) }}</span>
           </div>
           <template v-if="clvInfo">
             <div class="clv-amount">{{ fmtMoney(clvInfo.clv) }}</div>
             <div class="clv-rows">
-              <div class="clv-row"><span>历史合同额</span><span>{{ fmtMoney(clvInfo.histContract) }}</span></div>
-              <div class="clv-row"><span>在途加权商机</span><span>{{ fmtMoney(clvInfo.pipeline) }}</span></div>
-              <div class="clv-row"><span>服务成本</span><span>{{ fmtMoney(clvInfo.serviceCost) }}</span></div>
+              <div class="clv-row"><span>{{ $t('customer.ui.historicContracts') }}</span><span>{{ fmtMoney(clvInfo.histContract) }}</span></div>
+              <div class="clv-row"><span>{{ $t('customer.ui.weightedPipeline') }}</span><span>{{ fmtMoney(clvInfo.pipeline) }}</span></div>
+              <div class="clv-row"><span>{{ $t('customer.ui.serviceCost') }}</span><span>{{ fmtMoney(clvInfo.serviceCost) }}</span></div>
             </div>
-            <div class="clv-sub">合同 {{ clvInfo.contractCnt || 0 }} 个 · 在途商机 {{ clvInfo.openOppCnt || 0 }} 个</div>
+            <div class="clv-sub">{{ $t('customer.ui.clvSummary', { contracts: clvInfo.contractCnt || 0, opportunities: clvInfo.openOppCnt || 0 }) }}</div>
           </template>
           <div v-else class="no-data">{{ $t('common.noData') }}</div>
         </div>
@@ -158,7 +158,7 @@
             </div>
             <div class="info-item">
               <span class="info-key">{{ $t('customer.type') }}</span>
-              <span class="info-val">{{ portrait.customer.type || '-' }}</span>
+              <span class="info-val">{{ typeLabel(portrait.customer.type) }}</span>
             </div>
             <div class="info-item">
               <span class="info-key">{{ $t('customer.owner') }}</span>
@@ -174,13 +174,13 @@
       <!-- 满意度调研（增量5 CS-01 #451 / A11-08） -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <h3 class="card-title" style="margin:0">满意度调研（NPS / CSAT）</h3>
-          <button class="btn-back" @click="openSurveyModal">+ 录入调研</button>
+          <h3 class="card-title" style="margin:0">{{ $t('customer.ui.surveys') }}</h3>
+          <button class="btn-back" @click="openSurveyModal">+ {{ $t('customer.ui.recordSurvey') }}</button>
         </div>
-        <div v-if="!surveys.length" class="no-data">暂无调研记录（季度调研由系统自动发起）</div>
+        <div v-if="!surveys.length" class="no-data">{{ $t('customer.ui.noSurveys') }}</div>
         <div class="table-wrap" v-else>
           <table class="table">
-            <thead><tr><th>类型</th><th>周期</th><th>NPS</th><th>CSAT</th><th>回收率</th><th>时间</th></tr></thead>
+            <thead><tr><th>{{ $t('customer.type') }}</th><th>{{ $t('customer.ui.period') }}</th><th>NPS</th><th>CSAT</th><th>{{ $t('customer.ui.responseRate') }}</th><th>{{ $t('customer.ui.time') }}</th></tr></thead>
             <tbody>
               <tr v-for="s in surveys" :key="s.id">
                 <td>{{ surveyTypeLabel(s.surveyType) }}</td>
@@ -198,26 +198,26 @@
       <!-- 调研录入弹窗 -->
       <div v-if="showSurveyModal" class="modal-overlay" @click.self="showSurveyModal = false">
         <div class="modal" style="width:480px">
-          <div class="modal-header"><h3>录入满意度调研</h3><button class="btn-back" @click="showSurveyModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('customer.ui.recordSatisfaction') }}</h3><button class="btn-back" @click="showSurveyModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">类型</label>
+              <div class="form-group"><label class="form-label">{{ $t('customer.type') }}</label>
                 <select class="form-input" v-model="surveyForm.surveyType">
-                  <option value="nps">NPS 净推荐值</option><option value="csat">CSAT 满意度</option>
-                  <option value="ces">CES 费力指数</option><option value="qbr">QBR 季度回顾</option>
+                  <option value="nps">{{ $t('customer.ui.nps') }}</option><option value="csat">{{ $t('customer.ui.csat') }}</option>
+                  <option value="ces">{{ $t('customer.ui.ces') }}</option><option value="qbr">{{ $t('customer.ui.qbr') }}</option>
                 </select>
               </div>
-              <div class="form-group"><label class="form-label">周期</label><input class="form-input" v-model="surveyForm.surveyPeriod" placeholder="如 2026-Q3" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('customer.ui.period') }}</label><input class="form-input" v-model="surveyForm.surveyPeriod" :placeholder="$t('customer.ui.periodPlaceholder')" /></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">NPS 分数（-100~100）</label><input class="form-input" type="number" v-model.number="surveyForm.npsScore" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('customer.ui.npsRange') }}</label><input class="form-input" type="number" v-model.number="surveyForm.npsScore" /></div>
               <div class="form-group"><label class="form-label">CSAT（1-5）</label><input class="form-input" type="number" step="0.1" v-model.number="surveyForm.csatScore" /></div>
             </div>
-            <div class="form-group"><label class="form-label">调研总结</label><textarea class="form-input" rows="2" v-model="surveyForm.summary"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('customer.ui.surveySummary') }}</label><textarea class="form-input" rows="2" v-model="surveyForm.summary"></textarea></div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showSurveyModal = false">取消</button>
-            <button class="btn btn-primary" @click="saveSurvey">保存</button>
+            <button class="btn btn-outline" @click="showSurveyModal = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="saveSurvey">{{ $t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -238,7 +238,7 @@ import { useDataStore } from '@/stores/data'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const store = useDataStore()
@@ -247,17 +247,17 @@ const loading = ref(true)
 const recalcing = ref(false)
 const portrait = ref(null)
 
-const lifecycleStages = [
+const lifecycleStages = computed(() => [
   { key: 'potential', label: t('customer.lc_potential') },
   { key: 'new', label: t('customer.lc_new') },
   { key: 'growth', label: t('customer.lc_growth') },
   { key: 'mature', label: t('customer.lc_mature') },
   { key: 'decline', label: t('customer.lc_decline') },
   { key: 'lost', label: t('customer.lc_lost') },
-]
+])
 
 function lifecycleIdx(key) {
-  return lifecycleStages.findIndex(s => s.key === key)
+  return lifecycleStages.value.findIndex(s => s.key === key)
 }
 
 const healthColor = computed(() => {
@@ -285,8 +285,12 @@ function tierLabel(tier) {
   return map[tier] || tier
 }
 
+function typeLabel(type) {
+  return { enterprise: t('customer.type_enterprise'), smb: t('customer.type_smb'), partner: t('customer.type_partner'), normal: t('customer.tier_normal') }[type] || type || '-'
+}
+
 function lifecycleLabel(stage) {
-  const s = lifecycleStages.find(s => s.key === stage)
+  const s = lifecycleStages.value.find(s => s.key === stage)
   return s ? s.label : stage
 }
 
@@ -338,11 +342,11 @@ async function recalcHealth() {
 // ── 客户价值 CLV（#80）──
 const clvInfo = ref(null)
 function fmtMoney(v) {
-  return '¥' + Math.round(Number(v) || 0).toLocaleString('zh-CN')
+  return '¥' + Math.round(Number(v) || 0).toLocaleString(locale.value)
 }
 function clvLevelLabel(level) {
-  const map = { high: '高价值', mid: '中价值', low: '低价值' }
-  return map[level] || '低价值'
+  const map = { high: t('customer.ui.highValue'), mid: t('customer.ui.midValue'), low: t('customer.ui.lowValue') }
+  return map[level] || t('customer.ui.lowValue')
 }
 async function fetchClv() {
   try {
@@ -374,7 +378,7 @@ async function saveSurvey() {
     await api.post(`/customers/${route.params.id}/surveys`, surveyForm.value)
     showSurveyModal.value = false
     await fetchSurveys()
-  } catch (e) { alert(e.response?.data?.message || '保存失败') }
+  } catch (e) { alert(e.response?.data?.message || t('common.saveFailed')) }
 }
 
 onMounted(() => {

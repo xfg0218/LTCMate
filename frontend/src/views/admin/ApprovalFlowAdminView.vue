@@ -17,27 +17,27 @@
       <div class="matrix-card">
         <div class="matrix-head">
           <div>
-            <span class="matrix-title">折扣权限矩阵</span>
-            <span class="matrix-sub">按毛利率/折扣条件路由的报价审批层级（阈值越小优先级越高）</span>
+            <span class="matrix-title">{{ $t('approvalFlow.discountMatrix.title') }}</span>
+            <span class="matrix-sub">{{ $t('approvalFlow.discountMatrix.subtitle') }}</span>
           </div>
-          <button class="btn btn-sm btn-outline" @click="addDiscountTier">+ 新增折扣档位</button>
+          <button class="btn btn-sm btn-outline" @click="addDiscountTier">+ {{ $t('approvalFlow.discountMatrix.addTier') }}</button>
         </div>
         <table class="matrix-table">
           <thead>
             <tr>
-              <th>档位名称</th>
-              <th>触发条件</th>
-              <th>毛利阈值（%）</th>
-              <th>审批层级</th>
-              <th>优先级</th>
-              <th>状态</th>
-              <th style="width:170px;">操作</th>
+              <th>{{ $t('approvalFlow.discountMatrix.tierName') }}</th>
+              <th>{{ $t('approvalFlow.condition') }}</th>
+              <th>{{ $t('approvalFlow.discountMatrix.threshold') }}</th>
+              <th>{{ $t('approvalFlow.discountMatrix.approvalLevels') }}</th>
+              <th>{{ $t('approvalFlow.priority') }}</th>
+              <th>{{ $t('approvalFlow.discountMatrix.status') }}</th>
+              <th style="width:170px;">{{ $t('approvalFlow.discountMatrix.actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="f in quotationFlows" :key="f.id">
               <td>{{ f.name }}</td>
-              <td><code v-if="f.condition">{{ f.condition }}</code><span v-else style="color:var(--text-tertiary)">无条件（默认档）</span></td>
+              <td><code v-if="f.condition">{{ f.condition }}</code><span v-else style="color:var(--text-tertiary)">{{ $t('approvalFlow.discountMatrix.unconditional') }}</span></td>
               <td>
                 <template v-if="parseThreshold(f.condition) !== null">
                   <input class="threshold-input" type="number" :value="parseThreshold(f.condition)"
@@ -62,7 +62,7 @@
               </td>
             </tr>
             <tr v-if="!quotationFlows.length">
-              <td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无报价审批档位，点击右上角新增</td>
+              <td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('approvalFlow.discountMatrix.empty') }}</td>
             </tr>
           </tbody>
         </table>
@@ -242,7 +242,7 @@ async function saveThreshold(f, val) {
   if (Number.isNaN(v)) return
   try {
     await dataStore.updateApprovalFlow(f.id, { condition: `profitRate < ${v}` })
-    toast.success(`档位「${f.name}」毛利阈值已更新为 ${v}%`)
+    toast.success(t('approvalFlow.discountMatrix.thresholdUpdated', { name: f.name, value: v }))
     await reloadFlows()
   } catch (e) {
     toast.error(e.response?.data?.message || t('approval.actionFailed'))
@@ -268,7 +268,7 @@ async function addDiscountTier() {
       isActive: false,
       nodes: [{ key: 'director', name: '销售总监审批', approverType: 'role', approverIds: [], approverRole: 'role-director', mode: 'any', allowDelegate: true, condition: '', sort: 1 }],
     })
-    toast.success('已新增折扣档位（默认停用），请编辑阈值与审批人后启用')
+    toast.success(t('approvalFlow.discountMatrix.tierAdded'))
     await reloadFlows()
   } catch (e) {
     toast.error(e.response?.data?.message || t('approval.actionFailed'))

@@ -2,39 +2,39 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">资质证件库</h1>
-        <p class="page-subtitle">投标资质/证照台账（#224）；有效期 90/60/30 天分级预警与过期提醒由调度任务自动推送</p>
+        <h1 class="page-title">{{ t('qualification.title') }}</h1>
+        <p class="page-subtitle">{{ t('qualification.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" v-perm="'bidding:edit'" @click="openCreate">+ 新增资质</button>
+        <button class="btn btn-primary" v-perm="'bidding:edit'" @click="openCreate">+ {{ t('qualification.create') }}</button>
       </div>
     </div>
 
     <div class="contract-summary">
-      <div class="stat-card"><div class="stat-label">资质总数</div><div class="stat-value">{{ list.length }}</div></div>
-      <div class="stat-card accent"><div class="stat-label">临期（90 天内）</div><div class="stat-value">{{ expiringCount }}</div></div>
-      <div class="stat-card" style="border-color:var(--danger-color,#dc2626)"><div class="stat-label">已过期</div><div class="stat-value">{{ expiredCount }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ t('qualification.total') }}</div><div class="stat-value">{{ list.length }}</div></div>
+      <div class="stat-card accent"><div class="stat-label">{{ t('qualification.expiringWithin', { days: 90 }) }}</div><div class="stat-value">{{ expiringCount }}</div></div>
+      <div class="stat-card" style="border-color:var(--danger-color,#dc2626)"><div class="stat-label">{{ t('qualification.status.expired') }}</div><div class="stat-value">{{ expiredCount }}</div></div>
     </div>
 
     <div class="customer-filters">
       <div class="search-box">
         <span class="search-icon">⌕</span>
-        <input class="form-input" v-model="search" placeholder="搜索名称/证书编号/发证机构" />
+        <input class="form-input" v-model="search" :placeholder="t('qualification.searchPlaceholder')" />
       </div>
       <div v-for="f in ['all', 'valid', 'expiring', 'expired']" :key="f" class="filter-chip" :class="{ active: filter === f }" @click="filter = f">
-        {{ { all: '全部', valid: '有效', expiring: '临期', expired: '已过期' }[f] }}
+        {{ f === 'all' ? t('common.all') : statusLabel(f) }}
       </div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ t('common.loading') }}</div>
 
     <div v-else class="table-wrap">
       <table class="table">
         <thead>
-          <tr><th>资质名称</th><th>类别</th><th>证书编号</th><th>发证机构</th><th>有效期至</th><th>负责人</th><th>状态</th><th></th></tr>
+          <tr><th>{{ t('qualification.name') }}</th><th>{{ t('qualification.category') }}</th><th>{{ t('qualification.certNo') }}</th><th>{{ t('qualification.issuer') }}</th><th>{{ t('qualification.expireDate') }}</th><th>{{ t('qualification.owner') }}</th><th>{{ t('common.status') }}</th><th></th></tr>
         </thead>
         <tbody>
-          <tr v-if="!filtered.length"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无资质记录</td></tr>
+          <tr v-if="!filtered.length"><td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">{{ t('qualification.empty') }}</td></tr>
           <tr v-for="q in filtered" :key="q.id">
             <td>
               {{ q.name }}
@@ -44,8 +44,8 @@
             <td style="font-family:var(--font-mono);font-size:12px">{{ q.certNo || '—' }}</td>
             <td>{{ q.issuer || '—' }}</td>
             <td>
-              {{ q.expireDate ? q.expireDate.slice(0, 10) : '长期' }}
-              <span v-if="daysLeft(q) !== null" class="days-hint" :class="{ warn: daysLeft(q) <= 30, danger: daysLeft(q) < 0 }">（{{ daysLeft(q) < 0 ? `已过期 ${-daysLeft(q)} 天` : `剩 ${daysLeft(q)} 天` }}）</span>
+              {{ q.expireDate ? q.expireDate.slice(0, 10) : t('qualification.permanent') }}
+              <span v-if="daysLeft(q) !== null" class="days-hint" :class="{ warn: daysLeft(q) <= 30, danger: daysLeft(q) < 0 }">{{ daysLeft(q) < 0 ? t('qualification.expiredDays', { days: -daysLeft(q) }) : t('qualification.remainingDays', { days: daysLeft(q) }) }}</span>
             </td>
             <td>{{ q.ownerName || '—' }}</td>
             <td><span class="badge" :class="statusBadge(q.status)">{{ statusLabel(q.status) }}</span></td>
@@ -61,36 +61,36 @@
     <Teleport to="body">
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal" style="width:600px">
-          <div class="modal-header"><h3>{{ editing ? '编辑资质' : '新增资质' }}</h3><button class="btn-ghost btn-icon" @click="showModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ editing ? t('qualification.edit') : t('qualification.create') }}</h3><button class="btn-ghost btn-icon" @click="showModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">资质名称 *</label><input class="form-input" v-model="form.name" placeholder="如：ISO9001 质量管理体系认证" /></div>
+            <div class="form-group"><label class="form-label">{{ t('qualification.name') }} *</label><input class="form-input" v-model="form.name" :placeholder="t('qualification.namePlaceholder')" /></div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">类别</label>
+                <label class="form-label">{{ t('qualification.category') }}</label>
                 <select class="form-input" v-model="form.category">
-                  <option value="license">营业执照</option>
-                  <option value="qualification">行业资质</option>
-                  <option value="certification">人员证书</option>
-                  <option value="iso">体系认证</option>
-                  <option value="other">其他</option>
+                  <option value="license">{{ t('qualification.categories.license') }}</option>
+                  <option value="qualification">{{ t('qualification.categories.qualification') }}</option>
+                  <option value="certification">{{ t('qualification.categories.certification') }}</option>
+                  <option value="iso">{{ t('qualification.categories.iso') }}</option>
+                  <option value="other">{{ t('common.other') }}</option>
                 </select>
               </div>
-              <div class="form-group"><label class="form-label">证书编号</label><input class="form-input" v-model="form.certNo" /></div>
+              <div class="form-group"><label class="form-label">{{ t('qualification.certNo') }}</label><input class="form-input" v-model="form.certNo" /></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">发证机构</label><input class="form-input" v-model="form.issuer" /></div>
-              <div class="form-group"><label class="form-label">负责人</label><input class="form-input" v-model="form.ownerName" /></div>
+              <div class="form-group"><label class="form-label">{{ t('qualification.issuer') }}</label><input class="form-input" v-model="form.issuer" /></div>
+              <div class="form-group"><label class="form-label">{{ t('qualification.owner') }}</label><input class="form-input" v-model="form.ownerName" /></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">发证日期</label><input class="form-input" type="date" v-model="form.issueDate" /></div>
-              <div class="form-group"><label class="form-label">有效期至（留空=长期）</label><input class="form-input" type="date" v-model="form.expireDate" /></div>
+              <div class="form-group"><label class="form-label">{{ t('qualification.issueDate') }}</label><input class="form-input" type="date" v-model="form.issueDate" /></div>
+              <div class="form-group"><label class="form-label">{{ t('qualification.expireDateHint') }}</label><input class="form-input" type="date" v-model="form.expireDate" /></div>
             </div>
-            <div class="form-group"><label class="form-label">附件链接</label><input class="form-input" v-model="form.fileUrl" placeholder="扫描件地址（可选）" /></div>
-            <div class="form-group"><label class="form-label">备注</label><input class="form-input" v-model="form.remark" /></div>
+            <div class="form-group"><label class="form-label">{{ t('qualification.fileUrl') }}</label><input class="form-input" v-model="form.fileUrl" :placeholder="t('qualification.fileUrlPlaceholder')" /></div>
+            <div class="form-group"><label class="form-label">{{ t('qualification.remark') }}</label><input class="form-input" v-model="form.remark" /></div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
-            <button class="btn btn-primary" @click="save" :disabled="!form.name || saving">{{ saving ? '...' : '保存' }}</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="save" :disabled="!form.name || saving">{{ saving ? t('common.saving') : t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -100,9 +100,11 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const toast = useToast()
 const loading = ref(true)
 const saving = ref(false)
@@ -113,8 +115,8 @@ const showModal = ref(false)
 const editing = ref(null)
 const form = reactive({ name: '', category: 'qualification', certNo: '', issuer: '', ownerName: '', issueDate: '', expireDate: '', fileUrl: '', remark: '' })
 
-const categoryLabel = (c) => ({ license: '营业执照', qualification: '行业资质', certification: '人员证书', iso: '体系认证', other: '其他' }[c] || '其他')
-const statusLabel = (s) => ({ valid: '有效', expiring: '临期', expired: '已过期' }[s] || s)
+const categoryLabel = (c) => ({ license: t('qualification.categories.license'), qualification: t('qualification.categories.qualification'), certification: t('qualification.categories.certification'), iso: t('qualification.categories.iso'), other: t('common.other') }[c] || t('common.other'))
+const statusLabel = (s) => ({ valid: t('qualification.status.valid'), expiring: t('qualification.status.expiring'), expired: t('qualification.status.expired') }[s] || s)
 const statusBadge = (s) => ({ valid: 'badge-success', expiring: 'badge-warning', expired: 'badge-danger' }[s] || 'badge-default')
 
 function daysLeft(q) {
@@ -140,7 +142,7 @@ async function load() {
     const res = await api.get('/qualifications')
     list.value = res.data?.data || []
   } catch (e) {
-    toast.error('加载资质列表失败')
+    toast.error(t('qualification.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -165,23 +167,23 @@ async function save() {
     } else {
       await api.post('/qualifications', { ...form })
     }
-    toast.success('已保存')
+    toast.success(t('qualification.saved'))
     showModal.value = false
     await load()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('common.saveFailed'))
   } finally {
     saving.value = false
   }
 }
 async function remove(q) {
-  if (!confirm(`确认删除资质「${q.name}」？`)) return
+  if (!confirm(t('qualification.deleteConfirm', { name: q.name }))) return
   try {
     await api.delete(`/qualifications/${q.id}`)
-    toast.success('已删除')
+    toast.success(t('common.deleted'))
     await load()
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('common.deleteFailed'))
   }
 }
 </script>

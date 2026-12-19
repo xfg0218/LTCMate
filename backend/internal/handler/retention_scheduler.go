@@ -23,17 +23,38 @@ import (
 // 仿 delivery_scheduler.go：启动即跑一次，之后每小时执行；所有任务幂等。
 // ═══════════════════════════════════════════
 
-// StartRetentionScheduler 启动进程内定时器（延迟 90s，错开营销/CRM/AR/交付调度器）
+// schedulerSpec 描述一个进程内调度器的名称/初始延迟/间隔/任务
+type schedulerSpec struct {
+	name     string
+	delay    time.Duration
+	interval time.Duration
+	job      func()
+}
+
+// retentionSchedulerSpecs 留存域调度规格：
+//   - Retention：小时级主循环（延迟 90s，错开营销/CRM/AR/交付调度器）
+//   - ResponseSLA：#31 响应 SLA 独立分钟级 ticker——响应时限常为分钟级，
+//     50/80% 预警若随小时级调度最多迟滞 1 小时；扫描按 response_warn_stage 幂等。
+func (h *Handler) retentionSchedulerSpecs() []schedulerSpec {
+	return []schedulerSpec{
+		{"Retention", 90 * time.Second, 1 * time.Hour, func() { h.RunRetentionJobs(false) }},
+		{"ResponseSLA", 95 * time.Second, 1 * time.Minute, func() { h.runResponseSlaSweep() }},
+	}
+}
+
+// StartRetentionScheduler 启动留存域全部进程内定时器
 func (h *Handler) StartRetentionScheduler() {
-	runSchedulerWithRecovery("Retention", 90*time.Second, 1*time.Hour, func() {
-		h.RunRetentionJobs(false)
-	})
+	for _, s := range h.retentionSchedulerSpecs() {
+		runSchedulerWithRecovery(s.name, s.delay, s.interval, s.job)
+	}
 }
 
 // RunRetentionJobs 执行全部留存定时任务。
 // forceReport=true 时无视日期强制生成当前周期服务报告与季度调研（管理端手动触发/冒烟用）。
 func (h *Handler) RunRetentionJobs(forceReport bool) {
 	sla := h.runTicketSlaSweep()
+	// 响应 SLA 及时性由独立分钟级 ResponseSLA ticker 保证（#31）；
+	// 此处保留扫描以覆盖管理端手动触发（RunRetentionJobsNow），按档位幂等无副作用。
 	responseSla := h.runResponseSlaSweep()
 	assign := h.runTicketAutoAssign()
 	health := h.runHealthAlertSweep()
@@ -138,10 +159,31 @@ func (h *Handler) ticketAssignee(ticket *model.SupportTicket) string {
 	return ""
 }
 
+// #29 投诉级别只升级不降级：normal < serious < major
+var complaintLevelRank = map[string]int{"": 0, "normal": 0, "serious": 1, "major": 2}
+
+func maxComplaintLevel(a, b string) string {
+	if complaintLevelRank[b] > complaintLevelRank[a] {
+		return b
+	}
+	return a
+}
+
 func (h *Handler) sweepTicketResolution(t *model.SupportTicket, now time.Time) (bool, error) {
 	if t.Status == "resolved" && t.ResolvedAt != "" {
 		if resolved, err := repository.ParseTicketTime(t.ResolvedAt); err == nil && now.Sub(resolved) > 7*24*time.Hour {
-			return true, h.repo.UpdateSupportTicketState(t, map[string]interface{}{"status": "closed"}, now)
+			// #27 自动关单不采满意度不得静默：邀请报障人评分（满意度保持 0=未评，不杜撰）
+			if t.ReporterID != "" {
+				h.notifyUser(t.ReporterID, "reminder", "P2",
+					"工单已自动关闭，邀请评分",
+					"工单「"+t.Title+"」解决后 7 天未确认，已自动关闭。如问题未解决请重新打开，并欢迎对本次服务评分",
+					"/tickets", t.ID, "ticket")
+			}
+			if err := h.repo.UpdateSupportTicketState(t, map[string]interface{}{"status": "closed"}, now); err != nil {
+				return false, err
+			}
+			h.archiveTicketToKB(t) // #30 自动关单同样沉淀 KB
+			return true, nil
 		}
 		return false, nil
 	}
@@ -169,9 +211,24 @@ func (h *Handler) sweepTicketResolution(t *model.SupportTicket, now time.Time) (
 			return false, nil
 		}
 		updates["sla_breached"], updates["escalation_level"], updates["status"] = true, level, "escalated"
+		// #29 投诉分级自动升级：SLA 违约 → serious；L3 封顶或重开 ≥2 次 → major
+		if t.TicketType == "complaint" {
+			target := "serious"
+			if level >= 2 || t.ReopenCount >= 2 {
+				target = "major"
+			}
+			if lv := maxComplaintLevel(t.ComplaintLevel, target); lv != t.ComplaintLevel {
+				updates["complaint_level"] = lv
+			}
+		}
 		priority = "P0"
 		title = fmt.Sprintf("SLA 超时升级（L%d）：%s", level+1, t.Title)
 		content = fmt.Sprintf("工单「%s」（%s）SLA 已超时 %.0f 小时，升级至 L%d 处理，请立即介入", t.Title, t.TicketNumber, now.Sub(due).Hours(), level+1)
+		// #28 升至 L3 封顶：自动改派 + 管理层行动待办，不得只打标通知
+		if level >= 2 && t.EscalationLevel < 2 {
+			h.reassignBreachedTicket(t, now)
+			h.createBreachTodoForManagement(t, now)
+		}
 	}
 	if err := h.repo.UpdateSupportTicketState(t, updates, now); err != nil {
 		return false, err
@@ -180,7 +237,11 @@ func (h *Handler) sweepTicketResolution(t *model.SupportTicket, now time.Time) (
 	if assignee != "" {
 		h.notifyUser(assignee, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
 	}
-	if stage == "100" && t.TicketType == "complaint" && t.ComplaintLevel == "major" {
+	effectiveComplaint := t.ComplaintLevel
+	if lv, ok := updates["complaint_level"]; ok {
+		effectiveComplaint = lv.(string)
+	}
+	if stage == "100" && t.TicketType == "complaint" && effectiveComplaint == "major" {
 		for _, user := range h.repo.GetUsers() {
 			if user.Status == 1 && (user.IsAdmin || user.RoleID == "role-csm") && user.ID != assignee {
 				h.notifyUser(user.ID, "reminder", priority, title, content, "/tickets", t.ID, "ticket")
@@ -188,6 +249,53 @@ func (h *Handler) sweepTicketResolution(t *model.SupportTicket, now time.Time) (
 		}
 	}
 	return true, nil
+}
+
+// reassignBreachedTicket #28 违约补救：改派给最空闲的 CSM/OPS（排除现经办人），
+// 返回新经办人 ID；无可用候选人时返回空串（保持原指派）。
+func (h *Handler) reassignBreachedTicket(t *model.SupportTicket, now time.Time) string {
+	candidates := h.repo.GetUsersByRoleIDs([]string{"role-csm", "role-ops"})
+	bestID, bestCount := "", int(^uint(0)>>1)
+	for _, user := range candidates {
+		if user.Status != 1 || user.ID == t.AssigneeID {
+			continue
+		}
+		if count := h.repo.CountOpenTicketsByAssignee(user.ID); count < bestCount {
+			bestID, bestCount = user.ID, count
+		}
+	}
+	if bestID == "" {
+		return ""
+	}
+	if err := h.repo.UpdateSupportTicketState(t, map[string]interface{}{"assignee_id": bestID}, now); err != nil {
+		return ""
+	}
+	h.notifyUser(bestID, "reminder", "P0",
+		fmt.Sprintf("SLA 违约改派：%s", t.Title),
+		fmt.Sprintf("工单「%s」（%s）SLA 违约，已改派给您处理，请立即介入", t.Title, t.TicketNumber),
+		"/tickets", t.ID, "ticket")
+	return bestID
+}
+
+// createBreachTodoForManagement #28 给管理层建行动待办（按资源去重，重复扫描不重复建）
+func (h *Handler) createBreachTodoForManagement(t *model.SupportTicket, now time.Time) {
+	if h.repo.TodoExistsByResource("ticket", t.ID, "ticket_breach") {
+		return
+	}
+	for _, u := range h.repo.GetUsers() {
+		if u.Status != 1 || !(u.IsAdmin || u.RoleID == "role-director" || u.RoleID == "role-ceo") {
+			continue
+		}
+		h.repo.CreateTodo(model.Todo{
+			ID:           fmt.Sprintf("todo-breach-%s-%s", t.ID, u.ID),
+			UserID:       u.ID,
+			Text:         fmt.Sprintf("工单「%s」（%s）SLA 违约已封顶 L3，请管理层介入协调资源并跟进客户", t.Title, t.TicketNumber),
+			Due:          now.AddDate(0, 0, 1).Format("2006-01-02"),
+			Type:         "ticket_breach",
+			ResourceType: "ticket",
+			ResourceID:   t.ID,
+		})
+	}
 }
 
 // runHealthAlertSweep A11-05 健康度 <60 预警 + A12-05 红色流失自动建挽留任务
@@ -466,6 +574,9 @@ func (h *Handler) sweepTicketResponse(t *model.SupportTicket, now time.Time) (bo
 		priority = "P0"
 		title = fmt.Sprintf("响应 SLA 超时：%s", t.Title)
 		content = fmt.Sprintf("工单「%s」（%s）响应时限已超时，请立即响应客户", t.Title, t.TicketNumber)
+		// #28 响应违约升级链：通知管理层 + 自动改派，不得只通知经办人
+		h.notifyManagement("reminder", "P0", title, content, "/tickets", t.ID, "ticket")
+		h.reassignBreachedTicket(t, now)
 	}
 	if err := h.repo.UpdateSupportTicketState(t, updates, now); err != nil {
 		return false, err

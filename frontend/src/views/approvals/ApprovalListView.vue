@@ -1,243 +1,240 @@
 <template>
   <div class="page-view">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">{{ $t('approval.title') }}</h1>
-        <p class="page-subtitle">{{ $t('approval.subtitle') }}</p>
-      </div>
-      <div class="page-actions">
-        <button class="btn btn-outline" @click="openDelegatesDialog">{{ $t('approval.myDelegates') }}</button>
-      </div>
-    </div>
-
-    <!-- Stats -->
-    <div class="approval-stats">
-      <div class="approval-stat" :class="{ active: currentFilter === 'pending' }" @click="setFilter('pending')">
-        <span class="stat-num">{{ pendingCount }}</span>
-        <span class="stat-label">{{ $t('approval.pending') }}</span>
-      </div>
-      <div class="approval-stat" :class="{ active: currentFilter === 'approved' }" @click="setFilter('approved')">
-        <span class="stat-num">{{ approvedCount }}</span>
-        <span class="stat-label">{{ $t('approval.approved') }}</span>
-      </div>
-      <div class="approval-stat" :class="{ active: currentFilter === 'rejected' }" @click="setFilter('rejected')">
-        <span class="stat-num">{{ rejectedCount }}</span>
-        <span class="stat-label">{{ $t('approval.rejected') }}</span>
-      </div>
-      <div class="approval-stat" :class="{ active: currentFilter === '' }" @click="setFilter('')">
-        <span class="stat-num">{{ allApprovals.length }}</span>
-        <span class="stat-label">{{ $t('approval.all') }}</span>
-      </div>
-    </div>
-
-    <div v-if="loading" class="loading-state">{{ $t('common.loading') }}</div>
-
-    <template v-else>
-      <div v-if="filteredApprovals.length === 0" class="card-flat" style="text-align:center;padding:40px;color:var(--text-tertiary)">
-        {{ $t('approval.noData') }}
-      </div>
-
-      <div class="approval-list">
-        <div v-for="item in filteredApprovals" :key="item.id" class="approval-item">
-          <div class="approval-item-header">
-            <span class="approval-type-badge" :class="item.type">{{ $t('approval.typeLabels.' + item.type, item.type) }}</span>
-            <span class="approval-status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
+    <PageList
+      :title="$t('approval.title')"
+      :items="filteredApprovals"
+      :loading="loading"
+      :show-search="false"
+      :show-pagination="false"
+    >
+      <template #title>
+        <div>
+          <h1 class="page-title">{{ $t('approval.title') }}</h1>
+          <p class="page-subtitle">{{ $t('approval.subtitle') }}</p>
+        </div>
+      </template>
+      <template #header-actions>
+        <div class="page-actions">
+          <button class="btn btn-outline" :disabled="delegatesLoading || processingId !== null" @click="openDelegatesDialog">{{ $t('approval.myDelegates') }}</button>
+        </div>
+      </template>
+      <template #filters>
+        <div class="approval-stats">
+          <div class="approval-stat" :class="{ active: currentFilter === 'pending' }" @click="setFilter('pending')">
+            <span class="stat-num">{{ pendingCount }}</span>
+            <span class="stat-label">{{ $t('approval.pending') }}</span>
           </div>
-          <h4 class="approval-item-title">{{ item.title }}</h4>
-          <p class="approval-item-desc" v-if="item.desc">{{ item.desc }}</p>
-          <div class="approval-item-meta">
-            <span>{{ $t('approval.applicant') }}：{{ item.applicantName }}</span>
-            <span v-if="item.approverName">{{ $t('approval.approver') }}：{{ item.approverName }}</span>
-            <span>{{ formatTime(item.createdAt) }}</span>
+          <div class="approval-stat" :class="{ active: currentFilter === 'approved' }" @click="setFilter('approved')">
+            <span class="stat-num">{{ approvedCount }}</span>
+            <span class="stat-label">{{ $t('approval.approved') }}</span>
           </div>
-          <div v-if="item.comment" class="approval-item-comment">
-            <strong>{{ $t('approval.comment') }}：</strong>{{ item.comment }}
+          <div class="approval-stat" :class="{ active: currentFilter === 'rejected' }" @click="setFilter('rejected')">
+            <span class="stat-num">{{ rejectedCount }}</span>
+            <span class="stat-label">{{ $t('approval.rejected') }}</span>
           </div>
-
-          <!-- 多级审批进度时间线 -->
-          <div v-if="stepsMap[item.id] && stepsMap[item.id].length" class="step-timeline">
-            <div class="step-timeline-title">{{ $t('approval.progress') }}</div>
-            <div v-for="step in stepsMap[item.id]" :key="step.id" class="step-row">
-              <span class="step-dot" :class="step.status"></span>
-              <span class="step-node-name">{{ step.nodeName || '-' }}</span>
-              <span class="step-approver">{{ step.approverName }}</span>
-              <span class="step-status" :class="step.status">{{ stepStatusLabel(step.status) }}</span>
-              <span v-if="step.comment" class="step-comment" :title="step.comment">“{{ step.comment }}”</span>
-            </div>
-          </div>
-
-          <!-- P2：按钮显示加审批人身份判定（原仅看 status，任意用户可见操作按钮） -->
-          <div v-if="item.status === 'pending' && canAct(item)" class="approval-item-actions">
-            <button
-              class="btn btn-primary btn-sm"
-              @click="handleApprove(item)"
-              :disabled="processingId === item.id"
-            >
-              {{ processingId === item.id ? '...' : $t('approval.approve') }}
-            </button>
-            <button
-              class="btn btn-outline btn-sm"
-              @click="handleReject(item)"
-              :disabled="processingId === item.id"
-            >
-              {{ $t('approval.reject') }}
-            </button>
-            <button
-              class="btn btn-ghost btn-sm"
-              @click="handleDelegate(item)"
-              :disabled="processingId === item.id"
-            >
-              {{ $t('approval.delegate') }}
-            </button>
+          <div class="approval-stat" :class="{ active: currentFilter === '' }" @click="setFilter('')">
+            <span class="stat-num">{{ allApprovals.length }}</span>
+            <span class="stat-label">{{ $t('approval.all') }}</span>
           </div>
         </div>
-      </div>
-    </template>
+      </template>
+      <template #default="{ items, loading: listLoading }">
+        <div v-if="listLoading" class="loading-state">{{ $t('common.loading') }}</div>
+        <div v-else-if="items.length === 0" class="card-flat" style="text-align:center;padding:40px;color:var(--text-tertiary)">
+          {{ $t('approval.noData') }}
+        </div>
+        <div v-else class="approval-list">
+          <div v-for="item in items" :key="item.id" class="approval-item">
+            <div class="approval-item-header">
+              <span class="approval-type-badge" :class="item.type">{{ $t('approval.typeLabels.' + item.type, item.type) }}</span>
+              <span class="approval-status-badge" :class="item.status">{{ statusLabel(item.status) }}</span>
+            </div>
+            <h4 class="approval-item-title">{{ item.title }}</h4>
+            <p class="approval-item-desc" v-if="item.desc">{{ item.desc }}</p>
+            <div class="approval-item-meta">
+              <span>{{ $t('approval.applicant') }}：{{ item.applicantName }}</span>
+              <span v-if="item.approverName">{{ $t('approval.approver') }}：{{ item.approverName }}</span>
+              <span>{{ formatTime(item.createdAt) }}</span>
+            </div>
+            <div v-if="item.comment" class="approval-item-comment">
+              <strong>{{ $t('approval.comment') }}：</strong>{{ item.comment }}
+            </div>
+
+            <!-- 多级审批进度时间线 -->
+            <div v-if="stepsMap[item.id] && stepsMap[item.id].length" class="step-timeline">
+              <div class="step-timeline-title">{{ $t('approval.progress') }}</div>
+              <div v-for="step in stepsMap[item.id]" :key="step.id" class="step-row">
+                <span class="step-dot" :class="step.status"></span>
+                <span class="step-node-name">{{ step.nodeName || '-' }}</span>
+                <span class="step-approver">{{ step.approverName }}</span>
+                <span class="step-status" :class="step.status">{{ stepStatusLabel(step.status) }}</span>
+                <span v-if="step.comment" class="step-comment" :title="step.comment">“{{ step.comment }}”</span>
+              </div>
+            </div>
+
+            <!-- 审批人身份和步骤选择由共享 composable 判定 -->
+            <div v-if="canAct(item)" class="approval-item-actions">
+              <button
+                class="btn btn-primary btn-sm"
+                @click="handleApprove(item)"
+                :disabled="processingId !== null"
+              >
+                {{ processingId === item.id ? '...' : $t('approval.approve') }}
+              </button>
+              <button
+                class="btn btn-outline btn-sm"
+                @click="handleReject(item)"
+                :disabled="processingId !== null"
+              >
+                {{ $t('approval.reject') }}
+              </button>
+              <button
+                class="btn btn-ghost btn-sm"
+                @click="handleDelegate(item)"
+                :disabled="processingId !== null"
+              >
+                {{ $t('approval.delegate') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </PageList>
 
     <!-- Comment Dialog (approve/reject) -->
-    <Teleport to="body">
-      <div v-if="showCommentDialog" class="modal-overlay" @click.self="showCommentDialog = false">
-        <div class="modal">
-          <div class="modal-header">
-            <h3>{{ approvalAction === 'approve' ? $t('approval.approveTitle') : $t('approval.rejectTitle') }}</h3>
-            <button class="btn-ghost btn-icon" @click="showCommentDialog = false">✕</button>
-          </div>
-          <div class="modal-body">
-            <p style="margin-bottom:12px;color:var(--text-secondary)">
-              <strong>{{ pendingItem?.title }}</strong>
-            </p>
-            <div class="form-group">
-              <label class="form-label">{{ $t('approval.commentOptional') }}</label>
-              <textarea
-                class="form-input"
-                v-model="approvalComment"
-                rows="3"
-                :placeholder="approvalAction === 'approve' ? $t('approval.approvePlaceholder') : $t('approval.rejectPlaceholder')"
-              ></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" @click="showCommentDialog = false">{{ $t('common.cancel') }}</button>
-            <button
-              class="btn"
-              :class="approvalAction === 'approve' ? 'btn-primary' : 'btn-danger'"
-              @click="confirmApprovalAction"
-            >
-              {{ approvalAction === 'approve' ? $t('approval.confirmApprove') : $t('approval.confirmReject') }}
-            </button>
-          </div>
-        </div>
+    <AppModal
+      v-model="showCommentDialog"
+      :title="approvalAction === 'approve' ? $t('approval.approveTitle') : $t('approval.rejectTitle')"
+      :loading="processingId !== null"
+    >
+      <p style="margin-bottom:12px;color:var(--text-secondary)">
+        <strong>{{ pendingItem?.title }}</strong>
+      </p>
+      <div class="form-group">
+        <label class="form-label">{{ $t('approval.commentOptional') }}</label>
+        <textarea
+          class="form-input"
+          v-model="approvalComment"
+          rows="3"
+          :disabled="processingId !== null"
+          :placeholder="approvalAction === 'approve' ? $t('approval.approvePlaceholder') : $t('approval.rejectPlaceholder')"
+        ></textarea>
       </div>
-    </Teleport>
+      <template #footer>
+        <button class="btn btn-outline" :disabled="processingId !== null" @click="showCommentDialog = false">{{ $t('common.cancel') }}</button>
+        <button
+          class="btn"
+          :class="approvalAction === 'approve' ? 'btn-primary' : 'btn-danger'"
+          :disabled="processingId !== null"
+          @click="confirmApprovalAction"
+        >
+          {{ processingId !== null ? $t('common.saving') : approvalAction === 'approve' ? $t('approval.confirmApprove') : $t('approval.confirmReject') }}
+        </button>
+      </template>
+    </AppModal>
 
     <!-- Delegate Dialog -->
-    <Teleport to="body">
-      <div v-if="showDelegateDialog" class="modal-overlay" @click.self="showDelegateDialog = false">
-        <div class="modal">
-          <div class="modal-header">
-            <h3>{{ $t('approval.delegateTitle') }}</h3>
-            <button class="btn-ghost btn-icon" @click="showDelegateDialog = false">✕</button>
-          </div>
-          <div class="modal-body">
-            <p style="margin-bottom:12px;color:var(--text-secondary)">
-              <strong>{{ pendingItem?.title }}</strong>
-            </p>
-            <div class="form-group">
-              <label class="form-label">{{ $t('approval.delegateTo') }} *</label>
-              <select class="form-input" v-model="delegateForm.userId">
-                <option value="" disabled>{{ $t('approval.selectUser') }}</option>
-                <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}（{{ u.roleName }}）</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">{{ $t('approval.delegateComment') }}</label>
-              <textarea class="form-input" v-model="delegateForm.comment" rows="2"></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" @click="showDelegateDialog = false">{{ $t('common.cancel') }}</button>
-            <button class="btn btn-primary" @click="confirmDelegate">{{ $t('approval.confirmDelegate') }}</button>
-          </div>
-        </div>
+    <AppModal
+      v-model="showDelegateDialog"
+      :title="$t('approval.delegateTitle')"
+      :loading="processingId !== null"
+    >
+      <p style="margin-bottom:12px;color:var(--text-secondary)">
+        <strong>{{ pendingItem?.title }}</strong>
+      </p>
+      <div class="form-group">
+        <label class="form-label">{{ $t('approval.delegateTo') }} *</label>
+        <select class="form-input" v-model="delegateForm.userId" :disabled="processingId !== null">
+          <option value="" disabled>{{ $t('approval.selectUser') }}</option>
+          <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}（{{ u.roleName }}）</option>
+        </select>
       </div>
-    </Teleport>
+      <div class="form-group">
+        <label class="form-label">{{ $t('approval.delegateComment') }}</label>
+        <textarea class="form-input" v-model="delegateForm.comment" rows="2" :disabled="processingId !== null"></textarea>
+      </div>
+      <template #footer>
+        <button class="btn btn-outline" :disabled="processingId !== null" @click="showDelegateDialog = false">{{ $t('common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="processingId !== null" @click="confirmDelegate">
+          {{ processingId !== null ? $t('common.saving') : $t('approval.confirmDelegate') }}
+        </button>
+      </template>
+    </AppModal>
 
     <!-- My Delegation Rules Dialog -->
-    <Teleport to="body">
-      <div v-if="showDelegatesDialog" class="modal-overlay" @click.self="showDelegatesDialog = false">
-        <div class="modal" style="width:640px">
-          <div class="modal-header">
-            <h3>{{ $t('approval.myDelegates') }}</h3>
-            <button class="btn-ghost btn-icon" @click="showDelegatesDialog = false">✕</button>
-          </div>
-          <div class="modal-body">
-            <table class="table" v-if="myDelegates.length">
-              <thead>
-                <tr>
-                  <th>{{ $t('approval.delegateTo') }}</th>
-                  <th>{{ $t('delegateRule.period') }}</th>
-                  <th>{{ $t('delegateRule.scope') }}</th>
-                  <th>{{ $t('common.status') }}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="d in myDelegates" :key="d.id">
-                  <td>{{ d.delegateToName || d.delegateToId }}</td>
-                  <td style="font-size:12px">{{ fmtDT(d.startTime) }} ~ {{ fmtDT(d.endTime) }}</td>
-                  <td>{{ d.scope === 'all' ? $t('delegateRule.scopeAll') : (d.flowCode || '-') }}</td>
-                  <td>
-                    <span class="badge" :class="delegateActive(d) ? 'badge-success' : 'badge-default'">
-                      {{ delegateActive(d) ? $t('approvalFlow.active') : $t('approvalFlow.inactive') }}
-                    </span>
-                  </td>
-                  <td>
-                    <button class="btn btn-sm btn-ghost" @click="removeDelegate(d)">{{ $t('common.delete') }}</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <div v-else style="text-align:center;color:var(--text-tertiary);padding:16px">{{ $t('approval.noData') }}</div>
+    <AppModal
+      v-model="showDelegatesDialog"
+      :title="$t('approval.myDelegates')"
+      :loading="delegatesLoading"
+      :show-footer="false"
+    >
+      <div v-if="delegatesLoading" class="loading-state">{{ $t('common.loading') }}</div>
+      <table class="table" v-if="myDelegates.length">
+        <thead>
+          <tr>
+            <th>{{ $t('approval.delegateTo') }}</th>
+            <th>{{ $t('delegateRule.period') }}</th>
+            <th>{{ $t('delegateRule.scope') }}</th>
+            <th>{{ $t('common.status') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="d in myDelegates" :key="d.id">
+            <td>{{ d.delegateToName || d.delegateToId }}</td>
+            <td style="font-size:12px">{{ fmtDT(d.startTime) }} ~ {{ fmtDT(d.endTime) }}</td>
+            <td>{{ d.scope === 'all' ? $t('delegateRule.scopeAll') : (d.flowCode || '-') }}</td>
+            <td>
+              <span class="badge" :class="delegateActive(d) ? 'badge-success' : 'badge-default'">
+                {{ delegateActive(d) ? $t('approvalFlow.active') : $t('approvalFlow.inactive') }}
+              </span>
+            </td>
+            <td>
+              <button class="btn btn-sm btn-ghost" :disabled="delegatesLoading" @click="removeDelegate(d)">{{ $t('common.delete') }}</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div v-else-if="!delegatesLoading" style="text-align:center;color:var(--text-tertiary);padding:16px">{{ $t('approval.noData') }}</div>
 
-            <div class="delegate-form">
-              <div class="form-group">
-                <label class="form-label">{{ $t('approval.delegateTo') }} *</label>
-                <select class="form-input" v-model="newDelegate.userId">
-                  <option value="" disabled>{{ $t('approval.selectUser') }}</option>
-                  <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-                </select>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-                <div class="form-group">
-                  <label class="form-label">{{ $t('delegateRule.start') }}</label>
-                  <input type="datetime-local" class="form-input" v-model="newDelegate.start" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">{{ $t('delegateRule.end') }}</label>
-                  <input type="datetime-local" class="form-input" v-model="newDelegate.end" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">{{ $t('delegateRule.reason') }}</label>
-                <input class="form-input" v-model="newDelegate.reason" />
-              </div>
-              <button class="btn btn-primary btn-sm" @click="addDelegate">+ {{ $t('common.save') }}</button>
-            </div>
+      <div class="delegate-form">
+        <div class="form-group">
+          <label class="form-label">{{ $t('approval.delegateTo') }} *</label>
+          <select class="form-input" v-model="newDelegate.userId" :disabled="delegatesLoading">
+            <option value="" disabled>{{ $t('approval.selectUser') }}</option>
+            <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group">
+            <label class="form-label">{{ $t('delegateRule.start') }}</label>
+            <input type="datetime-local" class="form-input" v-model="newDelegate.start" :disabled="delegatesLoading" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ $t('delegateRule.end') }}</label>
+            <input type="datetime-local" class="form-input" v-model="newDelegate.end" :disabled="delegatesLoading" />
           </div>
         </div>
+        <div class="form-group">
+          <label class="form-label">{{ $t('delegateRule.reason') }}</label>
+          <input class="form-input" v-model="newDelegate.reason" :disabled="delegatesLoading" />
+        </div>
+        <button class="btn btn-primary btn-sm" :disabled="delegatesLoading" @click="addDelegate">+ {{ $t('common.save') }}</button>
       </div>
-    </Teleport>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useDataStore } from '@/stores/data'
+import { useCommonStore } from '@/stores/common'
 import { useToast } from '@/composables/useToast'
 import { useApprovalActions } from '@/composables/useApprovalActions'
 import { useI18n } from 'vue-i18n'
+import PageList from '@/components/common/PageList.vue'
+import AppModal from '@/components/common/AppModal.vue'
 
-const dataStore = useDataStore()
+const commonStore = useCommonStore()
 const toast = useToast()
 // P2：审批操作统一走共享 composable——补齐 PC 端缺失的多级步骤能力与审批人身份校验
 // （原实现不校验当前用户是否审批人、多级审批直接调顶层接口）
@@ -268,7 +265,7 @@ const showDelegatesDialog = ref(false)
 const myDelegates = ref([])
 const newDelegate = ref({ userId: '', start: '', end: '', reason: '' })
 
-const allApprovals = computed(() => dataStore.approvals)
+const allApprovals = computed(() => commonStore.approvals)
 const filteredApprovals = computed(() => {
   if (!currentFilter.value) return allApprovals.value
   return allApprovals.value.filter((a) => a.status === currentFilter.value)
@@ -293,8 +290,8 @@ function stepStatusLabel(s) {
 
 onMounted(async () => {
   try {
-    await dataStore.fetchApprovals()
-    users.value = await dataStore.fetchUsers()
+    await commonStore.fetchApprovals()
+    users.value = await commonStore.fetchUsers()
     await loadAllSteps()
   } catch (e) {
     toast.error(t('approval.loadFailed'))
@@ -307,7 +304,7 @@ async function loadAllSteps() {
   const entries = await Promise.all(
     allApprovals.value.map(async (a) => {
       try {
-        return [a.id, await dataStore.fetchApprovalSteps(a.id)]
+        return [a.id, await commonStore.fetchApprovalSteps(a.id)]
       } catch (e) {
         return [a.id, []]
       }
@@ -342,7 +339,7 @@ async function confirmApprovalAction() {
     await actApproval(pendingItem.value, stepsMap.value[pendingItem.value.id] || [], approvalAction.value, approvalComment.value)
     toast.success(approvalAction.value === 'approve' ? t('approval.approvedMsg') : t('approval.rejectedMsg'))
     showCommentDialog.value = false
-    await dataStore.fetchApprovals()
+    await commonStore.fetchApprovals()
     await loadAllSteps()
   } catch (e) {
     toast.error(e.response?.data?.message || t('approval.actionFailed'))
@@ -365,10 +362,10 @@ async function confirmDelegate() {
   processingId.value = pendingItem.value.id
   try {
     const u = users.value.find((x) => x.id === delegateForm.value.userId)
-    await dataStore.delegateApproval(pendingItem.value.id, delegateForm.value.userId, u?.name || '', delegateForm.value.comment)
+    await commonStore.delegateApproval(pendingItem.value.id, delegateForm.value.userId, u?.name || '', delegateForm.value.comment)
     toast.success(t('approval.delegatedMsg'))
     showDelegateDialog.value = false
-    await dataStore.fetchApprovals()
+    await commonStore.fetchApprovals()
     await loadAllSteps()
   } catch (e) {
     toast.error(e.response?.data?.message || t('approval.actionFailed'))
@@ -380,12 +377,12 @@ async function confirmDelegate() {
 // ── Delegation rules ──
 async function openDelegatesDialog() {
   showDelegatesDialog.value = true
-  if (!users.value.length) users.value = await dataStore.fetchUsers()
+  if (!users.value.length) users.value = await commonStore.fetchUsers()
   await refreshMyDelegates()
 }
 async function refreshMyDelegates() {
   try {
-    myDelegates.value = await dataStore.fetchApprovalDelegates()
+    myDelegates.value = await commonStore.fetchApprovalDelegates()
   } catch (e) {
     myDelegates.value = []
   }
@@ -405,7 +402,7 @@ async function addDelegate() {
   }
   const u = users.value.find((x) => x.id === newDelegate.value.userId)
   try {
-    await dataStore.createApprovalDelegate({
+    await commonStore.createApprovalDelegate({
       delegateToId: newDelegate.value.userId,
       delegateToName: u?.name || '',
       startTime: new Date(newDelegate.value.start).toISOString(),
@@ -422,7 +419,7 @@ async function addDelegate() {
 }
 async function removeDelegate(d) {
   try {
-    await dataStore.deleteApprovalDelegate(d.id)
+    await commonStore.deleteApprovalDelegate(d.id)
     await refreshMyDelegates()
   } catch (e) {
     toast.error(e.response?.data?.message || t('approval.actionFailed'))

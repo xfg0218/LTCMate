@@ -14,11 +14,11 @@
       <input class="form-input" style="max-width:240px" :placeholder="$t('common.search')" v-model="keyword" @input="load" />
       <select class="form-input" style="max-width:140px" v-model="filterIndustry" @change="load">
         <option value="">{{ $t('bid.allIndustries') }}</option>
-        <option v-for="ind in industries" :key="ind" :value="ind">{{ ind }}</option>
+        <option v-for="ind in industries" :key="ind.value" :value="ind.value">{{ ind.label }}</option>
       </select>
       <select class="form-input" style="max-width:140px" v-model="filterRegion" @change="load">
         <option value="">{{ $t('bid.allRegions') }}</option>
-        <option v-for="r in regions" :key="r" :value="r">{{ r }}</option>
+        <option v-for="r in regions" :key="r.value" :value="r.value">{{ r.label }}</option>
       </select>
     </div>
 
@@ -33,8 +33,8 @@
         <tr v-for="r in records" :key="r.id">
           <td style="max-width:200px">{{ r.projectName }}</td>
           <td>{{ r.customerName || '-' }}</td>
-          <td>{{ r.industry || '-' }}</td>
-          <td>{{ r.region || '-' }}</td>
+          <td>{{ industryLabel(r.industry) }}</td>
+          <td>{{ regionLabel(r.region) }}</td>
           <td style="font-weight:600">¥{{ (r.contractAmount || 0).toLocaleString() }}</td>
           <td>{{ (r.signDate || '-').slice(0, 10) }}</td>
           <td>
@@ -91,7 +91,9 @@ import { ref, computed, onMounted } from 'vue'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const toast = useToast()
 const records = ref([])
 const keyword = ref('')
@@ -100,8 +102,19 @@ const filterRegion = ref('')
 const showModal = ref(false)
 const form = ref({})
 
-const industries = ['government', 'finance', 'telecom', 'energy', 'manufacturing', 'education', 'medical', 'other']
-const regions = ['华东', '华南', '华北', '华中', '西南', '西北', '东北']
+const industries = computed(() => ['government', 'finance', 'telecom', 'energy', 'manufacturing', 'education', 'medical', 'other'].map(value => ({ value, label: t(`bid.industry_${value}`) })))
+// Region values are persisted business data; only their labels are translated.
+const regions = computed(() => [
+  { value: '华东', label: t('bid.region_east') },
+  { value: '华南', label: t('bid.region_south') },
+  { value: '华北', label: t('bid.region_north') },
+  { value: '华中', label: t('bid.region_central') },
+  { value: '西南', label: t('bid.region_southwest') },
+  { value: '西北', label: t('bid.region_northwest') },
+  { value: '东北', label: t('bid.region_northeast') },
+])
+function industryLabel(value) { return industries.value.find(option => option.value === value)?.label || value || '-' }
+function regionLabel(value) { return regions.value.find(option => option.value === value)?.label || value || '-' }
 
 const totalAmount = computed(() => records.value.reduce((s, r) => s + (r.contractAmount || 0), 0))
 
@@ -120,7 +133,7 @@ function openModal(r) {
 }
 
 async function handleSave() {
-  if (!form.value.projectName) return toast.error('项目名称必填')
+  if (!form.value.projectName) return toast.error(t('bid.projectNameRequired'))
   if (form.value.id) {
     const { id, createdAt, updatedAt, ...u } = form.value
     await api.put(`/performance-records/${id}`, u)
@@ -128,20 +141,20 @@ async function handleSave() {
     await api.post('/performance-records', form.value)
   }
   showModal.value = false
-  toast.success('已保存')
+  toast.success(t('bid.saved'))
   await load()
 }
 
 async function verify(r) {
   await api.post(`/performance-records/${r.id}/verify`)
-  toast.success('已审核通过')
+  toast.success(t('bid.verified'))
   await load()
 }
 
 async function handleDelete(r) {
-  if (!confirm(`删除业绩"${r.projectName}"？`)) return
+  if (!confirm(t('bid.deletePerformanceConfirm', { name: r.projectName }))) return
   await api.delete(`/performance-records/${r.id}`)
-  toast.success('已删除')
+  toast.success(t('message.deleteSuccess'))
   await load()
 }
 

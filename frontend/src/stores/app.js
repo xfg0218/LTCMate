@@ -1,6 +1,6 @@
-import { defineStore } from 'pinia'
-import { getSavedLocale, saveLocale } from '@/i18n'
-import axios from 'axios'
+import { defineStore, getActivePinia } from 'pinia'
+import i18n, { getSavedLocale, saveLocale } from '@/i18n'
+import { api, beginSession, assertSessionEpoch, clearSession, setSessionHandlers } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 
 const USER_KEY = 'ltc.user'
@@ -25,64 +25,7 @@ function loadConfig() {
   }
 }
 
-const api = axios.create({ baseURL: '/api' })
-
-api.interceptors.request.use(config => {
-  const token = localStorage.getItem(TOKEN_KEY)
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
-
-function clearSession() {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(REFRESH_KEY)
-  localStorage.removeItem(USER_KEY)
-  localStorage.removeItem(MENUS_KEY)
-  localStorage.removeItem(PERMS_KEY)
-}
-
-// Access Token 过期(401)时用 Refresh Token 静默续期并重放原请求（设计文档 §3.3）
-let refreshPromise = null
-
-api.interceptors.response.use(
-  res => res,
-  async err => {
-    const original = err.config || {}
-    const url = original.url || ''
-    if (err.response?.status === 401) {
-      const isAuthCall = url.includes('/auth/login') || url.includes('/auth/refresh')
-      const refreshToken = localStorage.getItem(REFRESH_KEY)
-      if (!isAuthCall && !original._retried && refreshToken) {
-        original._retried = true
-        try {
-          refreshPromise = refreshPromise || axios.post('/api/auth/refresh', { refreshToken })
-          const { data } = await refreshPromise
-          refreshPromise = null
-          const payload = data.data || {}
-          if (payload.token) {
-            localStorage.setItem(TOKEN_KEY, payload.token)
-            localStorage.setItem(REFRESH_KEY, payload.refreshToken || '')
-            original.headers = { ...(original.headers || {}), Authorization: `Bearer ${payload.token}` }
-            return api.request(original)
-          }
-        } catch (e) {
-          refreshPromise = null
-        }
-      }
-      clearSession()
-      window.location.href = '/login'
-    }
-    // P2：403 权限错误明确提示（原静默吞掉，用户无感知）
-    if (err.response?.status === 403 && !url.includes('/auth/login')) {
-      const msg = err.response?.data?.message || '无权限访问'
-      useToast().error(msg)
-    }
-    return Promise.reject(err)
-  }
-)
-
+// 保留历史 import { api } from '@/stores/app' 的兼容入口。
 export { api }
 
 export const useAppStore = defineStore('app', {
@@ -153,7 +96,9 @@ export const useAppStore = defineStore('app', {
       return roots
     },
     async login({ username, password, totpCode }) {
+      const epoch = beginSession()
       const { data: resp } = await api.post('/auth/login', { username, password, totpCode })
+      assertSessionEpoch(epoch)
       const result = resp.data
       this.token = result.token
       this.refreshToken = result.refreshToken || ''
@@ -169,13 +114,16 @@ export const useAppStore = defineStore('app', {
       localStorage.setItem(PERMS_KEY, JSON.stringify(this.perms))
       return result
     },
-    logout() {
-      this.user = null
-      this.token = ''
-      this.refreshToken = ''
-      this.menus = []
-      this.perms = []
+    async logout() {
+      // 请求同步捕获旧 token；本地退出不等待网络，也不在晚回包后再次清理。
+      const request = this.token ? api.post('/auth/logout') : Promise.resolve()
       clearSession()
+      this.$patch({ user: null, token: '', refreshToken: '', menus: [], perms: [] })
+      try {
+        await request
+      } catch {
+        // 后端撤销失败或旧会话响应被丢弃，都不影响本地退出。
+      }
     },
     // 强制改密完成后清除标记（设计文档 §3.3 must_change_password）
     markPasswordChanged() {
@@ -185,15 +133,18 @@ export const useAppStore = defineStore('app', {
     },
     async refreshMenus() {
       const { data: resp } = await api.get('/auth/menus')
-      // Build menu tree on frontend if backend didn't return hierarchy
-      const flatMenus = resp.data.menus || []
-      this.menus = this.buildMenuTree(flatMenus)
-      this.perms = resp.data.perms || []
-      localStorage.setItem(MENUS_KEY, JSON.stringify(this.menus))
-      localStorage.setItem(PERMS_KEY, JSON.stringify(this.perms))
+      // 仅当后端返回结构化对象时才覆盖本地权限（避免空数组响应清除已种子化的权限）
+      if (resp.data && typeof resp.data === 'object' && !Array.isArray(resp.data)) {
+        const flatMenus = resp.data.menus || []
+        this.menus = this.buildMenuTree(flatMenus)
+        this.perms = resp.data.perms || []
+        localStorage.setItem(MENUS_KEY, JSON.stringify(this.menus))
+        localStorage.setItem(PERMS_KEY, JSON.stringify(this.perms))
+      }
     },
     setLocale(locale) {
       this.locale = locale
+      i18n.global.locale.value = locale
       saveLocale(locale)
     },
     toggleSidebar() {
@@ -207,5 +158,19 @@ export const useAppStore = defineStore('app', {
       this.config = { ...defaultConfig }
       localStorage.setItem(CONFIG_KEY, JSON.stringify(this.config))
     }
+  }
+})
+
+setSessionHandlers({
+  onTokens({ token, refreshToken }) {
+    const pinia = getActivePinia()
+    if (pinia) useAppStore(pinia).$patch({ token, refreshToken })
+  },
+  onClear() {
+    const pinia = getActivePinia()
+    if (pinia) useAppStore(pinia).$patch({ user: null, token: '', refreshToken: '', menus: [], perms: [] })
+  },
+  onForbidden(message) {
+    useToast().error(message)
   }
 })

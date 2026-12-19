@@ -104,7 +104,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const store = useDataStore()
 const toast = useToast()
 const loading = ref(false)
@@ -169,19 +171,19 @@ async function handleSave() {
     if (editing.value) {
       const { id, createdAt, updatedAt, ...updates } = form.value
       await store.updateBidProject(id, updates)
-      toast.success('更新成功')
+      toast.success(t('message.updateSuccess'))
     } else {
       await store.createBidProject(form.value)
-      toast.success('创建成功')
+      toast.success(t('message.createSuccess'))
     }
     showModal.value = false
     await loadStats()
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('bid.operationFailed'))
   }
 }
 async function handleDelete(b) {
-  if (!confirm(`确认删除投标项目"${b.title}"？`)) return
+  if (!confirm(t('bid.deleteBidConfirm', { name: b.title }))) return
   await store.deleteBidProject(b.id)
   await loadStats()
 }

@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('quotation.title') }}</h1>
-        <p class="page-subtitle">管理报价方案全生命周期</p>
+        <p class="page-subtitle">{{ t('quotation.subtitle') }}</p>
       </div>
       <div class="page-actions">
         <button class="btn btn-primary" @click="openCreate">+ {{ t('quotation.create') }}</button>
@@ -27,7 +27,7 @@
         :class="{ active: statusFilter === st.key }"
         @click="statusFilter = st.key"
       >
-        {{ t(`quotation.status_${st.key}`) }}
+        {{ statusLabels[st.key] }}
         <span class="chip-count">{{ quotationsByStatus(st.key).length }}</span>
       </div>
     </div>
@@ -36,10 +36,10 @@
     <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;">
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
         <input type="checkbox" v-model="filterByOpp" />
-        按商机筛选
+        {{ t('quotation.filterByOpportunity') }}
       </label>
       <select v-if="filterByOpp" class="form-input" v-model="selectedOppId" style="width:300px;">
-        <option value="">全部商机</option>
+        <option value="">{{ t('quotation.allOpportunities') }}</option>
         <option v-for="opp in dataStore.opportunities" :key="opp.id" :value="opp.id">
           {{ opp.customerName || getCustomerName(opp.customerId) }} — {{ opp.name }}
         </option>
@@ -53,7 +53,7 @@
     <EmptyState
       v-else-if="filteredQuotations.length === 0"
       :title="t('quotation.noData') || '暂无报价数据'"
-      :description="statusFilter !== 'all' ? '当前筛选条件下没有匹配的报价' : ''"
+      :description="statusFilter !== 'all' ? t('quotation.noMatchingQuotations') : ''"
       icon="◇"
     />
 
@@ -65,7 +65,7 @@
             <tr>
               <th>{{ t('quotation.number') }}</th>
               <th>{{ t('quotation.name') }}</th>
-              <th>关联商机</th>
+              <th>{{ t('quotation.linkedOpportunity') }}</th>
               <th>{{ t('quotation.version') }}</th>
               <th style="text-align:right;">{{ t('quotation.amount') }}</th>
               <th style="text-align:right;">{{ t('quotation.discount') }}</th>
@@ -81,7 +81,7 @@
                 <span style="font-family:var(--font-mono);font-size:12px;">{{ q.quotNumber || `QTN-${q.id}` }}</span>
               </td>
               <td>
-                <span class="table-link">{{ q.title || '未命名报价' }}</span>
+                <span class="table-link">{{ q.title || t('quotation.untitled') }}</span>
               </td>
               <td>
                 <div style="font-size:13px;">{{ getOppDisplay(q.opportunityId) }}</div>
@@ -99,7 +99,7 @@
               </td>
               <td style="font-size:12px;">{{ q.validUntil || '—' }}</td>
               <td style="white-space:nowrap;" @click.stop>
-                <button class="btn-ghost btn-sm btn-action" @click="goDetail(q.id)">查看</button>
+                <button class="btn-ghost btn-sm btn-action" @click="goDetail(q.id)">{{ t('common.view') }}</button>
                 <button class="btn-ghost btn-sm" @click="openEdit(q)">✎</button>
                 <button class="btn-ghost btn-sm" @click="handleDelete(q)">✕</button>
               </td>
@@ -116,26 +116,26 @@
     <!-- 竞品报价对标看板（#179） -->
     <div class="card" style="margin-top:24px;">
       <div class="card-header">
-        <h3>竞品报价对标分析</h3>
-        <button class="btn btn-outline btn-sm" @click="loadCompetitorInsights">刷新</button>
+        <h3>{{ t('quotation.competitorBenchmark') }}</h3>
+        <button class="btn btn-outline btn-sm" @click="loadCompetitorInsights">{{ t('common.refresh') }}</button>
       </div>
       <div class="card-body">
         <div class="comp-summary" v-if="compInsights">
-          <div class="comp-stat"><span>竞品对位数</span><b>{{ compInsights.totalEncounters || 0 }}</b></div>
-          <div class="comp-stat"><span>已决胜负</span><b>{{ (compInsights.totalWon || 0) + (compInsights.totalLost || 0) }}</b></div>
-          <div class="comp-stat"><span>我方总胜率</span><b style="color:var(--success)">{{ (compInsights.overallWinRate || 0).toFixed(0) }}%</b></div>
+          <div class="comp-stat"><span>{{ t('quotation.totalEncounters') }}</span><b>{{ compInsights.totalEncounters || 0 }}</b></div>
+          <div class="comp-stat"><span>{{ t('quotation.decidedEncounters') }}</span><b>{{ (compInsights.totalWon || 0) + (compInsights.totalLost || 0) }}</b></div>
+          <div class="comp-stat"><span>{{ t('quotation.overallWinRate') }}</span><b style="color:var(--success)">{{ (compInsights.overallWinRate || 0).toFixed(0) }}%</b></div>
         </div>
         <table class="table" v-if="compInsights && compInsights.items && compInsights.items.length">
           <thead>
             <tr>
-              <th>竞品</th>
-              <th style="text-align:right;">对位数</th>
-              <th style="text-align:right;">我方胜</th>
-              <th style="text-align:right;">竞品胜</th>
-              <th style="text-align:right;">竞品均价（估）</th>
-              <th style="text-align:right;">我方均价</th>
-              <th style="text-align:right;">价差</th>
-              <th style="text-align:right;">对位胜率</th>
+              <th>{{ t('quotation.competitor') }}</th>
+              <th style="text-align:right;">{{ t('quotation.encounters') }}</th>
+              <th style="text-align:right;">{{ t('quotation.ourWins') }}</th>
+              <th style="text-align:right;">{{ t('quotation.competitorWins') }}</th>
+              <th style="text-align:right;">{{ t('quotation.competitorAvgPrice') }}</th>
+              <th style="text-align:right;">{{ t('quotation.ourAvgPrice') }}</th>
+              <th style="text-align:right;">{{ t('quotation.priceGap') }}</th>
+              <th style="text-align:right;">{{ t('quotation.encounterWinRate') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -153,7 +153,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-else style="color:var(--text-tertiary);font-size:13px;">暂无竞品对位数据；在商机详情录入竞品分析后自动聚合。</p>
+        <p v-else style="color:var(--text-tertiary);font-size:13px;">{{ t('quotation.noCompetitorInsights') }}</p>
       </div>
     </div>
 
@@ -168,12 +168,12 @@
           <div class="modal-body">
             <div class="form-group">
               <label class="form-label">{{ t('quotation.name') }} *</label>
-              <input class="form-input" v-model="form.title" placeholder="请输入报价名称" />
+              <input class="form-input" v-model="form.title" :placeholder="t('quotation.namePlaceholder')" />
             </div>
             <div class="form-group">
-              <label class="form-label">关联商机 *</label>
+              <label class="form-label">{{ t('quotation.linkedOpportunity') }} *</label>
               <select class="form-input" v-model="form.opportunityId">
-                <option value="">请选择商机</option>
+                <option value="">{{ t('quotation.selectOpportunity') }}</option>
                 <option v-for="opp in dataStore.opportunities" :key="opp.id" :value="opp.id">
                   {{ opp.customerName || getCustomerName(opp.customerId) }} — {{ opp.name }}
                 </option>
@@ -182,7 +182,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">{{ t('quotation.discount') }} (%)</label>
-                <input class="form-input" type="number" v-model.number="form.discountRate" min="0" max="100" step="0.1" placeholder="折扣率" />
+                <input class="form-input" type="number" v-model.number="form.discountRate" min="0" max="100" step="0.1" :placeholder="t('quotation.discount')" />
               </div>
               <div class="form-group">
                 <label class="form-label">{{ t('quotation.validUntil') }}</label>
@@ -191,11 +191,11 @@
             </div>
             <div class="form-group">
               <label class="form-label">{{ t('quotation.paymentTerms') }}</label>
-              <input class="form-input" v-model="form.paymentTerms" placeholder="如：3-3-3-1（预付30%+进度30%+验收30%+质保10%）" />
+              <input class="form-input" v-model="form.paymentTerms" :placeholder="t('quotation.paymentTermsDetailedPlaceholder')" />
             </div>
             <div class="form-group">
               <label class="form-label">{{ t('quotation.remark') }}</label>
-              <textarea class="form-input" v-model="form.notes" rows="3" placeholder="备注信息"></textarea>
+              <textarea class="form-input" v-model="form.notes" rows="3" :placeholder="t('quotation.remarkPlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -265,7 +265,7 @@ const statusOptions = [
   { key: 'expired' }
 ]
 
-const statusLabels = {
+const statusLabels = computed(() => ({
   draft: t('quotation.status_draft'),
   pending_approval: t('quotation.status_pending'),
   approved: t('quotation.status_approved'),
@@ -274,8 +274,8 @@ const statusLabels = {
   negotiating: t('quotation.status_negotiating'),
   confirmed: t('quotation.status_confirmed'),
   contract: t('quotation.status_contract'),
-  expired: '已过期'
-}
+  expired: t('quotation.status_expired')
+}))
 
 // ── Lifecycle ──
 onMounted(async () => {
@@ -287,7 +287,7 @@ onMounted(async () => {
     ])
     loadCompetitorInsights()
   } catch (e) {
-    toast.error('加载数据失败')
+    toast.error(t('quotation.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -330,7 +330,7 @@ function getCustomerName(customerId) {
 function getOppDisplay(oppId) {
   if (!oppId) return '—'
   const opp = dataStore.opportunities.find(o => o.id === oppId || String(o.id) === String(oppId))
-  if (!opp) return `商机 #${oppId}`
+  if (!opp) return t('quotation.opportunityFallback', { id: oppId })
   const customerName = opp.customerName || getCustomerName(opp.customerId)
   return `${customerName}／${opp.name}`
 }
@@ -403,7 +403,7 @@ async function handleSubmit() {
       toast.success(t('message.updateSuccess'))
     } else {
       if (!payload.opportunityId) {
-        toast.error('新建报价必须关联商机')
+        toast.error(t('quotation.opportunityRequired'))
         submitting.value = false
         return
       }
@@ -412,19 +412,19 @@ async function handleSubmit() {
     }
     showModal.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('quotation.operationFailed'))
   } finally {
     submitting.value = false
   }
 }
 
 async function handleDelete(q) {
-  if (!confirm(`${t('message.deleteConfirm')}\n\n报价"${q.title || q.quotNumber}"`)) return
+  if (!confirm(t('quotation.deleteConfirm', { name: q.title || q.quotNumber }))) return
   try {
     await dataStore.deleteQuotation(q.id)
     toast.success(t('message.deleteSuccess'))
   } catch (e) {
-    toast.error(e.response?.data?.message || '删除失败')
+    toast.error(e.response?.data?.message || t('quotation.deleteFailed'))
   }
 }
 </script>

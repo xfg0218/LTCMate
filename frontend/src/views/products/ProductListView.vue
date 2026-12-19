@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ $t('product.title') }}</h1>
-        <p class="page-subtitle">管理产品、服务和解决方案目录</p>
+        <p class="page-subtitle">{{ $t('product.subtitle') }}</p>
       </div>
       <div class="page-actions">
         <button class="btn btn-primary" @click="openCreate">{{ $t('product.create') }}</button>
@@ -55,7 +55,7 @@
           </div>
           <div class="meta-item">
             <span class="meta-label">{{ $t('product.unit') }}</span>
-            <span class="meta-value">{{ p.unit }}</span>
+            <span class="meta-value">{{ unitLabel(p.unit) }}</span>
           </div>
           <div v-if="p.leadTime > 0" class="meta-item">
             <span class="meta-label">{{ $t('product.leadTime') }}</span>
@@ -92,7 +92,7 @@
             </div>
             <div class="form-group">
               <label>{{ $t('product.name') }} *</label>
-              <input class="form-input" v-model="form.name" placeholder="产品名称" />
+              <input class="form-input" v-model="form.name" :placeholder="$t('product.name')" />
             </div>
           </div>
           <div class="form-row">
@@ -106,7 +106,7 @@
             </div>
             <div class="form-group">
               <label>{{ $t('product.subCategory') }}</label>
-              <input class="form-input" v-model="form.subCategory" placeholder="软件/硬件/咨询等" />
+              <input class="form-input" v-model="form.subCategory" :placeholder="$t('product.subCategoryPlaceholder')" />
             </div>
             <div class="form-group">
               <label>{{ $t('product.status') }}</label>
@@ -128,7 +128,7 @@
             </div>
             <div class="form-group">
               <label>{{ $t('product.unit') }}</label>
-              <input class="form-input" v-model="form.unit" placeholder="套" />
+              <input class="form-input" v-model="form.unit" :placeholder="$t('product.unitPlaceholder')" />
             </div>
           </div>
           <div class="form-row">
@@ -143,11 +143,11 @@
           </div>
           <div class="form-group">
             <label>{{ $t('product.description') }}</label>
-            <textarea class="form-input" v-model="form.description" rows="3" placeholder="产品描述..."></textarea>
+            <textarea class="form-input" v-model="form.description" rows="3" :placeholder="$t('product.descriptionPlaceholder')"></textarea>
           </div>
           <div class="form-group">
             <label>{{ $t('product.tags') }}</label>
-            <input class="form-input" v-model="tagsInput" placeholder="标签1, 标签2, 标签3" @blur="parseTags" />
+            <input class="form-input" v-model="tagsInput" :placeholder="$t('product.tagsPlaceholder')" @blur="parseTags" />
           </div>
         </div>
         <div class="modal-footer">
@@ -166,7 +166,9 @@
           <h3>{{ $t('message.deleteConfirm') }}</h3>
         </div>
         <div class="modal-body">
-          <p>确定要删除产品 <strong>{{ deleteTarget?.name }}</strong> 吗？此操作不可撤销。</p>
+          <i18n-t keypath="product.confirmDelete" tag="p">
+            <template #name><strong>{{ deleteTarget?.name }}</strong></template>
+          </i18n-t>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" @click="showDeleteModal = false">{{ $t('common.cancel') }}</button>
@@ -180,8 +182,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '@/stores/app'
+import { api } from '@/api/client'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 const appStore = useAppStore()
-const { api } = appStore
 
 const loading = ref(true)
 const products = ref([])
@@ -269,7 +273,7 @@ async function handleSave() {
     await fetchProducts()
   } catch (e) {
     console.error('Save product failed:', e)
-    alert('保存失败: ' + (e.response?.data?.message || e.message))
+    alert(t('product.saveFailed', { message: e.response?.data?.message || e.message }))
   } finally {
     saving.value = false
   }
@@ -287,12 +291,17 @@ async function handleDelete() {
     await fetchProducts()
   } catch (e) {
     console.error('Delete product failed:', e)
-    alert('删除失败')
+    alert(t('product.deleteFailed'))
   }
 }
 
 function statusBadgeClass(status) {
   return { active: 'success', inactive: 'warning', archived: 'secondary' }[status] || 'secondary'
+}
+
+function unitLabel(value) {
+  const labels = { 套: t('product.unitSet') }
+  return Object.hasOwn(labels, value) ? labels[value] : value
 }
 
 function truncate(str, len) {

@@ -13,60 +13,64 @@ bash scripts/package.sh
 GOOS=linux GOARCH=amd64 bash scripts/package.sh
 ```
 
-产物 `dist-release/ltcmate-<时间戳>-<os>-<arch>.tar.gz`，包内：
+产物 `dist-release/ltcmate-<时间戳>-<os>-<arch>/ltcmate/` 目录（不再生成 tar.gz 压缩包），目录内：
 
 ```
 ltcmate/
-├── ltcmate-server                 # 静态编译二进制（CGO_ENABLED=0）
-├── frontend/dist/             # 前端静态资源（后端自动探测托管）
-├── sql/                      # 建表+种子脚本（INIT_SQL=1 时启动加载）
-├── ltcmate.env.example   # 环境配置样例
-├── ltcmate.service       # systemd 服务单元
+├── ltcmate                 # 静态编译二进制（CGO_ENABLED=0）
+├── frontend/dist/          # 前端静态资源（后端自动探测托管）
+├── sql/schema/             # 00_schema.sql + 01_seed.sql
+├── ltcmate.env.example     # 环境配置样例
+├── ltcmate.service         # systemd 服务单元
 └── VERSION
 ```
 
 ## 2. 部署步骤（Linux 生产机）
 
 ```bash
-# 1) 上传并解包到 /opt
-scp ltcmate-*.tar.gz prod-host:/tmp/
+# 1) 将 package.sh 输出目录同步到生产机临时目录
+rsync -av dist-release/ltcmate-<时间戳>-linux-amd64/ltcmate/ prod-host:/tmp/ltcmate/
 ssh prod-host
-sudo mkdir -p /opt/ltcmate && sudo tar xzf /tmp/ltcmate-*.tar.gz -C /opt/ltcmate --strip-components=1
+sudo mkdir -p /opt/ltcmate
+sudo rsync -a /tmp/ltcmate/ /opt/ltcmate/
 
-# 2) 配置环境变量（必须修改数据库凭证）
+# 2) 配置环境变量（必须修改数据库凭证与密钥）
 cd /opt/ltcmate
 sudo cp ltcmate.env.example ltcmate.env
-sudo vi ltcmate.env            # DB_HOST / DB_PASSWORD 等
+sudo vi ltcmate.env
 
-# 3) 创建运行用户并安装 systemd 服务
+# 3) 创建运行用户并设置目录权限
 sudo useradd -r -s /usr/sbin/nologin ltcmate 2>/dev/null || true
 sudo chown -R ltcmate:ltcmate /opt/ltcmate
+
+# 4) 空库按顺序显式初始化
+sudo -u ltcmate ./ltcmate init --env ./ltcmate.env 00_schema.sql 01_seed.sql
+
+# 5) 安装 systemd 服务
 sudo cp ltcmate.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now ltcmate
 
-# 4) 验证
+# 6) 验证
 systemctl status ltcmate
-curl http://localhost:8080/health    # {"service":"ltcmate","status":"ok"}
+curl http://localhost:8080/health
 ```
 
-首次启动自动执行建表迁移（AutoMigrate）与种子数据；远程数据库时启动约需 1 分钟，
-systemd 已放宽 `TimeoutStartSec=180`。
+`init` 只接受 `sql/schema/` 下的 `.sql` basename，并按参数顺序执行。服务启动期间数据库连接和迁移在后台完成，systemd 已放宽 `TimeoutStartSec=180`。
 
 ### 升级（滚动覆盖）
 
 ```bash
-sudo tar xzf ltcmate-新版.tar.gz -C /opt/ltcmate --strip-components=1 \
-  --exclude='ltcmate.env'          # 保留现有配置
+sudo rsync -a --exclude='ltcmate.env' /tmp/ltcmate/ /opt/ltcmate/
 sudo systemctl restart ltcmate
 curl -sf http://localhost:8080/health && echo OK
 ```
 
-回滚：保留上一版本发布包，重新解包 + restart 即可（数据库迁移为增量式，向后兼容）。
+回滚：保留上一版本输出目录，重新同步并 restart；涉及数据库结构变更时必须使用对应迁移方案，不能仅回滚二进制。
 
 ### 本机开发/演示
 
-无需打包，直接 `bash ltcmate.sh start|stop|restart|status|logs`（backend 二进制 + vite 开发服务）。
+直接执行 `bash ltcmate.sh start --env deploy/ltcmate.env`；脚本先构建前端和根目录 `ltcmate`，再由单进程后台托管 API 与静态页面。
 
 ## 3. 环境规划（§5.1）
 
@@ -88,7 +92,7 @@ curl -sf http://localhost:8080/health && echo OK
 ```
 代码提交 → 代码扫描 → go build/vet + npm build → E2E 测试 →
 scripts/package.sh 出包 → 部署 SIT → 部署 UAT → 验收 → STAGING 冒烟 →
-PROD 解包 + systemctl restart → /health 健康检查 → 通知
+PROD 目录同步 + systemctl restart → /health 健康检查 → 通知
 ```
 
 各阶段命令：

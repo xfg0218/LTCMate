@@ -2,15 +2,15 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">合作伙伴</h1>
-        <p class="page-subtitle">管理集成商、ISV 与渠道伙伴，跟踪商机分成结算</p>
+        <h1 class="page-title">{{ t('partner.title') }}</h1>
+        <p class="page-subtitle">{{ t('partner.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" @click="openCreate">+ 新建伙伴</button>
+        <button class="btn btn-primary" @click="openCreate">+ {{ t('partner.create') }}</button>
       </div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ t('partner.loading') }}</div>
 
     <template v-else>
       <!-- Table -->
@@ -18,12 +18,12 @@
         <table class="table">
           <thead>
             <tr>
-              <th>名称</th>
-              <th>类型</th>
-              <th>联系人</th>
-              <th>电话</th>
-              <th>分成比例</th>
-              <th>状态</th>
+              <th>{{ t('partner.name') }}</th>
+              <th>{{ t('partner.type') }}</th>
+              <th>{{ t('partner.contactName') }}</th>
+              <th>{{ t('partner.phone') }}</th>
+              <th>{{ t('partner.commissionRate') }}</th>
+              <th>{{ t('partner.status') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -39,7 +39,7 @@
               <td>{{ p.commissionRate || 0 }}%</td>
               <td><span class="partner-status" :class="'partner-status-' + (p.status || 'active')">{{ statusLabel(p.status) }}</span></td>
               <td>
-                <button class="btn btn-outline btn-sm" style="margin-right:4px" @click="openCommissions(p)">分成记录</button>
+                <button class="btn btn-outline btn-sm" style="margin-right:4px" @click="openCommissions(p)">{{ t('partner.commissionRecords') }}</button>
                 <button class="btn-ghost btn-sm" @click="openEdit(p)">✎</button>
                 <button class="btn-ghost btn-sm" style="color:var(--danger)" @click="handleDelete(p)">✕</button>
               </td>
@@ -47,7 +47,7 @@
           </tbody>
         </table>
       </div>
-      <div v-else class="partner-empty">暂无合作伙伴数据，点击右上角「新建伙伴」添加</div>
+      <div v-else class="partner-empty">{{ t('partner.empty') }}</div>
     </template>
 
     <!-- Create/Edit Modal -->
@@ -55,51 +55,51 @@
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal" style="width:560px">
           <div class="modal-header">
-            <h3>{{ editingId ? '编辑伙伴' : '新建伙伴' }}</h3>
+            <h3>{{ editingId ? t('partner.edit') : t('partner.create') }}</h3>
             <button class="btn-ghost btn-icon" @click="showModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label">名称 *</label>
-              <input class="form-input" v-model="form.name" placeholder="伙伴名称" />
+              <label class="form-label">{{ t('partner.name') }} *</label>
+              <input class="form-input" v-model="form.name" :placeholder="t('partner.namePlaceholder')" />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">类型</label>
+                <label class="form-label">{{ t('partner.type') }}</label>
                 <select class="form-input" v-model="form.type">
-                  <option value="integrator">集成商</option>
-                  <option value="isv">ISV</option>
-                  <option value="channel">渠道</option>
+                  <option value="integrator">{{ t('partner.types.integrator') }}</option>
+                  <option value="isv">{{ t('partner.types.isv') }}</option>
+                  <option value="channel">{{ t('partner.types.channel') }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">分成比例 (%)</label>
-                <input class="form-input" type="number" min="0" max="100" v-model.number="form.commissionRate" placeholder="如 10" />
+                <label class="form-label">{{ t('partner.commissionRate') }} (%)</label>
+                <input class="form-input" type="number" min="0" max="100" v-model.number="form.commissionRate" :placeholder="t('partner.commissionRatePlaceholder')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">联系人</label>
-                <input class="form-input" v-model="form.contactName" placeholder="联系人姓名" />
+                <label class="form-label">{{ t('partner.contactName') }}</label>
+                <input class="form-input" v-model="form.contactName" :placeholder="t('partner.contactNamePlaceholder')" />
               </div>
               <div class="form-group">
-                <label class="form-label">电话</label>
-                <input class="form-input" v-model="form.phone" placeholder="联系电话" />
+                <label class="form-label">{{ t('partner.phone') }}</label>
+                <input class="form-input" v-model="form.phone" :placeholder="t('partner.phonePlaceholder')" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">邮箱</label>
-              <input class="form-input" v-model="form.email" placeholder="邮箱地址" />
+              <label class="form-label">{{ t('partner.email') }}</label>
+              <input class="form-input" v-model="form.email" :placeholder="t('partner.emailPlaceholder')" />
             </div>
             <div class="form-group">
-              <label class="form-label">备注</label>
-              <textarea class="form-input" v-model="form.note" rows="2" placeholder="备注信息"></textarea>
+              <label class="form-label">{{ t('partner.note') }}</label>
+              <textarea class="form-input" v-model="form.note" rows="2" :placeholder="t('partner.notePlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showModal = false">取消</button>
+            <button class="btn btn-outline" @click="showModal = false">{{ t('partner.cancel') }}</button>
             <button class="btn btn-primary" @click="handleSubmit" :disabled="!form.name || submitting">
-              {{ submitting ? '...' : '保存' }}
+              {{ submitting ? '...' : t('partner.save') }}
             </button>
           </div>
         </div>
@@ -111,20 +111,20 @@
       <div v-if="showCommModal" class="modal-overlay" @click.self="showCommModal = false">
         <div class="modal" style="width:640px">
           <div class="modal-header">
-            <h3>分成记录 — {{ commPartner?.name || '' }}</h3>
+            <h3>{{ t('partner.commissionRecordsTitle', { name: commPartner?.name || '' }) }}</h3>
             <button class="btn-ghost btn-icon" @click="showCommModal = false">✕</button>
           </div>
           <div class="modal-body">
-            <div v-if="commLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">加载中...</div>
+            <div v-if="commLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">{{ t('partner.loading') }}</div>
             <template v-else>
               <div class="table-wrap" v-if="commissions.length">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th>商机</th>
-                      <th>金额</th>
-                      <th>比例</th>
-                      <th>状态</th>
+                      <th>{{ t('partner.opportunity') }}</th>
+                      <th>{{ t('partner.amount') }}</th>
+                      <th>{{ t('partner.rate') }}</th>
+                      <th>{{ t('partner.status') }}</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -135,21 +135,21 @@
                       <td>{{ cm.rate || 0 }}%</td>
                       <td>
                         <span class="partner-comm-status" :class="'partner-comm-' + cm.status">
-                          {{ cm.status === 'paid' ? '已结算' : '待结算' }}
+                          {{ cm.status === 'paid' ? t('partner.commissionPaid') : t('partner.commissionPending') }}
                         </span>
                       </td>
                       <td>
-                        <button v-if="cm.status === 'pending'" class="btn btn-outline btn-sm" @click="markPaid(cm)">标记已结算</button>
+                        <button v-if="cm.status === 'pending'" class="btn btn-outline btn-sm" @click="markPaid(cm)">{{ t('partner.markPaid') }}</button>
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <div v-else class="partner-empty" style="padding:24px">暂无分成记录</div>
+              <div v-else class="partner-empty" style="padding:24px">{{ t('partner.commissionsEmpty') }}</div>
             </template>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showCommModal = false">关闭</button>
+            <button class="btn btn-outline" @click="showCommModal = false">{{ t('partner.close') }}</button>
           </div>
         </div>
       </div>
@@ -159,9 +159,11 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
@@ -185,18 +187,18 @@ async function loadPartners() {
   try {
     partners.value = await dataStore.fetchPartners() || []
   } catch (e) {
-    toast.error('加载失败')
+    toast.error(t('partner.loadFailed'))
   } finally {
     loading.value = false
   }
 }
 
 function typeLabel(type) {
-  return { integrator: '集成商', isv: 'ISV', channel: '渠道' }[type] || type || '—'
+  return { integrator: t('partner.types.integrator'), isv: t('partner.types.isv'), channel: t('partner.types.channel') }[type] || type || '—'
 }
 
 function statusLabel(status) {
-  return { active: '合作中', inactive: '已停用' }[status] || status || '合作中'
+  return { active: t('partner.statuses.active'), inactive: t('partner.statuses.inactive') }[status] || status || t('partner.statuses.active')
 }
 
 function resetForm() {
@@ -226,28 +228,28 @@ async function handleSubmit() {
     const payload = { ...form, commissionRate: Number(form.commissionRate || 0) }
     if (editingId.value) {
       await dataStore.updatePartner(editingId.value, payload)
-      toast.success('更新成功')
+      toast.success(t('partner.updateSuccess'))
     } else {
       await dataStore.createPartner(payload)
-      toast.success('创建成功')
+      toast.success(t('partner.createSuccess'))
     }
     showModal.value = false
     await loadPartners()
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('partner.operationFailed'))
   } finally {
     submitting.value = false
   }
 }
 
 async function handleDelete(p) {
-  if (!confirm(`确定删除伙伴「${p.name}」？`)) return
+  if (!confirm(t('partner.deleteConfirm', { name: p.name }))) return
   try {
     await dataStore.deletePartner(p.id)
-    toast.success('删除成功')
+    toast.success(t('partner.deleteSuccess'))
     await loadPartners()
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('partner.deleteFailed'))
   }
 }
 
@@ -260,7 +262,7 @@ async function openCommissions(p) {
     const detail = await dataStore.fetchPartnerDetail(p.id)
     commissions.value = detail?.commissions || []
   } catch (e) {
-    toast.error('加载分成记录失败')
+    toast.error(t('partner.commissionsLoadFailed'))
   } finally {
     commLoading.value = false
   }
@@ -269,11 +271,11 @@ async function openCommissions(p) {
 async function markPaid(comm) {
   try {
     await dataStore.markCommissionPaid(comm.id)
-    toast.success('已标记为已结算')
+    toast.success(t('partner.markPaidSuccess'))
     const detail = await dataStore.fetchPartnerDetail(commPartner.value.id)
     commissions.value = detail?.commissions || []
   } catch (e) {
-    toast.error('操作失败')
+    toast.error(t('partner.operationFailed'))
   }
 }
 </script>

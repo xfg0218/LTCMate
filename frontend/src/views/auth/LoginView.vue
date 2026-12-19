@@ -12,13 +12,13 @@
 
         <!-- 链路示意装饰:线索 → 现金 -->
         <div class="lm-pipeline" aria-hidden="true">
-          <span class="lm-node">线索</span>
+          <span class="lm-node">{{ $t('login.view.lead') }}</span>
           <span class="lm-link"></span>
-          <span class="lm-node">商机</span>
+          <span class="lm-node">{{ $t('login.view.opportunity') }}</span>
           <span class="lm-link"></span>
-          <span class="lm-node">合同</span>
+          <span class="lm-node">{{ $t('login.view.contract') }}</span>
           <span class="lm-link"></span>
-          <span class="lm-node lm-node-hot">回款</span>
+          <span class="lm-node lm-node-hot">{{ $t('login.view.payment') }}</span>
         </div>
 
         <ul class="lm-points">
@@ -91,12 +91,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import BrandLogo from '@/components/BrandLogo.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
 const toast = useToast()
@@ -106,14 +108,17 @@ const password = ref('')
 const totpCode = ref('')
 const totpRequired = ref(false)
 const showPassword = ref(false)
-const error = ref('')
+const errorKey = ref('')
+const serverError = ref('')
+const error = computed(() => serverError.value || (errorKey.value ? t(errorKey.value) : ''))
 const loading = ref(false)
 const year = new Date().getFullYear()
 
 async function handleLogin() {
-  error.value = ''
+  errorKey.value = ''
+  serverError.value = ''
   if (!username.value || !password.value) {
-    error.value = '请输入用户名和密码'
+    errorKey.value = 'login.view.credentialsRequired'
     return
   }
   loading.value = true
@@ -124,7 +129,7 @@ async function handleLogin() {
       totpCode: totpCode.value || undefined
     })
     if (result.mustSetupTotp) {
-      toast.warning('您的角色要求绑定双因子认证（TOTP），请前往「个人资料」完成绑定')
+      toast.warning(t('login.view.totpSetupRequired'))
     }
     router.push('/workbench')
   } catch (err) {
@@ -133,12 +138,12 @@ async function handleLogin() {
       totpRequired.value = true
     }
     if (err.response?.data?.message) {
-      error.value = err.response.data.message
+      serverError.value = err.response.data.message
     } else if (err.response) {
-      error.value = '登录失败，请检查用户名和密码'
+      errorKey.value = 'login.view.failed'
     } else {
       // 无响应 = 后端不可达（未启动/重启初始化中），不要误导为密码错误
-      error.value = '无法连接后端服务，请确认服务已启动（bash ltcmate.sh status）后重试'
+      errorKey.value = 'login.view.serviceUnavailable'
     }
   } finally {
     loading.value = false

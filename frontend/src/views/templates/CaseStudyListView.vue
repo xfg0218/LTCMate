@@ -14,20 +14,20 @@
 
     <div class="filter-row">
       <select class="form-input" v-model="filterIndustry" style="width:150px">
-        <option value="">全部行业</option>
-        <option value="finance">金融</option><option value="government">政务</option>
-        <option value="healthcare">医疗</option><option value="education">教育</option>
-        <option value="manufacturing">制造</option><option value="retail">零售</option>
-        <option value="other">其他</option>
+        <option value="">{{ $t('caseStudy.ui.allIndustries') }}</option>
+        <option value="finance">{{ $t('caseStudy.ui.finance') }}</option><option value="government">{{ $t('caseStudy.ui.government') }}</option>
+        <option value="healthcare">{{ $t('caseStudy.ui.healthcare') }}</option><option value="education">{{ $t('caseStudy.ui.education') }}</option>
+        <option value="manufacturing">{{ $t('caseStudy.ui.manufacturing') }}</option><option value="retail">{{ $t('caseStudy.ui.retail') }}</option>
+        <option value="other">{{ $t('common.other') }}</option>
       </select>
       <select class="form-input" v-model="filterType" style="width:150px;margin-left:8px">
-        <option value="">全部类型</option>
-        <option value="success">成功案例</option><option value="failure">失败教训</option>
-        <option value="innovation">创新实践</option>
+        <option value="">{{ $t('caseStudy.ui.allTypes') }}</option>
+        <option value="success">{{ $t('caseStudy.success') }}</option><option value="failure">{{ $t('caseStudy.failure') }}</option>
+        <option value="innovation">{{ $t('caseStudy.innovation') }}</option>
       </select>
     </div>
 
-    <div v-if="loading" class="loading">加载中...</div>
+    <div v-if="loading" class="loading">{{ $t('common.loading') }}</div>
 
     <div v-else class="case-grid">
       <div v-for="c in filteredCases" :key="c.id" class="case-card" @click="selected = selected?.id === c.id ? null : c">
@@ -35,7 +35,7 @@
           <span class="case-title">{{ c.title }}</span>
           <div class="case-badges">
             <span class="badge" :class="typeBadge(c.caseType)">{{ typeLabel(c.caseType) }}</span>
-            <span class="badge badge-default">{{ c.industry || '-' }}</span>
+            <span class="badge badge-default">{{ industryLabel(c.industry) }}</span>
           </div>
         </div>
         <div class="case-meta">{{ c.customerName || '-' }} | {{ c.projectName || '-' }} | {{ c.year || '-' }}</div>
@@ -43,52 +43,52 @@
 
         <!-- Expand -->
         <div v-if="selected?.id === c.id" class="case-detail">
-          <div class="case-section"><strong>背景：</strong>{{ c.background || '-' }}</div>
-          <div class="case-section"><strong>挑战：</strong>{{ c.challenge || '-' }}</div>
-          <div class="case-section"><strong>方案：</strong>{{ c.solution || '-' }}</div>
-          <div class="case-section"><strong>成果：</strong>{{ c.result || '-' }}</div>
-          <div class="case-section"><strong>关键经验：</strong>{{ c.keyTakeaways || '-' }}</div>
+          <div class="case-section"><strong>{{ $t('caseStudy.ui.background') }}: </strong>{{ c.background || '-' }}</div>
+          <div class="case-section"><strong>{{ $t('caseStudy.ui.challenge') }}: </strong>{{ c.challenge || '-' }}</div>
+          <div class="case-section"><strong>{{ $t('caseStudy.ui.proposal') }}: </strong>{{ c.solution || '-' }}</div>
+          <div class="case-section"><strong>{{ $t('caseStudy.ui.result') }}: </strong>{{ c.result || '-' }}</div>
+          <div class="case-section"><strong>{{ $t('caseStudy.keyLearnings') }}: </strong>{{ c.keyTakeaways || '-' }}</div>
           <div class="case-actions">
             <button class="btn-ghost btn-sm" @click.stop="openEdit(c)">{{ $t('common.edit') }}</button>
             <button class="btn-ghost btn-sm" @click.stop="handleDelete(c.id)">{{ $t('common.delete') }}</button>
           </div>
         </div>
       </div>
-      <div v-if="!filteredCases.length" class="empty-state">暂无案例</div>
+      <div v-if="!filteredCases.length" class="empty-state">{{ $t('caseStudy.noData') }}</div>
     </div>
 
     <!-- Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal" style="max-width:640px">
-        <div class="modal-header"><h2>{{ editing ? '编辑案例' : '新建案例' }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
+        <div class="modal-header"><h2>{{ editing ? $t('caseStudy.edit') : $t('caseStudy.create') }}</h2><button class="btn-ghost" @click="showModal = false">✕</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>案例标题 *</label><input class="form-input" v-model="form.title" /></div>
+          <div class="form-group"><label>{{ $t('caseStudy.name') }} *</label><input class="form-input" v-model="form.title" /></div>
           <div class="form-grid2">
-            <div class="form-group"><label>行业</label>
+            <div class="form-group"><label>{{ $t('caseStudy.industry') }}</label>
               <select class="form-input" v-model="form.industry">
-                <option value="finance">金融</option><option value="government">政务</option><option value="healthcare">医疗</option>
-                <option value="education">教育</option><option value="manufacturing">制造</option><option value="retail">零售</option><option value="other">其他</option>
+                <option value="finance">{{ $t('caseStudy.ui.finance') }}</option><option value="government">{{ $t('caseStudy.ui.government') }}</option><option value="healthcare">{{ $t('caseStudy.ui.healthcare') }}</option>
+                <option value="education">{{ $t('caseStudy.ui.education') }}</option><option value="manufacturing">{{ $t('caseStudy.ui.manufacturing') }}</option><option value="retail">{{ $t('caseStudy.ui.retail') }}</option><option value="other">{{ $t('common.other') }}</option>
               </select>
             </div>
-            <div class="form-group"><label>案例类型</label>
+            <div class="form-group"><label>{{ $t('caseStudy.ui.type') }}</label>
               <select class="form-input" v-model="form.caseType">
-                <option value="success">成功案例</option><option value="failure">失败教训</option><option value="innovation">创新实践</option>
+                <option value="success">{{ $t('caseStudy.success') }}</option><option value="failure">{{ $t('caseStudy.failure') }}</option><option value="innovation">{{ $t('caseStudy.innovation') }}</option>
               </select>
             </div>
-            <div class="form-group"><label>客户名称</label><input class="form-input" v-model="form.customerName" /></div>
-            <div class="form-group"><label>项目名称</label><input class="form-input" v-model="form.projectName" /></div>
-            <div class="form-group"><label>年份</label><input class="form-input" type="number" v-model="form.year" /></div>
+            <div class="form-group"><label>{{ $t('caseStudy.ui.customerName') }}</label><input class="form-input" v-model="form.customerName" /></div>
+            <div class="form-group"><label>{{ $t('caseStudy.ui.projectName') }}</label><input class="form-input" v-model="form.projectName" /></div>
+            <div class="form-group"><label>{{ $t('caseStudy.ui.year') }}</label><input class="form-input" type="number" v-model="form.year" /></div>
           </div>
-          <div class="form-group"><label>摘要</label><textarea class="form-input" v-model="form.summary" rows="2"></textarea></div>
-          <div class="form-group"><label>背景</label><textarea class="form-input" v-model="form.background" rows="2"></textarea></div>
-          <div class="form-group"><label>挑战</label><textarea class="form-input" v-model="form.challenge" rows="2"></textarea></div>
-          <div class="form-group"><label>解决方案</label><textarea class="form-input" v-model="form.solution" rows="3"></textarea></div>
-          <div class="form-group"><label>成果</label><textarea class="form-input" v-model="form.result" rows="2"></textarea></div>
-          <div class="form-group"><label>关键经验</label><textarea class="form-input" v-model="form.keyTakeaways" rows="2"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.ui.summary') }}</label><textarea class="form-input" v-model="form.summary" rows="2"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.ui.background') }}</label><textarea class="form-input" v-model="form.background" rows="2"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.ui.challenge') }}</label><textarea class="form-input" v-model="form.challenge" rows="2"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.solution') }}</label><textarea class="form-input" v-model="form.solution" rows="3"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.ui.result') }}</label><textarea class="form-input" v-model="form.result" rows="2"></textarea></div>
+          <div class="form-group"><label>{{ $t('caseStudy.keyLearnings') }}</label><textarea class="form-input" v-model="form.keyTakeaways" rows="2"></textarea></div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" @click="showModal = false">取消</button>
-          <button class="btn btn-primary" @click="handleSave">保存</button>
+          <button class="btn btn-ghost" @click="showModal = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="handleSave">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -98,7 +98,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const store = useDataStore()
 const cases = ref([])
 const loading = ref(false)
@@ -118,8 +120,11 @@ const filteredCases = computed(() => {
   return list
 })
 
-function typeLabel(t) { return { success: '成功案例', failure: '失败教训', innovation: '创新实践' }[t] || t }
-function typeBadge(t) { return { success: 'badge-success', failure: 'badge-danger', innovation: 'badge-info' }[t] || 'badge-default' }
+function typeLabel(type) { return { success: t('caseStudy.success'), failure: t('caseStudy.failure'), innovation: t('caseStudy.innovation') }[type] || type }
+function typeBadge(type) { return { success: 'badge-success', failure: 'badge-danger', innovation: 'badge-info' }[type] || 'badge-default' }
+function industryLabel(industry) {
+  return { finance: t('caseStudy.ui.finance'), government: t('caseStudy.ui.government'), healthcare: t('caseStudy.ui.healthcare'), education: t('caseStudy.ui.education'), manufacturing: t('caseStudy.ui.manufacturing'), retail: t('caseStudy.ui.retail'), other: t('common.other') }[industry] || industry || '-'
+}
 
 function openCreate() { editing.value = false; form.value = { caseType: 'success', year: new Date().getFullYear() }; showModal.value = true }
 function openEdit(c) { editing.value = true; form.value = { ...c }; showModal.value = true }
@@ -133,7 +138,7 @@ async function handleSave() {
 }
 
 async function handleDelete(id) {
-  if (!confirm('确认删除？')) return
+  if (!confirm(t('common.confirmDelete'))) return
   await store.deleteCaseStudy(id)
   await load()
 }
@@ -146,8 +151,8 @@ onMounted(async () => { loading.value = true; await load(); loading.value = fals
 async function handleAIGenerateCase() {
   try {
     const result = await store.aiGenerateCase(null)
-    if (result) { await load(); alert('AI 案例生成成功') }
-  } catch (e) { alert('AI 案例生成失败') }
+    if (result) { await load(); alert(t('caseStudy.ui.aiGenerated')) }
+  } catch (e) { alert(t('caseStudy.ui.aiGenerateFailed')) }
 }
 </script>
 

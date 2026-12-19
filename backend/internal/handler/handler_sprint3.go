@@ -215,11 +215,11 @@ func (h *Handler) onProjectInitiationApproved(approval *model.Approval, user *mo
 	}
 	// 既有章程记录（#336）同步置 approved，避免章程与项目状态脱节
 	if init, err := h.repo.GetProjectInitiation(p.ID); err == nil && init != nil && (init.Status == "draft" || init.Status == "submitted") {
-		h.repo.UpdateProjectInitiation(init.ID, map[string]interface{}{
+		h.repo.UpdateProjectInitiation(p.ID, map[string]interface{}{
 			"status": "approved", "approved_by": user.ID, "approved_at": time.Now().Format(time.RFC3339),
 		})
 	}
-	h.notifyUser(p.ProjectManager, "project", "P1", "立项审批已通过",
+	h.notifyUser(h.repo.ResolveProjectManagerUserID(p.ProjectManager), "project", "P1", "立项审批已通过",
 		fmt.Sprintf("项目「%s」立项审批通过，请制定项目计划", p.Name),
 		fmt.Sprintf("/projects/%s", p.ID), p.ID, "project")
 	h.repo.CreateActivity(model.Activity{

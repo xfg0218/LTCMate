@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api } from './app'
+import { api, unwrapResponse, buildQueryString } from '@/api'
 
 export const useDataStore = defineStore('data', {
   state: () => ({
@@ -22,7 +22,9 @@ export const useDataStore = defineStore('data', {
     orders: [],
     supportTickets: [],
     renewalOpportunities: [],
-    loaded: false
+    loaded: false,
+    // H3-2：按实体记录加载状态，支撑「按视图拉取」与「写后局部刷新」。
+    loadedKeys: {}
   }),
   getters: {
     getCustomerById: (state) => (id) => state.customers.find((c) => c.id === id),
@@ -47,32 +49,50 @@ export const useDataStore = defineStore('data', {
     }
   },
   actions: {
-    async fetchAll() {
-      // Use individual try-catch for resilience: one endpoint failure
-      // should not block other data from loading
-      const fetch = async (key, url) => {
+    // H3-2：实体 → 端点映射。fetchAll 与 ensure/refresh 共用此单一数据源。
+    _entityEndpoints() {
+      return {
+        leads: '/leads',
+        customers: '/customers',
+        opportunities: '/opportunities',
+        contracts: '/contracts',
+        todos: '/todos',
+        activities: '/activities',
+        approvals: '/approvals',
+        opportunityStages: '/opportunity-stages',
+        leadSources: '/lead-sources',
+        leadStages: '/lead-stages'
+      }
+    },
+    // 仅拉取尚未加载的实体，供视图按需声明依赖（替代一次性 fetchAll）。
+    async ensure(keys) {
+      const need = (keys || []).filter((k) => !this.loadedKeys[k])
+      await this._loadKeys(need)
+    },
+    // 强制重拉指定实体（写后局部刷新，避免全量 refetch）。
+    async refresh(keys) {
+      await this._loadKeys(keys || [])
+    },
+    async _loadKeys(keys) {
+      if (!keys.length) return
+      const map = this._entityEndpoints()
+      // 单实体失败不阻塞其他实体（保留既有数据）。
+      await Promise.all(keys.map(async (k) => {
+        const url = map[k]
+        if (!url) return
         try {
           const res = await api.get(url)
-          this[key] = this._unwrap(res)
+          this[k] = this._unwrap(res)
+          this.loadedKeys[k] = true
         } catch (e) {
           console.warn(`[data] Failed to fetch ${url}:`, e.message || e)
-          // Keep existing data if available, fallback to empty array
         }
-      }
-
-      await Promise.all([
-        fetch('leads', '/leads'),
-        fetch('customers', '/customers'),
-        fetch('opportunities', '/opportunities'),
-        fetch('contracts', '/contracts'),
-        fetch('todos', '/todos'),
-        fetch('activities', '/activities'),
-        fetch('approvals', '/approvals'),
-        fetch('opportunityStages', '/opportunity-stages'),
-        fetch('leadSources', '/lead-sources'),
-        fetch('leadStages', '/lead-stages'),
-      ])
-      this.loaded = true
+      }))
+      this.loaded = Object.keys(map).every((k) => this.loadedKeys[k])
+    },
+    async fetchAll() {
+      // 兼容旧调用：等价于 ensure(全部实体)。新代码应改用 ensure(所需实体)。
+      await this.ensure(Object.keys(this._entityEndpoints()))
     },
     async fetchCustomers() {
       const res = await api.get('/customers')
@@ -89,15 +109,17 @@ export const useDataStore = defineStore('data', {
     async fetchTodos() {
       const res = await api.get('/todos')
       this.todos = this._unwrap(res)
+      return this.todos
     },
     async fetchActivities() {
       const res = await api.get('/activities')
       this.activities = this._unwrap(res)
+      return this.activities
     },
     async fetchApprovals(status = '') {
-      const params = status ? `?status=${status}` : ''
-      const res = await api.get(`/approvals${params}`)
+      const res = await api.get(`/approvals${buildQueryString({ status })}`)
       this.approvals = this._unwrap(res)
+      return this.approvals
     },
 
     async fetchLeadSources() {
@@ -1138,6 +1160,16 @@ export const useDataStore = defineStore('data', {
       const res = await api.get(`/projects/${projectId}/issues`)
       return this._unwrap(res)
     },
+    // PL2: 风险升级为问题
+    async escalateRiskToIssue(projectId, riskId, payload = {}) {
+      const res = await api.post(`/projects/${projectId}/risks/${riskId}/escalate`, payload)
+      return this._unwrap(res)
+    },
+    // PL2: 问题关联行动项
+    async fetchIssueActionItems(projectId, issueId) {
+      const res = await api.get(`/projects/${projectId}/issues/${issueId}/action-items`)
+      return this._unwrap(res)
+    },
     async fetchProjectDeliverables(projectId) {
       const res = await api.get(`/projects/${projectId}/deliverables`)
       return this._unwrap(res)
@@ -1363,6 +1395,16 @@ export const useDataStore = defineStore('data', {
       await api.post(`/weekly-reports/${reportId}/submit`)
     },
 
+    // ── 5 分钟周更新四问表（缺口 #3）──
+    async fetchWeeklyUpdate(projectId) {
+      const res = await api.get(`/projects/${projectId}/weekly-update`)
+      return this._unwrap(res)
+    },
+    async saveWeeklyUpdate(projectId, payload) {
+      const res = await api.put(`/projects/${projectId}/weekly-update`, payload)
+      return this._unwrap(res)
+    },
+
     // ── Monthly Reports (PRAC-02) ──
     async fetchMonthlyReports(projectId) {
       const res = await api.get(`/projects/${projectId}/monthly-reports`)
@@ -1415,6 +1457,11 @@ export const useDataStore = defineStore('data', {
       const res = await api.post(`/meetings/${meetingId}/action-items`, payload)
       return this._unwrap(res)
     },
+    // PL2: 项目级创建行动项（可关联问题，不依赖会议）
+    async createProjectActionItem(projectId, payload) {
+      const res = await api.post(`/projects/${projectId}/action-items`, payload)
+      return this._unwrap(res)
+    },
     async updateActionItem(itemId, payload) {
       await api.put(`/action-items/${itemId}`, payload)
     },
@@ -1458,56 +1505,10 @@ export const useDataStore = defineStore('data', {
       await api.delete(`/communication-records/${recordId}`)
     },
 
-    // ── Cost Budgets (PRAC-09) ──
-    async fetchCostBudgets(projectId) {
-      const res = await api.get(`/projects/${projectId}/cost-budgets`)
-      return this._unwrap(res)
-    },
-    async createCostBudget(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/cost-budgets`, payload)
-      return this._unwrap(res)
-    },
-    async updateCostBudget(budgetId, payload) {
-      await api.put(`/cost-budgets/${budgetId}`, payload)
-    },
-    async deleteCostBudget(budgetId) {
-      await api.delete(`/cost-budgets/${budgetId}`)
-    },
-
-    // ── Cost Entries (PRAC-09) ──
-    async fetchCostEntries(projectId) {
-      const res = await api.get(`/projects/${projectId}/cost-entries`)
-      return this._unwrap(res)
-    },
-    async createCostEntry(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/cost-entries`, payload)
-      return this._unwrap(res)
-    },
-    async updateCostEntry(entryId, payload) {
-      await api.put(`/cost-entries/${entryId}`, payload)
-    },
-    async deleteCostEntry(entryId) {
-      await api.delete(`/cost-entries/${entryId}`)
-    },
+    // ── EVM 挣值分析 (PRAC-09) — 成本录入端点已下线，仅保留计算展示 ──
     async fetchEVM(projectId) {
       const res = await api.get(`/projects/${projectId}/evm`)
       return this._unwrap(res)
-    },
-
-    // ── Quality Checklists (PRAC-08) ──
-    async fetchQualityChecklists(projectId) {
-      const res = await api.get(`/projects/${projectId}/quality-checklists`)
-      return this._unwrap(res)
-    },
-    async createQualityChecklist(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/quality-checklists`, payload)
-      return this._unwrap(res)
-    },
-    async updateQualityChecklist(checklistId, payload) {
-      await api.put(`/quality-checklists/${checklistId}`, payload)
-    },
-    async deleteQualityChecklist(checklistId) {
-      await api.delete(`/quality-checklists/${checklistId}`)
     },
 
     // ── Stage Gate Checks (PRAC-08) ──
@@ -1596,62 +1597,6 @@ export const useDataStore = defineStore('data', {
       await api.delete(`/implementation-tasks/${taskId}`)
     },
 
-    // ── Resource Allocations (PRAC-12) ──
-    async fetchResourceAllocations(projectId) {
-      const res = await api.get(`/projects/${projectId}/resource-allocations`)
-      return this._unwrap(res)
-    },
-    async createResourceAllocation(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/resource-allocations`, payload)
-      return this._unwrap(res)
-    },
-    async updateResourceAllocation(allocId, payload) {
-      await api.put(`/resource-allocations/${allocId}`, payload)
-    },
-    async deleteResourceAllocation(allocId) {
-      await api.delete(`/resource-allocations/${allocId}`)
-    },
-    async fetchResourceUtilization(userId) {
-      const res = await api.get(`/users/${userId}/resource-utilization`)
-      return this._unwrap(res)
-    },
-
-    // ── Resource Calendars (PRAC-12) ──
-    async fetchResourceCalendar(userId) {
-      const res = await api.get(`/users/${userId}/resource-calendar`)
-      return this._unwrap(res)
-    },
-    async createResourceCalendar(userId, payload) {
-      const res = await api.post(`/users/${userId}/resource-calendar`, payload)
-      return this._unwrap(res)
-    },
-    async updateResourceCalendar(calId, payload) {
-      await api.put(`/resource-calendar/${calId}`, payload)
-    },
-    async deleteResourceCalendar(calId) {
-      await api.delete(`/resource-calendar/${calId}`)
-    },
-
-    // ── Skill Matrices (PRAC-12) ──
-    async fetchSkillMatrix(userId) {
-      const res = await api.get(`/users/${userId}/skills`)
-      return this._unwrap(res)
-    },
-    async fetchSkillsByCategory(category) {
-      const res = await api.get(`/skills/category/${category}`)
-      return this._unwrap(res)
-    },
-    async createSkill(userId, payload) {
-      const res = await api.post(`/users/${userId}/skills`, payload)
-      return this._unwrap(res)
-    },
-    async updateSkill(skillId, payload) {
-      await api.put(`/skills/${skillId}`, payload)
-    },
-    async deleteSkill(skillId) {
-      await api.delete(`/skills/${skillId}`)
-    },
-
     // ── Document Templates (PRAC-10) ──
     async fetchDocumentTemplates() {
       const res = await api.get('/document-templates')
@@ -1698,22 +1643,6 @@ export const useDataStore = defineStore('data', {
     },
     async deleteLessonsLearned(lessonId) {
       await api.delete(`/lessons-learned/${lessonId}`)
-    },
-
-    // ── Performance Reviews ──
-    async fetchPerformanceReviews(projectId) {
-      const res = await api.get(`/projects/${projectId}/performance-reviews`)
-      return this._unwrap(res)
-    },
-    async createPerformanceReview(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/performance-reviews`, payload)
-      return this._unwrap(res)
-    },
-    async updatePerformanceReview(reviewId, payload) {
-      await api.put(`/performance-reviews/${reviewId}`, payload)
-    },
-    async deletePerformanceReview(reviewId) {
-      await api.delete(`/performance-reviews/${reviewId}`)
     },
 
     // ── Product Catalog ──
@@ -1773,11 +1702,18 @@ export const useDataStore = defineStore('data', {
     async updateProjectInitiation(projectId, payload) { await api.put(`/projects/${projectId}/initiation`, payload) },
     async submitProjectInitiation(projectId) { await api.post(`/projects/${projectId}/initiation/submit`) },
     async approveProjectInitiation(projectId, comment) { await api.post(`/projects/${projectId}/initiation/approve`, { comment }) },
+    // #1 立项状态审批流（区别于上方章程实体 CRUD）：draft/initiation_rejected → pending_initiation，
+    // 审批中心通过后由后端推进 initiated 并同步章程。
+    async submitProjectInitiationApproval(projectId) {
+      const res = await api.post(`/projects/${projectId}/initiation-approval`)
+      await this.fetchProjects()
+      return this._unwrap(res)
+    },
 
     // ── P3: 通知与消息系统 ──
     async fetchNotifications(params = {}) {
-      const q = new URLSearchParams(params).toString()
-      const res = await api.get(`/notifications?${q}`); return this._unwrap(res)
+      const res = await api.get(`/notifications${buildQueryString(params)}`)
+      return this._unwrap(res)
     },
     async fetchUnreadCount() { const res = await api.get('/notifications/unread-count'); return this._unwrap(res) },
     async markNotificationRead(notifId) { await api.put(`/notifications/${notifId}/read`) },
@@ -2065,27 +2001,6 @@ export const useDataStore = defineStore('data', {
       const res = await api.post(`/closures/${id}/approve`)
       return this._unwrap(res)
     },
-    async fetchTimeEntries(projectId) {
-      const res = await api.get(`/projects/${projectId}/time-entries`)
-      return this._unwrap(res)
-    },
-    async createTimeEntry(projectId, payload) {
-      const res = await api.post(`/projects/${projectId}/time-entries`, payload)
-      return this._unwrap(res)
-    },
-    async updateTimeEntry(id, payload) {
-      await api.put(`/time-entries/${id}`, payload)
-    },
-    async deleteTimeEntry(id) {
-      await api.delete(`/time-entries/${id}`)
-    },
-    async approveTimeEntry(id, status) {
-      await api.post(`/time-entries/${id}/approve`, { status })
-    },
-    async fetchTimeSummary(projectId) {
-      const res = await api.get(`/projects/${projectId}/time-summary`)
-      return this._unwrap(res)
-    },
     async fetchProcurements(projectId) {
       const res = await api.get(`/projects/${projectId}/procurements`)
       return this._unwrap(res)
@@ -2263,15 +2178,8 @@ export const useDataStore = defineStore('data', {
     },
 
     _unwrap(res) {
-      const body = res.data
-      // Standard envelope: { code, message, data }
-      if (body && typeof body === 'object' && !Array.isArray(body) && 'code' in body) {
-        if (body.data !== undefined && body.data !== null) return body.data
-        return []
-      }
-      // Bare array or value
-      if (body === null || body === undefined) return []
-      return body
+      // 兼容旧 store 将空数据视为空列表，其余契约由客户端统一处理。
+      return unwrapResponse(res) ?? []
     }
   }
 })

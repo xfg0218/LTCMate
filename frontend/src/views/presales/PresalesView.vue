@@ -2,17 +2,17 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">售前支持</h1>
-        <p class="page-subtitle">需求调研 · 方案设计 · 产品演示 · POC验证 · 技术交流（事项 #122-#176）</p>
+        <h1 class="page-title">{{ $t('presales.title') }}</h1>
+        <p class="page-subtitle">{{ $t('presales.subtitle', { from: 122, to: 176 }) }}</p>
       </div>
       <div class="page-actions">
         <select class="form-input" v-model="oppFilter" style="min-width:260px;">
-          <option value="">全部商机</option>
+          <option value="">{{ $t('presales.allOpp') }}</option>
           <option v-for="opp in dataStore.opportunities" :key="opp.id" :value="opp.id">
             {{ opp.customerName || '—' }} — {{ opp.name }}
           </option>
         </select>
-        <button class="btn btn-outline btn-sm" :disabled="!oppFilter" :title="oppFilter ? '生成演示用脱敏数据（#157）' : '请先选择商机'" @click="openMaskedPreview">数据脱敏预览</button>
+        <button class="btn btn-outline btn-sm" :disabled="!oppFilter" :title="oppFilter ? $t('presales.maskedTip') : $t('presales.selectOppFirst')" @click="openMaskedPreview">{{ $t('presales.maskedPreview') }}</button>
       </div>
     </div>
 
@@ -23,19 +23,19 @@
       </button>
     </div>
 
-    <LoadingSpinner v-if="loading" text="加载中..." />
+    <LoadingSpinner v-if="loading" :text="$t('common.loading')" />
 
     <!-- ══ 调研任务 + 调研记录 ══ -->
     <template v-else-if="activeTab === 'research'">
       <div class="section-head">
-        <h3 class="section-title">调研任务单</h3>
-        <button class="btn btn-primary btn-sm" @click="openResearchTaskModal()">+ 新建调研任务</button>
+        <h3 class="section-title">{{ $t('presales.research.taskSection') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openResearchTaskModal()">{{ $t('presales.research.addTask') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>标题</th><th>商机</th><th>调研方式</th><th>计划时间</th><th>负责人</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.label.title') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.research.method') }}</th><th>{{ $t('presales.research.plannedTime') }}</th><th>{{ $t('presales.label.assignee') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="researchTasks.length === 0"><td colspan="7" class="empty-cell">暂无调研任务</td></tr>
+            <tr v-if="researchTasks.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.research.noTasks') }}</td></tr>
             <tr v-for="rt in researchTasks" :key="rt.id">
               <td><span class="table-link" @click="openResearchTaskModal(rt)">{{ rt.title }}</span></td>
               <td>{{ oppName(rt.opportunityId) }}</td>
@@ -53,24 +53,24 @@
       </div>
 
       <div class="section-head" style="margin-top:28px;">
-        <h3 class="section-title">调研 / 访谈记录</h3>
-        <button class="btn btn-primary btn-sm" @click="openResearchRecordModal()">+ 新建调研记录</button>
+        <h3 class="section-title">{{ $t('presales.research.recordSection') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openResearchRecordModal()">{{ $t('presales.research.addRecord') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>标题</th><th>商机</th><th>类型</th><th>对象层级</th><th>关键需求</th><th>调研时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.label.title') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.type') }}</th><th>{{ $t('presales.research.targetLevel') }}</th><th>{{ $t('presales.research.keyReq') }}</th><th>{{ $t('presales.research.researchTime') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="researchRecords.length === 0"><td colspan="7" class="empty-cell">暂无调研记录</td></tr>
+            <tr v-if="researchRecords.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.research.noRecords') }}</td></tr>
             <tr v-for="rr in researchRecords" :key="rr.id">
-              <td><span class="table-link" @click="openResearchRecordModal(rr)">{{ rr.title || '(未命名)' }}</span></td>
+              <td><span class="table-link" @click="openResearchRecordModal(rr)">{{ rr.title || $t('presales.unnamed') }}</span></td>
               <td>{{ oppName(rr.opportunityId) }}</td>
               <td>{{ researchTypeLabel(rr.recordType) }}</td>
               <td>{{ roleLabel(rr.intervieweeRole) }}</td>
               <td><span class="tag" v-for="(k, i) in (rr.keyRequirements || []).slice(0, 2)" :key="i">{{ k }}</span><span v-if="(rr.keyRequirements || []).length > 2" class="tag">+{{ rr.keyRequirements.length - 2 }}</span></td>
               <td>{{ rr.researchedAt || '—' }}</td>
               <td class="row-actions" @click.stop>
-                <button v-if="rr.recordingFile && rr.transcribeStatus !== 'done'" class="btn-ghost btn-sm" @click="transcribeRecord(rr)">转写</button>
-                <button v-if="rr.transcript" class="btn-ghost btn-sm" @click="viewTranscript(rr)">转写稿</button>
+                <button v-if="rr.recordingFile && rr.transcribeStatus !== 'done'" class="btn-ghost btn-sm" @click="transcribeRecord(rr)">{{ $t('presales.research.transcribe') }}</button>
+                <button v-if="rr.transcript" class="btn-ghost btn-sm" @click="viewTranscript(rr)">{{ $t('presales.research.transcript') }}</button>
                 <button class="btn-ghost btn-sm" @click="openResearchRecordModal(rr)">✎</button>
                 <button class="btn-ghost btn-sm" @click="removeResearchRecord(rr)">✕</button>
               </td>
@@ -88,28 +88,28 @@
     <!-- ══ 方案库 ══ -->
     <template v-else-if="activeTab === 'solutions'">
       <div class="section-head">
-        <h3 class="section-title">方案文档</h3>
-        <button class="btn btn-primary btn-sm" @click="openSolutionModal()">+ 新建方案</button>
+        <h3 class="section-title">{{ $t('presales.solutions.section') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openSolutionModal()">{{ $t('presales.solutions.add') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>方案标题</th><th>商机</th><th>类型</th><th>版本</th><th>评审</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.solutions.solTitle') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.type') }}</th><th>{{ $t('presales.label.version') }}</th><th>{{ $t('presales.label.review') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="solutions.length === 0"><td colspan="7" class="empty-cell">暂无方案</td></tr>
+            <tr v-if="solutions.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.solutions.noData') }}</td></tr>
             <tr v-for="s in solutions" :key="s.id">
               <td><span class="table-link" @click="openSolutionModal(s)">{{ s.title }}</span></td>
               <td>{{ oppName(s.opportunityId) }}</td>
               <td>{{ solutionTypeLabel(s.solutionType) }}</td>
               <td>{{ s.version }}</td>
               <td>
-                <span v-if="(s.reviews || []).length === 0" class="text-dim">未评审</span>
-                <span v-else class="tag">{{ (s.reviews || []).length }} 次评审</span>
+                <span v-if="(s.reviews || []).length === 0" class="text-dim">{{ $t('presales.opt.notReviewed') }}</span>
+                <span v-else class="tag">{{ $t('presales.opt.reviewTimes', { count: (s.reviews || []).length }) }}</span>
               </td>
               <td><span class="status-pill" :class="'st-' + s.status">{{ solutionStatusLabel(s.status) }}</span></td>
               <td class="row-actions" @click.stop>
-                <button class="btn-ghost btn-sm" @click="openReviewModal(s)">评审</button>
+                <button class="btn-ghost btn-sm" @click="openReviewModal(s)">{{ $t('presales.label.review') }}</button>
                 <button class="btn-ghost btn-sm" @click="generatePPT(s)">PPT</button>
-                <button v-if="s.status === 'approved'" class="btn-ghost btn-sm" @click="sendSolution(s)">发送客户</button>
+                <button v-if="s.status === 'approved'" class="btn-ghost btn-sm" @click="sendSolution(s)">{{ $t('presales.solutions.sendCustomer') }}</button>
                 <button class="btn-ghost btn-sm" @click="openSolutionModal(s)">✎</button>
                 <button class="btn-ghost btn-sm" @click="removeSolution(s)">✕</button>
               </td>
@@ -122,30 +122,30 @@
     <!-- ══ 产品演示 ══ -->
     <template v-else-if="activeTab === 'demos'">
       <div class="section-head">
-        <h3 class="section-title">产品演示</h3>
-        <button class="btn btn-primary btn-sm" @click="openDemoModal()">+ 新建演示</button>
+        <h3 class="section-title">{{ $t('presales.demos.section') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openDemoModal()">{{ $t('presales.demos.add') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>演示标题</th><th>商机</th><th>类型</th><th>演示时间</th><th>彩排</th><th>环境</th><th>反馈</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.demos.demoTitle') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.type') }}</th><th>{{ $t('presales.demos.demoTime') }}</th><th>{{ $t('presales.demos.rehearsal') }}</th><th>{{ $t('presales.label.environment') }}</th><th>{{ $t('presales.label.feedback') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="demos.length === 0"><td colspan="9" class="empty-cell">暂无演示安排</td></tr>
+            <tr v-if="demos.length === 0"><td colspan="9" class="empty-cell">{{ $t('presales.demos.noData') }}</td></tr>
             <tr v-for="d in demos" :key="d.id">
               <td><span class="table-link" @click="openDemoModal(d)">{{ d.title }}</span></td>
               <td>{{ oppName(d.opportunityId) }}</td>
-              <td>{{ d.demoType === 'second' ? '二次演示' : '首次演示' }}</td>
+              <td>{{ d.demoType === 'second' ? $t('presales.opt.secondDemo') : $t('presales.opt.firstDemo') }}</td>
               <td>{{ d.scheduledAt || '—' }}</td>
-              <td>{{ d.rehearsed ? '✓ 已彩排' : '未彩排' }}</td>
+              <td>{{ d.rehearsed ? $t('presales.opt.rehearsed') : $t('presales.opt.notRehearsed') }}</td>
               <td>
-                <span v-if="d.envStatus === 'running'" class="status-pill st-in_progress" :title="`到期 ${d.envExpireAt || '—'}`">运行中</span>
-                <span v-else-if="d.envStatus === 'recycled'" class="status-pill st-cancelled">已回收</span>
-                <span v-else class="text-dim">未部署</span>
+                <span v-if="d.envStatus === 'running'" class="status-pill st-in_progress" :title="$t('presales.env.expireAt', { date: d.envExpireAt || '—' })">{{ $t('presales.opt.running') }}</span>
+                <span v-else-if="d.envStatus === 'recycled'" class="status-pill st-cancelled">{{ $t('presales.opt.recycled') }}</span>
+                <span v-else class="text-dim">{{ $t('presales.opt.notDeployed') }}</span>
               </td>
-              <td><span v-if="(d.feedbacks || []).length" class="tag">{{ d.feedbacks.length }} 条</span><span v-else class="text-dim">—</span></td>
+              <td><span v-if="(d.feedbacks || []).length" class="tag">{{ $t('presales.opt.items', { count: d.feedbacks.length }) }}</span><span v-else class="text-dim">—</span></td>
               <td><span class="status-pill" :class="'st-' + d.status">{{ demoStatusLabel(d.status) }}</span></td>
               <td class="row-actions" @click.stop>
-                <button v-if="d.envStatus !== 'running'" class="btn-ghost btn-sm" @click="deployEnv('demo', d)">一键部署</button>
-                <button v-else class="btn-ghost btn-sm" @click="recycleEnv('demo', d)">回收</button>
+                <button v-if="d.envStatus !== 'running'" class="btn-ghost btn-sm" @click="deployEnv('demo', d)">{{ $t('presales.env.deploy') }}</button>
+                <button v-else class="btn-ghost btn-sm" @click="recycleEnv('demo', d)">{{ $t('presales.env.recycle') }}</button>
                 <button class="btn-ghost btn-sm" @click="openDemoModal(d)">✎</button>
                 <button class="btn-ghost btn-sm" @click="removeDemo(d)">✕</button>
               </td>
@@ -158,35 +158,35 @@
     <!-- ══ POC 验证 ══ -->
     <template v-else-if="activeTab === 'poc'">
       <div class="section-head">
-        <h3 class="section-title">POC 验证项目</h3>
-        <button class="btn btn-primary btn-sm" @click="openPocModal()">+ 新建 POC</button>
+        <h3 class="section-title">{{ $t('presales.poc.section') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openPocModal()">{{ $t('presales.poc.add') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>POC 名称</th><th>商机</th><th>周期</th><th>成功标准</th><th>成本</th><th>环境</th><th>客户确认</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.poc.pocName') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.period') }}</th><th>{{ $t('presales.poc.successCriteria') }}</th><th>{{ $t('presales.label.cost') }}</th><th>{{ $t('presales.label.environment') }}</th><th>{{ $t('presales.poc.customerConfirm') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="pocs.length === 0"><td colspan="9" class="empty-cell">暂无 POC 项目</td></tr>
+            <tr v-if="pocs.length === 0"><td colspan="9" class="empty-cell">{{ $t('presales.poc.noData') }}</td></tr>
             <tr v-for="p in pocs" :key="p.id">
               <td><span class="table-link" @click="openPocModal(p)">{{ p.name }}</span></td>
               <td>{{ oppName(p.opportunityId) }}</td>
               <td style="font-size:12px;">{{ p.startDate || '?' }} ~ {{ p.endDate || '?' }}</td>
               <td>
-                <span v-if="(p.successCriteria || []).length" class="tag">{{ criteriaPassed(p) }}/{{ p.successCriteria.length }} 达成</span>
-                <span v-else class="text-dim">未定义</span>
+                <span v-if="(p.successCriteria || []).length" class="tag">{{ $t('presales.poc.criteriaProgress', { passed: criteriaPassed(p), total: p.successCriteria.length }) }}</span>
+                <span v-else class="text-dim">{{ $t('presales.opt.undefined') }}</span>
               </td>
               <td style="text-align:right;">¥{{ Number(p.totalCost || 0).toLocaleString() }}</td>
               <td>
-                <span v-if="p.envStatus === 'running'" class="status-pill st-in_progress" :title="`到期 ${p.envExpireAt || '—'}`">运行中</span>
-                <span v-else-if="p.envStatus === 'recycled'" class="status-pill st-cancelled">已回收</span>
-                <span v-else class="text-dim">未部署</span>
+                <span v-if="p.envStatus === 'running'" class="status-pill st-in_progress" :title="$t('presales.env.expireAt', { date: p.envExpireAt || '—' })">{{ $t('presales.opt.running') }}</span>
+                <span v-else-if="p.envStatus === 'recycled'" class="status-pill st-cancelled">{{ $t('presales.opt.recycled') }}</span>
+                <span v-else class="text-dim">{{ $t('presales.opt.notDeployed') }}</span>
               </td>
               <td>{{ confirmLabel(p.customerConfirm) }}</td>
               <td><span class="status-pill" :class="'st-' + p.status">{{ pocStatusLabel(p.status) }}</span></td>
               <td class="row-actions" @click.stop>
-                <button v-if="p.envStatus !== 'running'" class="btn-ghost btn-sm" @click="deployEnv('poc', p)">一键部署</button>
-                <button v-else class="btn-ghost btn-sm" @click="recycleEnv('poc', p)">回收</button>
-                <button class="btn-ghost btn-sm" @click="openPocDetail(p)">详情/问题</button>
-                <button v-if="p.status === 'completed' || p.status === 'in_progress'" class="btn-ghost btn-sm" @click="openConfirmModal(p)">客户确认</button>
+                <button v-if="p.envStatus !== 'running'" class="btn-ghost btn-sm" @click="deployEnv('poc', p)">{{ $t('presales.env.deploy') }}</button>
+                <button v-else class="btn-ghost btn-sm" @click="recycleEnv('poc', p)">{{ $t('presales.env.recycle') }}</button>
+                <button class="btn-ghost btn-sm" @click="openPocDetail(p)">{{ $t('presales.poc.detailIssues') }}</button>
+                <button v-if="p.status === 'completed' || p.status === 'in_progress'" class="btn-ghost btn-sm" @click="openConfirmModal(p)">{{ $t('presales.poc.customerConfirm') }}</button>
                 <button class="btn-ghost btn-sm" @click="openPocModal(p)">✎</button>
                 <button class="btn-ghost btn-sm" @click="removePoc(p)">✕</button>
               </td>
@@ -198,21 +198,21 @@
       <!-- POC 问题面板 -->
       <template v-if="pocDetail">
         <div class="section-head" style="margin-top:28px;">
-          <h3 class="section-title">「{{ pocDetail.name }}」的问题记录</h3>
-          <button class="btn btn-primary btn-sm" @click="openIssueModal()">+ 记录问题</button>
+          <h3 class="section-title">{{ $t('presales.poc.issueSection', { name: pocDetail.name }) }}</h3>
+          <button class="btn btn-primary btn-sm" @click="openIssueModal()">{{ $t('presales.poc.addIssue') }}</button>
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>问题</th><th>严重程度</th><th>处理人</th><th>状态</th><th></th></tr></thead>
+            <thead><tr><th>{{ $t('presales.poc.issue') }}</th><th>{{ $t('presales.label.severity') }}</th><th>{{ $t('presales.label.handler') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
             <tbody>
-              <tr v-if="pocIssues.length === 0"><td colspan="5" class="empty-cell">暂无问题记录</td></tr>
+              <tr v-if="pocIssues.length === 0"><td colspan="5" class="empty-cell">{{ $t('presales.poc.noIssues') }}</td></tr>
               <tr v-for="iss in pocIssues" :key="iss.id">
                 <td><span class="table-link" @click="openIssueModal(iss)">{{ iss.title }}</span></td>
                 <td><span class="status-pill" :class="'sev-' + iss.severity">{{ severityLabel(iss.severity) }}</span></td>
                 <td>{{ iss.assigneeName || '—' }}</td>
                 <td>{{ issueStatusLabel(iss.status) }}</td>
                 <td class="row-actions" @click.stop>
-                  <button v-if="iss.status !== 'resolved' && iss.status !== 'closed'" class="btn-ghost btn-sm" @click="resolveIssue(iss)">标记解决</button>
+                  <button v-if="iss.status !== 'resolved' && iss.status !== 'closed'" class="btn-ghost btn-sm" @click="resolveIssue(iss)">{{ $t('presales.poc.markResolved') }}</button>
                   <button class="btn-ghost btn-sm" @click="openIssueModal(iss)">✎</button>
                   <button class="btn-ghost btn-sm" @click="removeIssue(iss)">✕</button>
                 </td>
@@ -226,20 +226,20 @@
     <!-- ══ 技术交流 ══ -->
     <template v-else-if="activeTab === 'exchange'">
       <div class="section-head">
-        <h3 class="section-title">技术交流 / 纪要</h3>
-        <button class="btn btn-primary btn-sm" @click="openExchangeModal()">+ 新建交流记录</button>
+        <h3 class="section-title">{{ $t('presales.exchange.section') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openExchangeModal()">{{ $t('presales.exchange.add') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>主题</th><th>商机</th><th>类型</th><th>结论</th><th>待办</th><th>时间</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.label.topic') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.type') }}</th><th>{{ $t('presales.label.conclusion') }}</th><th>{{ $t('presales.label.action') }}</th><th>{{ $t('presales.label.time') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="exchanges.length === 0"><td colspan="7" class="empty-cell">暂无技术交流记录</td></tr>
+            <tr v-if="exchanges.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.exchange.noData') }}</td></tr>
             <tr v-for="ex in exchanges" :key="ex.id">
               <td><span class="table-link" @click="openExchangeModal(ex)">{{ ex.topic }}</span></td>
               <td>{{ oppName(ex.opportunityId) }}</td>
               <td>{{ exchangeTypeLabel(ex.exchangeType) }}</td>
               <td class="cell-ellipsis">{{ ex.conclusions || '—' }}</td>
-              <td><span v-if="(ex.actionItems || []).length" class="tag">{{ ex.actionItems.length }} 项</span><span v-else class="text-dim">—</span></td>
+              <td><span v-if="(ex.actionItems || []).length" class="tag">{{ $t('presales.opt.items', { count: ex.actionItems.length }) }}</span><span v-else class="text-dim">—</span></td>
               <td>{{ ex.exchangedAt || '—' }}</td>
               <td class="row-actions" @click.stop>
                 <button class="btn-ghost btn-sm" @click="openExchangeModal(ex)">✎</button>
@@ -254,23 +254,23 @@
     <!-- ══ 技术答疑 ══ -->
     <template v-else-if="activeTab === 'questions'">
       <div class="section-head">
-        <h3 class="section-title">客户疑虑与技术答疑</h3>
-        <button class="btn btn-primary btn-sm" @click="openQuestionModal()">+ 记录问题</button>
+        <h3 class="section-title">{{ $t('presales.questions.section') }}</h3>
+        <button class="btn btn-primary btn-sm" @click="openQuestionModal()">{{ $t('presales.questions.add') }}</button>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>问题</th><th>类型</th><th>商机</th><th>负责人</th><th>截止</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('presales.label.question') }}</th><th>{{ $t('presales.label.type') }}</th><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.label.assignee') }}</th><th>{{ $t('presales.questions.due') }}</th><th>{{ $t('presales.label.status') }}</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="questions.length === 0"><td colspan="7" class="empty-cell">暂无问题</td></tr>
+            <tr v-if="questions.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.questions.noData') }}</td></tr>
             <tr v-for="q in questions" :key="q.id">
               <td><span class="table-link" @click="openQuestionModal(q)">{{ q.question }}</span></td>
               <td>{{ questionTypeLabel(q.questionType) }}</td>
-              <td>{{ q.opportunityId ? oppName(q.opportunityId) : '通用' }}</td>
+              <td>{{ q.opportunityId ? oppName(q.opportunityId) : $t('presales.opt.general') }}</td>
               <td>{{ q.assigneeName || '—' }}</td>
               <td>{{ q.dueDate || '—' }}</td>
               <td><span class="status-pill" :class="'st-' + q.status">{{ questionStatusLabel(q.status) }}</span></td>
               <td class="row-actions" @click.stop>
-                <button v-if="q.status === 'open'" class="btn-ghost btn-sm" @click="openQuestionModal(q)">解答</button>
+                <button v-if="q.status === 'open'" class="btn-ghost btn-sm" @click="openQuestionModal(q)">{{ $t('presales.questions.answer') }}</button>
                 <button class="btn-ghost btn-sm" @click="removeQuestion(q)">✕</button>
               </td>
             </tr>
@@ -287,18 +287,18 @@
     <!-- ══ 工作量与成本 ══ -->
     <template v-else-if="activeTab === 'cost'">
       <div class="section-head">
-        <h3 class="section-title">售前成本归集（#172）</h3>
+        <h3 class="section-title">{{ $t('presales.cost.section') }}</h3>
         <div style="display:flex;gap:8px;align-items:center;">
-          <label class="form-label" style="margin:0;">人时单价 ¥</label>
+          <label class="form-label" style="margin:0;">{{ $t('presales.cost.hourlyRate') }}</label>
           <input class="form-input" type="number" v-model.number="hourlyRate" style="width:100px;" />
-          <button class="btn btn-outline btn-sm" @click="loadCost">刷新</button>
+          <button class="btn btn-outline btn-sm" @click="loadCost">{{ $t('presales.cost.refresh') }}</button>
         </div>
       </div>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>商机</th><th>任务数</th><th>工时记录</th><th>总工时(h)</th><th>工时成本</th><th>POC成本</th><th>售前总投入</th></tr></thead>
+          <thead><tr><th>{{ $t('presales.label.opp') }}</th><th>{{ $t('presales.cost.taskCount') }}</th><th>{{ $t('presales.cost.workEntries') }}</th><th>{{ $t('presales.cost.totalHours') }}</th><th>{{ $t('presales.cost.laborCost') }}</th><th>{{ $t('presales.cost.pocCost') }}</th><th>{{ $t('presales.cost.totalInvest') }}</th></tr></thead>
           <tbody>
-            <tr v-if="costItems.length === 0"><td colspan="7" class="empty-cell">暂无售前投入数据</td></tr>
+            <tr v-if="costItems.length === 0"><td colspan="7" class="empty-cell">{{ $t('presales.cost.noData') }}</td></tr>
             <tr v-for="ci in costItems" :key="ci.opportunityId">
               <td>{{ ci.opportunityName || ci.opportunityId }}</td>
               <td>{{ ci.taskCount }}</td>
@@ -311,7 +311,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-dim" style="margin-top:8px;font-size:12px;">工时成本 = 总工时 × 人时单价；报价成本（cost_estimations）见商机详情成本测算。</p>
+      <p class="text-dim" style="margin-top:8px;font-size:12px;">{{ $t('presales.cost.formula') }}</p>
     </template>
 
     <!-- ═══════════ 弹窗们 ═══════════ -->
@@ -319,105 +319,105 @@
       <!-- 调研任务 -->
       <div v-if="showRtModal" class="modal-overlay" @click.self="showRtModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>{{ rtForm.id ? '编辑调研任务' : '新建调研任务' }}</h3><button class="btn-ghost btn-icon" @click="showRtModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ rtForm.id ? $t('presales.modal.rtEdit') : $t('presales.modal.rtAdd') }}</h3><button class="btn-ghost btn-icon" @click="showRtModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">标题 *</label><input class="form-input" v-model="rtForm.title" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.titleReq') }}</label><input class="form-input" v-model="rtForm.title" /></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="rtForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="rtForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">调研方式</label>
-                <select class="form-input" v-model="rtForm.researchType"><option value="interview">客户访谈</option><option value="onsite">现场调研</option><option value="questionnaire">问卷调研</option><option value="remote">远程交流</option></select>
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label class="form-label">计划时间</label><input class="form-input" type="date" v-model="rtForm.plannedAt" /></div>
-              <div class="form-group"><label class="form-label">地点</label><input class="form-input" v-model="rtForm.location" /></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label class="form-label">负责人</label><input class="form-input" v-model="rtForm.assigneeName" /></div>
-              <div class="form-group"><label class="form-label">状态</label>
-                <select class="form-input" v-model="rtForm.status"><option value="pending">待开始</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="cancelled">已取消</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.research.method') }}</label>
+                <select class="form-input" v-model="rtForm.researchType"><option value="interview">{{ $t('presales.researchType.interview') }}</option><option value="onsite">{{ $t('presales.researchType.onsite') }}</option><option value="questionnaire">{{ $t('presales.researchType.questionnaire') }}</option><option value="remote">{{ $t('presales.researchType.remote') }}</option></select>
               </div>
             </div>
-            <div class="form-group"><label class="form-label">客户背景</label><textarea class="form-input" rows="2" v-model="rtForm.background"></textarea></div>
-            <div class="form-group"><label class="form-label">调研提纲</label><textarea class="form-input" rows="3" v-model="rtForm.outline"></textarea></div>
-            <div class="form-group"><label class="form-label">参与人（逗号分隔）</label><input class="form-input" v-model="rtForm.participantsText" placeholder="张三,李四" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.planTime') }}</label><input class="form-input" type="date" v-model="rtForm.plannedAt" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.location') }}</label><input class="form-input" v-model="rtForm.location" /></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.assignee') }}</label><input class="form-input" v-model="rtForm.assigneeName" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.status') }}</label>
+                <select class="form-input" v-model="rtForm.status"><option value="pending">{{ $t('presales.opt.pending') }}</option><option value="in_progress">{{ $t('presales.opt.inProgress') }}</option><option value="completed">{{ $t('presales.opt.completed') }}</option><option value="cancelled">{{ $t('presales.opt.cancelled') }}</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.background') }}</label><textarea class="form-input" rows="2" v-model="rtForm.background"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.outline') }}</label><textarea class="form-input" rows="3" v-model="rtForm.outline"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.participantsSplit') }}</label><input class="form-input" v-model="rtForm.participantsText" :placeholder="$t('presales.modal.participantsPh')" /></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showRtModal = false">取消</button><button class="btn btn-primary" :disabled="!rtForm.title || !rtForm.opportunityId || saving" @click="saveResearchTask">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showRtModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!rtForm.title || !rtForm.opportunityId || saving" @click="saveResearchTask">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 调研记录 -->
       <div v-if="showRrModal" class="modal-overlay" @click.self="showRrModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>{{ rrForm.id ? '编辑调研记录' : '新建调研记录' }}</h3><button class="btn-ghost btn-icon" @click="showRrModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ rrForm.id ? $t('presales.modal.rrEdit') : $t('presales.modal.rrAdd') }}</h3><button class="btn-ghost btn-icon" @click="showRrModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">标题</label><input class="form-input" v-model="rrForm.title" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.label.title') }}</label><input class="form-input" v-model="rrForm.title" /></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="rrForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="rrForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">类型</label>
-                <select class="form-input" v-model="rrForm.recordType"><option value="interview">客户访谈</option><option value="onsite">现场调研</option><option value="questionnaire">问卷调研</option><option value="remote">远程交流</option><option value="other">其他</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.recordType') }}</label>
+                <select class="form-input" v-model="rrForm.recordType"><option value="interview">{{ $t('presales.researchType.interview') }}</option><option value="onsite">{{ $t('presales.researchType.onsite') }}</option><option value="questionnaire">{{ $t('presales.researchType.questionnaire') }}</option><option value="remote">{{ $t('presales.researchType.remote') }}</option><option value="other">{{ $t('presales.researchType.other') }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">对象层级</label>
-                <select class="form-input" v-model="rrForm.intervieweeRole"><option value="">—</option><option value="management">管理层</option><option value="business">业务层</option><option value="technical">技术层</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.intervieweeRole') }}</label>
+                <select class="form-input" v-model="rrForm.intervieweeRole"><option value="">—</option><option value="management">{{ $t('presales.opt.management') }}</option><option value="business">{{ $t('presales.opt.business') }}</option><option value="technical">{{ $t('presales.opt.technical') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">访谈对象</label><input class="form-input" v-model="rrForm.interviewee" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.interviewee') }}</label><input class="form-input" v-model="rrForm.interviewee" /></div>
             </div>
-            <div class="form-group"><label class="form-label">调研内容</label><textarea class="form-input" rows="4" v-model="rrForm.content"></textarea></div>
-            <div class="form-group"><label class="form-label">关键需求点（每行一条）</label><textarea class="form-input" rows="3" v-model="rrForm.keyRequirementsText"></textarea></div>
-            <div class="form-group"><label class="form-label">发现的问题与约束（每行一条）</label><textarea class="form-input" rows="2" v-model="rrForm.issuesText"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.rrContent') }}</label><textarea class="form-input" rows="4" v-model="rrForm.content"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.keyReqLines') }}</label><textarea class="form-input" rows="3" v-model="rrForm.keyRequirementsText"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.issueLines') }}</label><textarea class="form-input" rows="2" v-model="rrForm.issuesText"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">调研时间</label><input class="form-input" type="date" v-model="rrForm.researchedAt" /></div>
-              <div class="form-group"><label class="form-label">下一步行动</label><input class="form-input" v-model="rrForm.nextAction" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.research.researchTime') }}</label><input class="form-input" type="date" v-model="rrForm.researchedAt" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.nextAction') }}</label><input class="form-input" v-model="rrForm.nextAction" /></div>
             </div>
-            <div class="form-group"><label class="form-label">录音文件（保存后可一键转写，#123）</label><input class="form-input" v-model="rrForm.recordingFile" placeholder="如：客户访谈-20260809.mp3" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.recordingFile') }}</label><input class="form-input" v-model="rrForm.recordingFile" :placeholder="$t('presales.modal.recordingPh')" /></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showRrModal = false">取消</button><button class="btn btn-primary" :disabled="!rrForm.opportunityId || saving" @click="saveResearchRecord">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showRrModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!rrForm.opportunityId || saving" @click="saveResearchRecord">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 方案 -->
       <div v-if="showSolModal" class="modal-overlay" @click.self="showSolModal = false">
         <div class="modal modal-wide">
-          <div class="modal-header"><h3>{{ solForm.id ? '编辑方案' : '新建方案' }}</h3><button class="btn-ghost btn-icon" @click="showSolModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ solForm.id ? $t('presales.modal.solEdit') : $t('presales.modal.solAdd') }}</h3><button class="btn-ghost btn-icon" @click="showSolModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">方案标题 *</label><input class="form-input" v-model="solForm.title" /></div>
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="solForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.solTitleReq') }}</label><input class="form-input" v-model="solForm.title" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="solForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">方案类型</label>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.solType') }}</label>
                 <select class="form-input" v-model="solForm.solutionType">
-                  <option value="overall">总体方案</option><option value="architecture">架构设计</option><option value="functional">功能方案</option><option value="integration">集成方案</option><option value="data">数据方案</option><option value="security">安全方案</option><option value="performance">性能方案</option><option value="implementation">实施方案</option><option value="training">培训方案</option><option value="operations">运维方案</option>
+                  <option value="overall">{{ $t('presales.solutionType.overall') }}</option><option value="architecture">{{ $t('presales.solutionType.architecture') }}</option><option value="functional">{{ $t('presales.solutionType.functional') }}</option><option value="integration">{{ $t('presales.solutionType.integration') }}</option><option value="data">{{ $t('presales.solutionType.data') }}</option><option value="security">{{ $t('presales.solutionType.security') }}</option><option value="performance">{{ $t('presales.solutionType.performance') }}</option><option value="implementation">{{ $t('presales.solutionType.implementation') }}</option><option value="training">{{ $t('presales.solutionType.training') }}</option><option value="operations">{{ $t('presales.solutionType.operations') }}</option>
                 </select>
               </div>
-              <div class="form-group"><label class="form-label">版本号</label><input class="form-input" v-model="solForm.version" placeholder="V1.0" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.versionLabel') }}</label><input class="form-input" v-model="solForm.version" placeholder="V1.0" /></div>
             </div>
-            <div class="form-group"><label class="form-label">方案内容（Markdown）</label><textarea class="form-input" rows="8" v-model="solForm.content"></textarea></div>
-            <div class="form-group"><label class="form-label">需求覆盖率说明</label><input class="form-input" v-model="solForm.coverageNote" placeholder="如：Must 需求覆盖率 92%" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.solContent') }}</label><textarea class="form-input" rows="8" v-model="solForm.content"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.coverageNote') }}</label><input class="form-input" v-model="solForm.coverageNote" :placeholder="$t('presales.modal.coveragePh')" /></div>
             <div v-if="solForm.id" class="form-group">
-              <label class="form-label">版本变更记录（追加）</label>
+              <label class="form-label">{{ $t('presales.modal.changeLog') }}</label>
               <div class="form-row">
-                <input class="form-input" v-model="solForm.changeText" placeholder="本次修改内容" />
-                <input class="form-input" v-model="solForm.changeReason" placeholder="修改原因" />
+                <input class="form-input" v-model="solForm.changeText" :placeholder="$t('presales.modal.changeText')" />
+                <input class="form-input" v-model="solForm.changeReason" :placeholder="$t('presales.modal.changeReason')" />
               </div>
             </div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showSolModal = false">取消</button><button class="btn btn-primary" :disabled="!solForm.title || !solForm.opportunityId || saving" @click="saveSolution">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showSolModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!solForm.title || !solForm.opportunityId || saving" @click="saveSolution">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 方案评审 -->
       <div v-if="showReviewModal" class="modal-overlay" @click.self="showReviewModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>方案内部评审「{{ reviewTarget?.title }}」</h3><button class="btn-ghost btn-icon" @click="showReviewModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('presales.modal.reviewTitle', { title: reviewTarget?.title }) }}</h3><button class="btn-ghost btn-icon" @click="showReviewModal = false">✕</button></div>
           <div class="modal-body">
             <div v-if="(reviewTarget?.reviews || []).length" style="margin-bottom:12px;">
               <div v-for="(r, i) in reviewTarget.reviews" :key="i" class="review-item">
@@ -427,194 +427,194 @@
                 <div class="text-dim" style="width:100%;">{{ r.comments }}</div>
               </div>
             </div>
-            <div class="form-group"><label class="form-label">评审结论 *</label>
-              <select class="form-input" v-model="reviewForm.conclusion"><option value="passed">通过</option><option value="conditional">有条件通过</option><option value="rejected">不通过</option></select>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.reviewConclusionReq') }}</label>
+              <select class="form-input" v-model="reviewForm.conclusion"><option value="passed">{{ $t('presales.opt.passed') }}</option><option value="conditional">{{ $t('presales.opt.conditional') }}</option><option value="rejected">{{ $t('presales.opt.failed') }}</option></select>
             </div>
-            <div class="form-group"><label class="form-label">评审意见</label><textarea class="form-input" rows="3" v-model="reviewForm.comments"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.reviewComments') }}</label><textarea class="form-input" rows="3" v-model="reviewForm.comments"></textarea></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showReviewModal = false">取消</button><button class="btn btn-primary" :disabled="saving" @click="submitReview">{{ saving ? '提交中...' : '提交评审' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showReviewModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="saving" @click="submitReview">{{ saving ? $t('common.saving') : $t('presales.modal.submitReview') }}</button></div>
         </div>
       </div>
 
       <!-- 演示 -->
       <div v-if="showDemoModal" class="modal-overlay" @click.self="showDemoModal = false">
         <div class="modal modal-wide">
-          <div class="modal-header"><h3>{{ demoForm.id ? '编辑演示' : '新建演示' }}</h3><button class="btn-ghost btn-icon" @click="showDemoModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ demoForm.id ? $t('presales.modal.demoEdit') : $t('presales.modal.demoAdd') }}</h3><button class="btn-ghost btn-icon" @click="showDemoModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">演示标题 *</label><input class="form-input" v-model="demoForm.title" /></div>
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="demoForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.demoTitleReq') }}</label><input class="form-input" v-model="demoForm.title" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="demoForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">演示类型</label>
-                <select class="form-input" v-model="demoForm.demoType"><option value="first">首次演示</option><option value="second">二次演示</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.demoType') }}</label>
+                <select class="form-input" v-model="demoForm.demoType"><option value="first">{{ $t('presales.opt.firstDemo') }}</option><option value="second">{{ $t('presales.opt.secondDemo') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">演示时间</label><input class="form-input" type="date" v-model="demoForm.scheduledAt" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.demos.demoTime') }}</label><input class="form-input" type="date" v-model="demoForm.scheduledAt" /></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">演示环境</label><input class="form-input" v-model="demoForm.environment" placeholder="如：演示云环境 A" /></div>
-              <div class="form-group"><label class="form-label">状态</label>
-                <select class="form-input" v-model="demoForm.status"><option value="planned">已计划</option><option value="rehearsing">彩排中</option><option value="completed">已完成</option><option value="cancelled">已取消</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.demoEnv') }}</label><input class="form-input" v-model="demoForm.environment" :placeholder="$t('presales.modal.demoEnvPh')" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.status') }}</label>
+                <select class="form-input" v-model="demoForm.status"><option value="planned">{{ $t('presales.opt.planned') }}</option><option value="rehearsing">{{ $t('presales.opt.inProgress') }}</option><option value="completed">{{ $t('presales.opt.completed') }}</option><option value="cancelled">{{ $t('presales.opt.cancelled') }}</option></select>
               </div>
             </div>
-            <div class="form-group"><label class="form-label">演示脚本大纲</label><textarea class="form-input" rows="3" v-model="demoForm.scriptOutline" placeholder="开场 → 场景1 → 场景2 → 亮点 → Q&A"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.scriptOutline') }}</label><textarea class="form-input" rows="3" v-model="demoForm.scriptOutline" :placeholder="$t('presales.modal.scriptPh')"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" v-model="demoForm.rehearsed" /> 已完成彩排</label>
-                <textarea class="form-input" rows="2" v-model="demoForm.rehearsalNote" placeholder="彩排记录与问题"></textarea>
+              <div class="form-group"><label class="form-label" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" v-model="demoForm.rehearsed" /> {{ $t('presales.modal.rehearsedChk') }}</label>
+                <textarea class="form-input" rows="2" v-model="demoForm.rehearsalNote" :placeholder="$t('presales.modal.rehearsalPh')"></textarea>
               </div>
-              <div class="form-group"><label class="form-label">效果评估</label>
-                <select class="form-input" v-model="demoForm.effectRating"><option value="">—</option><option value="high">好</option><option value="medium">中</option><option value="low">差</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.effectRating') }}</label>
+                <select class="form-input" v-model="demoForm.effectRating"><option value="">—</option><option value="high">{{ $t('presales.opt.high') }}</option><option value="medium">{{ $t('presales.opt.medium') }}</option><option value="low">{{ $t('presales.opt.low') }}</option></select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">客户反馈（维度/1-5分/意见，每行一条，用 | 分隔）</label>
-              <textarea class="form-input" rows="3" v-model="demoForm.feedbacksText" placeholder="功能满足度|4|基本满足&#10;界面体验|5|很流畅"></textarea>
+              <label class="form-label">{{ $t('presales.modal.feedbacksLabel') }}</label>
+              <textarea class="form-input" rows="3" v-model="demoForm.feedbacksText" :placeholder="$t('presales.modal.feedbacksPh')"></textarea>
             </div>
-            <div class="form-group"><label class="form-label">后续跟进</label><input class="form-input" v-model="demoForm.followUp" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.followUpLabel') }}</label><input class="form-input" v-model="demoForm.followUp" /></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showDemoModal = false">取消</button><button class="btn btn-primary" :disabled="!demoForm.title || !demoForm.opportunityId || saving" @click="saveDemo">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showDemoModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!demoForm.title || !demoForm.opportunityId || saving" @click="saveDemo">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- POC -->
       <div v-if="showPocModal" class="modal-overlay" @click.self="showPocModal = false">
         <div class="modal modal-wide">
-          <div class="modal-header"><h3>{{ pocForm.id ? '编辑 POC' : '新建 POC' }}</h3><button class="btn-ghost btn-icon" @click="showPocModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ pocForm.id ? $t('presales.modal.pocEdit') : $t('presales.modal.pocAdd') }}</h3><button class="btn-ghost btn-icon" @click="showPocModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">POC 名称 *</label><input class="form-input" v-model="pocForm.name" /></div>
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="pocForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.pocNameReq') }}</label><input class="form-input" v-model="pocForm.name" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="pocForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">开始日期</label><input class="form-input" type="date" v-model="pocForm.startDate" /></div>
-              <div class="form-group"><label class="form-label">结束日期</label><input class="form-input" type="date" v-model="pocForm.endDate" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.startDate') }}</label><input class="form-input" type="date" v-model="pocForm.startDate" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.endDate') }}</label><input class="form-input" type="date" v-model="pocForm.endDate" /></div>
             </div>
-            <div class="form-group"><label class="form-label">POC 目标</label><textarea class="form-input" rows="2" v-model="pocForm.objective"></textarea></div>
-            <div class="form-group"><label class="form-label">验证范围</label><textarea class="form-input" rows="2" v-model="pocForm.scope"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.pocObjective') }}</label><textarea class="form-input" rows="2" v-model="pocForm.objective"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.pocScope') }}</label><textarea class="form-input" rows="2" v-model="pocForm.scope"></textarea></div>
             <div class="form-group">
-              <label class="form-label">成功标准（名称|类型|目标值|实际值|是否达成，每行一条）</label>
-              <textarea class="form-input" rows="3" v-model="pocForm.criteriaText" placeholder="并发用户数|performance|>=100|120|true"></textarea>
+              <label class="form-label">{{ $t('presales.modal.criteriaLabel') }}</label>
+              <textarea class="form-input" rows="3" v-model="pocForm.criteriaText" :placeholder="$t('presales.modal.criteriaPh')"></textarea>
             </div>
-            <div class="form-group"><label class="form-label">POC 方案</label><textarea class="form-input" rows="3" v-model="pocForm.planContent"></textarea></div>
-            <div class="form-group"><label class="form-label">POC 报告</label><textarea class="form-input" rows="3" v-model="pocForm.reportContent"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.pocPlan') }}</label><textarea class="form-input" rows="3" v-model="pocForm.planContent"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.pocReport') }}</label><textarea class="form-input" rows="3" v-model="pocForm.reportContent"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">状态</label>
-                <select class="form-input" v-model="pocForm.status"><option value="planned">计划中</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="closed">已关闭</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.status') }}</label>
+                <select class="form-input" v-model="pocForm.status"><option value="planned">{{ $t('presales.opt.planned') }}</option><option value="in_progress">{{ $t('presales.opt.inProgress') }}</option><option value="completed">{{ $t('presales.opt.completed') }}</option><option value="closed">{{ $t('presales.opt.closed') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">负责人</label><input class="form-input" v-model="pocForm.ownerName" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.assignee') }}</label><input class="form-input" v-model="pocForm.ownerName" /></div>
             </div>
             <div class="form-row" style="grid-template-columns:repeat(4,1fr);">
-              <div class="form-group"><label class="form-label">人力成本</label><input class="form-input" type="number" v-model.number="pocForm.laborCost" /></div>
-              <div class="form-group"><label class="form-label">环境成本</label><input class="form-input" type="number" v-model.number="pocForm.envCost" /></div>
-              <div class="form-group"><label class="form-label">许可证成本</label><input class="form-input" type="number" v-model.number="pocForm.licenseCost" /></div>
-              <div class="form-group"><label class="form-label">差旅成本</label><input class="form-input" type="number" v-model.number="pocForm.travelCost" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.laborCost') }}</label><input class="form-input" type="number" v-model.number="pocForm.laborCost" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.envCost') }}</label><input class="form-input" type="number" v-model.number="pocForm.envCost" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.licenseCost') }}</label><input class="form-input" type="number" v-model.number="pocForm.licenseCost" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.travelCost') }}</label><input class="form-input" type="number" v-model.number="pocForm.travelCost" /></div>
             </div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showPocModal = false">取消</button><button class="btn btn-primary" :disabled="!pocForm.name || !pocForm.opportunityId || saving" @click="savePoc">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showPocModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!pocForm.name || !pocForm.opportunityId || saving" @click="savePoc">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- POC 客户确认 -->
       <div v-if="showConfirmModal" class="modal-overlay" @click.self="showConfirmModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>POC 客户确认「{{ confirmTarget?.name }}」</h3><button class="btn-ghost btn-icon" @click="showConfirmModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('presales.modal.confirmTitle', { name: confirmTarget?.name }) }}</h3><button class="btn-ghost btn-icon" @click="showConfirmModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">确认结果 *</label>
-              <select class="form-input" v-model="confirmForm.confirm"><option value="passed">客户确认通过</option><option value="failed">客户确认不通过</option></select>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.confirmResultReq') }}</label>
+              <select class="form-input" v-model="confirmForm.confirm"><option value="passed">{{ $t('presales.modal.confirmPassedOpt') }}</option><option value="failed">{{ $t('presales.modal.confirmFailedOpt') }}</option></select>
             </div>
-            <div class="form-group"><label class="form-label">下一步意向</label>
-              <select class="form-input" v-model="confirmForm.nextIntent"><option value="">—</option><option value="sign">签约</option><option value="expand">扩大 POC</option><option value="terminate">终止</option></select>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.nextIntent') }}</label>
+              <select class="form-input" v-model="confirmForm.nextIntent"><option value="">—</option><option value="sign">{{ $t('presales.modal.intentSign') }}</option><option value="expand">{{ $t('presales.modal.intentExpand') }}</option><option value="terminate">{{ $t('presales.modal.intentTerminate') }}</option></select>
             </div>
-            <div class="form-group"><label class="form-label">备注</label><textarea class="form-input" rows="2" v-model="confirmForm.note"></textarea></div>
-            <p class="text-dim" style="font-size:12px;">确认通过后，关联商机将自动推进到「报价谈判」阶段（规则 A5-05）。</p>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.confirmNote') }}</label><textarea class="form-input" rows="2" v-model="confirmForm.note"></textarea></div>
+            <p class="text-dim" style="font-size:12px;">{{ $t('presales.modal.confirmHint') }}</p>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showConfirmModal = false">取消</button><button class="btn btn-primary" :disabled="saving" @click="submitConfirm">{{ saving ? '提交中...' : '确认' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showConfirmModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="saving" @click="submitConfirm">{{ saving ? $t('common.saving') : $t('common.confirm') }}</button></div>
         </div>
       </div>
 
       <!-- POC 问题 -->
       <div v-if="showIssueModal" class="modal-overlay" @click.self="showIssueModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>{{ issueForm.id ? '编辑问题' : '记录问题' }}</h3><button class="btn-ghost btn-icon" @click="showIssueModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ issueForm.id ? $t('presales.modal.issueEdit') : $t('presales.modal.issueAdd') }}</h3><button class="btn-ghost btn-icon" @click="showIssueModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">问题标题 *</label><input class="form-input" v-model="issueForm.title" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.issueTitleReq') }}</label><input class="form-input" v-model="issueForm.title" /></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">严重程度</label>
-                <select class="form-input" v-model="issueForm.severity"><option value="blocking">阻断</option><option value="serious">严重</option><option value="normal">一般</option><option value="suggestion">建议</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.severity') }}</label>
+                <select class="form-input" v-model="issueForm.severity"><option value="blocking">{{ $t('presales.opt.blocking') }}</option><option value="serious">{{ $t('presales.opt.serious') }}</option><option value="normal">{{ $t('presales.opt.normal') }}</option><option value="suggestion">{{ $t('presales.opt.suggestion') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">处理人</label><input class="form-input" v-model="issueForm.assigneeName" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.label.handler') }}</label><input class="form-input" v-model="issueForm.assigneeName" /></div>
             </div>
-            <div class="form-group"><label class="form-label">问题描述 / 复现步骤</label><textarea class="form-input" rows="3" v-model="issueForm.description"></textarea></div>
-            <div class="form-group"><label class="form-label">临时解决方案</label><input class="form-input" v-model="issueForm.workaround" /></div>
-            <div class="form-group"><label class="form-label">最终解决方案</label><input class="form-input" v-model="issueForm.resolution" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.issueDesc') }}</label><textarea class="form-input" rows="3" v-model="issueForm.description"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.workaround') }}</label><input class="form-input" v-model="issueForm.workaround" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.resolution') }}</label><input class="form-input" v-model="issueForm.resolution" /></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showIssueModal = false">取消</button><button class="btn btn-primary" :disabled="!issueForm.title || saving" @click="saveIssue">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showIssueModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!issueForm.title || saving" @click="saveIssue">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 技术交流 -->
       <div v-if="showExModal" class="modal-overlay" @click.self="showExModal = false">
         <div class="modal modal-wide">
-          <div class="modal-header"><h3>{{ exForm.id ? '编辑交流记录' : '新建交流记录' }}</h3><button class="btn-ghost btn-icon" @click="showExModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ exForm.id ? $t('presales.modal.exEdit') : $t('presales.modal.exAdd') }}</h3><button class="btn-ghost btn-icon" @click="showExModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-row">
-              <div class="form-group"><label class="form-label">交流主题 *</label><input class="form-input" v-model="exForm.topic" /></div>
-              <div class="form-group"><label class="form-label">关联商机 *</label>
-                <select class="form-input" v-model="exForm.opportunityId"><option value="">请选择</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.exTopicReq') }}</label><input class="form-input" v-model="exForm.topic" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.linkedOppReq') }}</label>
+                <select class="form-input" v-model="exForm.opportunityId"><option value="">{{ $t('presales.label.selectOpp') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">类型</label>
-                <select class="form-input" v-model="exForm.exchangeType"><option value="meeting">交流会</option><option value="preparation">交流准备</option><option value="qa">技术答疑</option><option value="minutes">纪要</option><option value="benchmark">技术对标</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.exType') }}</label>
+                <select class="form-input" v-model="exForm.exchangeType"><option value="meeting">{{ $t('presales.exchangeType.meeting') }}</option><option value="preparation">{{ $t('presales.exchangeType.preparation') }}</option><option value="qa">{{ $t('presales.exchangeType.qa') }}</option><option value="minutes">{{ $t('presales.exchangeType.minutes') }}</option><option value="benchmark">{{ $t('presales.exchangeType.benchmark') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">交流时间</label><input class="form-input" type="date" v-model="exForm.exchangedAt" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.exTime') }}</label><input class="form-input" type="date" v-model="exForm.exchangedAt" /></div>
             </div>
-            <div class="form-group"><label class="form-label">参与人</label><input class="form-input" v-model="exForm.participants" /></div>
-            <div class="form-group"><label class="form-label">交流内容</label><textarea class="form-input" rows="3" v-model="exForm.content"></textarea></div>
-            <div class="form-group"><label class="form-label">技术结论</label><textarea class="form-input" rows="2" v-model="exForm.conclusions"></textarea></div>
-            <div class="form-group"><label class="form-label">客户关注点与顾虑</label><textarea class="form-input" rows="2" v-model="exForm.concerns"></textarea></div>
-            <div class="form-group"><label class="form-label">待办行动项（行动|负责人|截止，每行一条）</label><textarea class="form-input" rows="2" v-model="exForm.actionItemsText" placeholder="提供性能测试报告|赵敏|2026-08-15"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.exParticipants') }}</label><input class="form-input" v-model="exForm.participants" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.exContent') }}</label><textarea class="form-input" rows="3" v-model="exForm.content"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.exConclusions') }}</label><textarea class="form-input" rows="2" v-model="exForm.conclusions"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.exConcerns') }}</label><textarea class="form-input" rows="2" v-model="exForm.concerns"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.actionItemsLabel') }}</label><textarea class="form-input" rows="2" v-model="exForm.actionItemsText" :placeholder="$t('presales.modal.actionItemsPh')"></textarea></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showExModal = false">取消</button><button class="btn btn-primary" :disabled="!exForm.topic || !exForm.opportunityId || saving" @click="saveExchange">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showExModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!exForm.topic || !exForm.opportunityId || saving" @click="saveExchange">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 技术答疑 -->
       <div v-if="showQModal" class="modal-overlay" @click.self="showQModal = false">
         <div class="modal">
-          <div class="modal-header"><h3>{{ qForm.id ? (qForm.status === 'open' ? '解答问题' : '编辑问题') : '记录问题' }}</h3><button class="btn-ghost btn-icon" @click="showQModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ qForm.id ? (qForm.status === 'open' ? $t('presales.modal.qAnswer') : $t('presales.modal.qEdit')) : $t('presales.modal.qAdd') }}</h3><button class="btn-ghost btn-icon" @click="showQModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">问题描述 *</label><textarea class="form-input" rows="2" v-model="qForm.question"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.qDescReq') }}</label><textarea class="form-input" rows="2" v-model="qForm.question"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">疑虑类型</label>
-                <select class="form-input" v-model="qForm.questionType"><option value="technical">技术</option><option value="price">价格</option><option value="service">服务</option><option value="company">公司实力</option><option value="other">其他</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.qType') }}</label>
+                <select class="form-input" v-model="qForm.questionType"><option value="technical">{{ $t('presales.questionType.technical') }}</option><option value="price">{{ $t('presales.questionType.price') }}</option><option value="service">{{ $t('presales.questionType.service') }}</option><option value="company">{{ $t('presales.questionType.company') }}</option><option value="other">{{ $t('presales.questionType.other') }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">来源</label>
-                <select class="form-input" v-model="qForm.source"><option value="exchange">技术交流</option><option value="demo">演示</option><option value="quotation">报价</option><option value="other">其他</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.qSource') }}</label>
+                <select class="form-input" v-model="qForm.source"><option value="exchange">{{ $t('presales.questionSource.exchange') }}</option><option value="demo">{{ $t('presales.questionSource.demo') }}</option><option value="quotation">{{ $t('presales.questionSource.quotation') }}</option><option value="other">{{ $t('presales.questionSource.other') }}</option></select>
               </div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">关联商机（可选）</label>
-                <select class="form-input" v-model="qForm.opportunityId"><option value="">通用/不关联</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.qOpp') }}</label>
+                <select class="form-input" v-model="qForm.opportunityId"><option value="">{{ $t('presales.opt.notLinked') }}</option><option v-for="o in dataStore.opportunities" :key="o.id" :value="o.id">{{ o.name }}</option></select>
               </div>
-              <div class="form-group"><label class="form-label">截止日期</label><input class="form-input" type="date" v-model="qForm.dueDate" /></div>
+              <div class="form-group"><label class="form-label">{{ $t('presales.modal.qDueDate') }}</label><input class="form-input" type="date" v-model="qForm.dueDate" /></div>
             </div>
-            <div class="form-group"><label class="form-label">负责人</label><input class="form-input" v-model="qForm.assigneeName" /></div>
-            <div class="form-group"><label class="form-label">解答内容</label><textarea class="form-input" rows="3" v-model="qForm.answer"></textarea></div>
-            <div class="form-group"><label class="form-label">参考材料</label><input class="form-input" v-model="qForm.reference" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.qAssignee') }}</label><input class="form-input" v-model="qForm.assigneeName" /></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.qAnswerContent') }}</label><textarea class="form-input" rows="3" v-model="qForm.answer"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ $t('presales.modal.qReference') }}</label><input class="form-input" v-model="qForm.reference" /></div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="showQModal = false">取消</button><button class="btn btn-primary" :disabled="!qForm.question || saving" @click="saveQuestion">{{ saving ? '保存中...' : '保存' }}</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="showQModal = false">{{ $t('common.cancel') }}</button><button class="btn btn-primary" :disabled="!qForm.question || saving" @click="saveQuestion">{{ saving ? $t('common.saving') : $t('common.save') }}</button></div>
         </div>
       </div>
 
       <!-- 转写稿（#123） -->
       <div v-if="showTranscriptModal" class="modal-overlay" @click.self="showTranscriptModal = false">
         <div class="modal" style="max-width:600px;">
-          <div class="modal-header"><h3>录音转写稿（模拟引擎）</h3><button class="btn-ghost btn-icon" @click="showTranscriptModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('presales.modal.transcriptTitle') }}</h3><button class="btn-ghost btn-icon" @click="showTranscriptModal = false">✕</button></div>
           <div class="modal-body"><pre class="transcript-pre">{{ transcriptText }}</pre></div>
         </div>
       </div>
@@ -622,31 +622,31 @@
       <!-- 数据脱敏预览（#157） -->
       <div v-if="showMaskedModal" class="modal-overlay" @click.self="showMaskedModal = false">
         <div class="modal" style="max-width:640px;">
-          <div class="modal-header"><h3>数据脱敏预览（演示/对外导出数据）</h3><button class="btn-ghost btn-icon" @click="showMaskedModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('presales.modal.maskedTitle') }}</h3><button class="btn-ghost btn-icon" @click="showMaskedModal = false">✕</button></div>
           <div class="modal-body">
-            <p class="text-dim" style="font-size:12px;">脱敏规则：{{ (maskedData.rules || []).join('；') }}</p>
+            <p class="text-dim" style="font-size:12px;">{{ $t('presales.modal.maskedRules') }}{{ (maskedData.rules || []).join('；') }}</p>
             <div v-if="maskedData.customer" class="form-group">
-              <label class="form-label">客户</label>
-              <div style="font-size:13px;">{{ maskedData.customer.name }} · 电话 {{ maskedData.customer.phone || '—' }}</div>
+              <label class="form-label">{{ $t('presales.modal.customer') }}</label>
+              <div style="font-size:13px;">{{ maskedData.customer.name }} · {{ $t('presales.label.phone') }} {{ maskedData.customer.phone || '—' }}</div>
             </div>
             <div class="form-group">
-              <label class="form-label">联系人（脱敏后）</label>
+              <label class="form-label">{{ $t('presales.modal.contactsMasked') }}</label>
               <div class="table-wrap">
                 <table class="table">
-                  <thead><tr><th>姓名</th><th>职务</th><th>电话</th><th>邮箱</th></tr></thead>
+                  <thead><tr><th>{{ $t('presales.modal.contactName') }}</th><th>{{ $t('presales.modal.contactTitle') }}</th><th>{{ $t('presales.label.phone') }}</th><th>{{ $t('presales.label.email') }}</th></tr></thead>
                   <tbody>
-                    <tr v-if="!(maskedData.contacts || []).length"><td colspan="4" class="empty-cell">无联系人</td></tr>
+                    <tr v-if="!(maskedData.contacts || []).length"><td colspan="4" class="empty-cell">{{ $t('presales.modal.noContacts') }}</td></tr>
                     <tr v-for="(ct, i) in maskedData.contacts || []" :key="i"><td>{{ ct.name }}</td><td>{{ ct.title || '—' }}</td><td>{{ ct.phone || '—' }}</td><td>{{ ct.email || '—' }}</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">需求清单（脱敏后）</label>
+              <label class="form-label">{{ $t('presales.modal.reqListMasked') }}</label>
               <div style="font-size:13px;" v-if="(maskedData.requirements || []).length">
-                <div v-for="(r, i) in maskedData.requirements" :key="i">· {{ r.title }} <span class="text-dim">（来源：{{ r.source || '—' }}）</span></div>
+                <div v-for="(r, i) in maskedData.requirements" :key="i">· {{ r.title }} <span class="text-dim">（{{ $t('presales.modal.reqSource') }}{{ r.source || '—' }}）</span></div>
               </div>
-              <p v-else class="empty-cell">无需求条目</p>
+              <p v-else class="empty-cell">{{ $t('presales.modal.noRequirements') }}</p>
             </div>
           </div>
         </div>
@@ -655,15 +655,15 @@
       <!-- 方案 PPT 大纲（#161） -->
       <div v-if="showPptModal" class="modal-overlay" @click.self="showPptModal = false">
         <div class="modal" style="max-width:640px;">
-          <div class="modal-header"><h3>方案汇报 PPT 大纲（自动生成）</h3><button class="btn-ghost btn-icon" @click="showPptModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ $t('presales.modal.pptTitle') }}</h3><button class="btn-ghost btn-icon" @click="showPptModal = false">✕</button></div>
           <div class="modal-body">
             <div v-for="(sl, i) in pptSlides" :key="i" class="ppt-slide">
-              <div class="ppt-slide-no">第 {{ i + 1 }} 页</div>
+              <div class="ppt-slide-no">{{ $t('presales.modal.page', { n: i + 1 }) }}</div>
               <div class="ppt-slide-title">{{ sl.title }}</div>
               <ul><li v-for="(b, j) in sl.bullets" :key="j">{{ b }}</li></ul>
             </div>
           </div>
-          <div class="modal-footer"><button class="btn btn-outline" @click="copyPptOutline">复制大纲</button><button class="btn btn-primary" @click="showPptModal = false">关闭</button></div>
+          <div class="modal-footer"><button class="btn btn-outline" @click="copyPptOutline">{{ $t('presales.modal.copyOutline') }}</button><button class="btn btn-primary" @click="showPptModal = false">{{ $t('presales.modal.close') }}</button></div>
         </div>
       </div>
     </Teleport>
@@ -672,6 +672,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
@@ -679,20 +680,21 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import SurveyPanel from './SurveyPanel.vue'
 import GanttPanel from './GanttPanel.vue'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 
-const tabs = [
-  { key: 'research', label: '需求调研' },
-  { key: 'surveys', label: '问卷分发' },
-  { key: 'solutions', label: '方案库' },
-  { key: 'demos', label: '产品演示' },
-  { key: 'poc', label: 'POC验证' },
-  { key: 'exchange', label: '技术交流' },
-  { key: 'questions', label: '技术答疑' },
-  { key: 'gantt', label: '排期甘特' },
-  { key: 'cost', label: '工作量与成本' },
-]
+const tabs = computed(() => [
+  { key: 'research', label: t('presales.tab.research') },
+  { key: 'surveys', label: t('presales.tab.surveys') },
+  { key: 'solutions', label: t('presales.tab.solutions') },
+  { key: 'demos', label: t('presales.tab.demos') },
+  { key: 'poc', label: t('presales.tab.poc') },
+  { key: 'exchange', label: t('presales.tab.exchange') },
+  { key: 'questions', label: t('presales.tab.questions') },
+  { key: 'gantt', label: t('presales.tab.gantt') },
+  { key: 'cost', label: t('presales.tab.cost') },
+])
 const activeTab = ref('research')
 const oppFilter = ref('')
 const loading = ref(true)
@@ -715,35 +717,35 @@ function oppName(id) {
   return o ? o.name : (id || '—')
 }
 
-// ── label maps ──
-const researchTypeMap = { interview: '客户访谈', onsite: '现场调研', questionnaire: '问卷调研', remote: '远程交流', other: '其他' }
-const researchTypeLabel = v => researchTypeMap[v] || v || '—'
-const researchTaskStatusMap = { pending: '待开始', in_progress: '进行中', completed: '已完成', cancelled: '已取消' }
-const researchTaskStatusLabel = v => researchTaskStatusMap[v] || v
-const roleMap = { management: '管理层', business: '业务层', technical: '技术层' }
-const roleLabel = v => roleMap[v] || '—'
-const solutionTypeMap = { overall: '总体方案', architecture: '架构设计', functional: '功能方案', integration: '集成方案', data: '数据方案', security: '安全方案', performance: '性能方案', implementation: '实施方案', training: '培训方案', operations: '运维方案' }
-const solutionTypeLabel = v => solutionTypeMap[v] || v
-const solutionStatusMap = { draft: '草稿', reviewing: '评审中', approved: '已通过', rejected: '已退回', sent: '已发送' }
-const solutionStatusLabel = v => solutionStatusMap[v] || v
-const reviewConclusionMap = { passed: '通过', conditional: '有条件通过', rejected: '不通过' }
-const reviewConclusionLabel = v => reviewConclusionMap[v] || v
-const demoStatusMap = { planned: '已计划', rehearsing: '彩排中', completed: '已完成', cancelled: '已取消' }
-const demoStatusLabel = v => demoStatusMap[v] || v
-const pocStatusMap = { planned: '计划中', in_progress: '进行中', completed: '已完成', confirmed: '客户确认通过', rejected: '客户确认不通过', closed: '已关闭' }
-const pocStatusLabel = v => pocStatusMap[v] || v
-const confirmMap = { pending: '待确认', passed: '✓ 通过', failed: '✕ 不通过' }
-const confirmLabel = v => confirmMap[v] || '—'
-const severityMap = { blocking: '阻断', serious: '严重', normal: '一般', suggestion: '建议' }
-const severityLabel = v => severityMap[v] || v
-const issueStatusMap = { open: '待处理', in_progress: '处理中', resolved: '已解决', closed: '已关闭' }
-const issueStatusLabel = v => issueStatusMap[v] || v
-const exchangeTypeMap = { preparation: '交流准备', meeting: '交流会', qa: '技术答疑', minutes: '纪要', benchmark: '技术对标' }
-const exchangeTypeLabel = v => exchangeTypeMap[v] || v
-const questionTypeMap = { technical: '技术', price: '价格', service: '服务', company: '公司实力', other: '其他' }
-const questionTypeLabel = v => questionTypeMap[v] || v
-const questionStatusMap = { open: '待解答', answered: '已解答', closed: '已关闭' }
-const questionStatusLabel = v => questionStatusMap[v] || v
+// ── label maps (reactive via t()) ──
+const researchTypeLabel = v => t(`presales.researchType.${v}`) || v || '—'
+const researchTaskStatusLabel = v => t(`presales.opt.${v}`) || v
+const roleLabel = v => v ? t(`presales.opt.${v}`) || v : '—'
+const solutionTypeLabel = v => t(`presales.solutionType.${v}`) || v
+const solutionStatusLabel = v => t(`presales.opt.${v}`) || v
+const reviewConclusionLabel = v => t(`presales.opt.${v}`) || v
+const demoStatusLabel = v => t(`presales.opt.${v}`) || v
+const pocStatusLabel = v => {
+  if (v === 'confirmed') return t('presales.opt.confirmPassed')
+  if (v === 'rejected') return t('presales.opt.confirmFailed')
+  return t(`presales.opt.${v}`) || v
+}
+const confirmLabel = v => {
+  if (v === 'pending') return t('presales.opt.confirmPending')
+  if (v === 'passed') return t('presales.opt.confirmPassed')
+  if (v === 'failed') return t('presales.opt.confirmFailed')
+  return v || '—'
+}
+const severityLabel = v => t(`presales.opt.${v}`) || v
+const issueStatusLabel = v => t(`presales.opt.${v}`) || v
+const exchangeTypeLabel = v => t(`presales.exchangeType.${v}`) || v
+const questionTypeLabel = v => t(`presales.questionType.${v}`) || v
+const questionStatusLabel = v => {
+  if (v === 'open') return t('presales.questions.qOpen')
+  if (v === 'answered') return t('presales.questions.qAnswered')
+  if (v === 'closed') return t('presales.questions.qClosed')
+  return v || ''
+}
 
 function criteriaPassed(p) {
   return (p.successCriteria || []).filter(c => c.passed).length
@@ -795,7 +797,7 @@ async function loadTab() {
         break
     }
   } catch (e) {
-    toast.error('加载失败')
+    toast.error(t('presales.toast.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -846,17 +848,17 @@ async function saveResearchTask() {
     }
     if (rtForm.id) await dataStore.updateResearchTask(rtForm.id, payload)
     else await dataStore.createResearchTask(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showRtModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeResearchTask(rt) {
-  if (!confirm(`删除调研任务「${rt.title}」？`)) return
-  try { await dataStore.deleteResearchTask(rt.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteTask', { title: rt.title }))) return
+  try { await dataStore.deleteResearchTask(rt.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 // ── 调研记录 ──
@@ -887,17 +889,17 @@ async function saveResearchRecord() {
     }
     if (rrForm.id) await dataStore.updateResearchRecord(rrForm.id, payload)
     else await dataStore.createResearchRecord(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showRrModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeResearchRecord(rr) {
-  if (!confirm('删除该调研记录？')) return
-  try { await dataStore.deleteResearchRecord(rr.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteRecord'))) return
+  try { await dataStore.deleteResearchRecord(rr.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 // ── #123 录音转写（模拟） ──
@@ -907,12 +909,12 @@ const transcriptText = ref('')
 async function transcribeRecord(rr) {
   try {
     const res = await api.post(`/presales-research-records/${rr.id}/transcribe`)
-    toast.success('转写完成（模拟引擎）')
+    toast.success(t('presales.toast.transcribeDone'))
     transcriptText.value = res.data?.data?.transcript || ''
     showTranscriptModal.value = true
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '转写失败')
+    toast.error(e.response?.data?.message || t('presales.toast.transcribeFailed'))
   }
 }
 
@@ -927,22 +929,22 @@ async function deployEnv(kind, item) {
     const url = kind === 'demo' ? `/demos/${item.id}/deploy-env` : `/poc-projects/${item.id}/deploy-env`
     const res = await api.post(url)
     const env = res.data?.data || {}
-    toast.success(`环境已部署（模拟）：${env.envUrl || ''}，到期 ${env.envExpireAt || '—'} 自动回收`)
+    toast.success(t('presales.toast.envDeployed', { url: env.envUrl || '', expire: env.envExpireAt || '—' }))
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '部署失败')
+    toast.error(e.response?.data?.message || t('presales.toast.deployFailed'))
   }
 }
 
 async function recycleEnv(kind, item) {
-  if (!confirm('确认立即回收该环境？')) return
+  if (!confirm(t('presales.env.confirmRecycle'))) return
   try {
     const url = kind === 'demo' ? `/demos/${item.id}/recycle-env` : `/poc-projects/${item.id}/recycle-env`
     await api.post(url)
-    toast.success('环境已回收')
+    toast.success(t('presales.toast.envRecycled'))
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '回收失败')
+    toast.error(e.response?.data?.message || t('presales.toast.recycleFailed'))
   }
 }
 
@@ -957,7 +959,7 @@ async function openMaskedPreview() {
     maskedData.value = res.data?.data || {}
     showMaskedModal.value = true
   } catch (e) {
-    toast.error('生成脱敏预览失败')
+    toast.error(t('presales.toast.maskedFailed'))
   }
 }
 
@@ -971,17 +973,17 @@ async function generatePPT(s) {
     pptSlides.value = res.data?.data?.slides || []
     showPptModal.value = true
   } catch (e) {
-    toast.error(e.response?.data?.message || 'PPT 大纲生成失败')
+    toast.error(e.response?.data?.message || t('presales.toast.pptFailed'))
   }
 }
 
 async function copyPptOutline() {
-  const text = pptSlides.value.map((sl, i) => `第 ${i + 1} 页：${sl.title}\n${sl.bullets.map(b => '  - ' + b).join('\n')}`).join('\n\n')
+  const text = pptSlides.value.map((sl, i) => `${t('presales.modal.page', { n: i + 1 })}：${sl.title}\n${sl.bullets.map(b => '  - ' + b).join('\n')}`).join('\n\n')
   try {
     await navigator.clipboard.writeText(text)
-    toast.success('大纲已复制到剪贴板')
+    toast.success(t('presales.toast.outlineCopied'))
   } catch (e) {
-    toast.error('复制失败，请手动选择复制')
+    toast.error(t('presales.toast.copyFailed'))
   }
 }
 
@@ -1013,25 +1015,25 @@ async function saveSolution() {
     } else {
       await dataStore.createSolution(payload)
     }
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showSolModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeSolution(s) {
-  if (!confirm(`删除方案「${s.title}」？`)) return
-  try { await dataStore.deleteSolution(s.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteSolution', { title: s.title }))) return
+  try { await dataStore.deleteSolution(s.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 async function sendSolution(s) {
   try {
     await dataStore.updateSolutionStatus(s.id, 'sent')
-    toast.success('已标记为已发送客户')
+    toast.success(t('presales.toast.sentToCustomer'))
     await loadTab()
-  } catch (e) { toast.error('操作失败') }
+  } catch (e) { toast.error(t('presales.toast.opFailed')) }
 }
 
 const showReviewModal = ref(false)
@@ -1049,11 +1051,11 @@ async function submitReview() {
   saving.value = true
   try {
     await dataStore.reviewSolution(reviewTarget.value.id, { conclusion: reviewForm.conclusion, comments: reviewForm.comments })
-    toast.success('评审已记录')
+    toast.success(t('presales.toast.reviewRecorded'))
     showReviewModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '评审失败')
+    toast.error(e.response?.data?.message || t('presales.toast.reviewFailed'))
   } finally { saving.value = false }
 }
 
@@ -1088,17 +1090,17 @@ async function saveDemo() {
     }
     if (demoForm.id) await dataStore.updateDemo(demoForm.id, payload)
     else await dataStore.createDemo(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showDemoModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeDemo(d) {
-  if (!confirm(`删除演示「${d.title}」？`)) return
-  try { await dataStore.deleteDemo(d.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteDemo', { title: d.title }))) return
+  try { await dataStore.deleteDemo(d.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 // ── POC ──
@@ -1136,17 +1138,17 @@ async function savePoc() {
     }
     if (pocForm.id) await dataStore.updatePocProject(pocForm.id, payload)
     else await dataStore.createPocProject(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showPocModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removePoc(p) {
-  if (!confirm(`删除 POC「${p.name}」及其问题记录？`)) return
-  try { await dataStore.deletePocProject(p.id); if (pocDetail.value?.id === p.id) pocDetail.value = null; await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deletePoc', { name: p.name }))) return
+  try { await dataStore.deletePocProject(p.id); if (pocDetail.value?.id === p.id) pocDetail.value = null; await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 async function openPocDetail(p) {
@@ -1168,11 +1170,11 @@ async function submitConfirm() {
   saving.value = true
   try {
     await dataStore.confirmPocProject(confirmTarget.value.id, { confirm: confirmForm.confirm, nextIntent: confirmForm.nextIntent, note: confirmForm.note })
-    toast.success(confirmForm.confirm === 'passed' ? '客户确认通过，商机已推进到报价谈判' : '已记录客户确认不通过')
+    toast.success(confirmForm.confirm === 'passed' ? t('presales.toast.confirmPassed') : t('presales.toast.confirmFailedRecord'))
     showConfirmModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '确认失败')
+    toast.error(e.response?.data?.message || t('presales.toast.confirmFailed'))
   } finally { saving.value = false }
 }
 
@@ -1199,11 +1201,11 @@ async function saveIssue() {
     }
     if (issueForm.id) await dataStore.updatePocIssue(pocDetail.value.id, issueForm.id, payload)
     else await dataStore.createPocIssue(pocDetail.value.id, payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showIssueModal.value = false
     pocIssues.value = await dataStore.fetchPocIssues(pocDetail.value.id) || []
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
@@ -1211,15 +1213,15 @@ async function resolveIssue(iss) {
   try {
     await dataStore.updatePocIssue(pocDetail.value.id, iss.id, { status: 'resolved' })
     pocIssues.value = await dataStore.fetchPocIssues(pocDetail.value.id) || []
-  } catch (e) { toast.error('操作失败') }
+  } catch (e) { toast.error(t('presales.toast.opFailed')) }
 }
 
 async function removeIssue(iss) {
-  if (!confirm('删除该问题记录？')) return
+  if (!confirm(t('presales.confirm.deleteIssue'))) return
   try {
     await dataStore.deletePocIssue(pocDetail.value.id, iss.id)
     pocIssues.value = await dataStore.fetchPocIssues(pocDetail.value.id) || []
-  } catch (e) { toast.error('删除失败') }
+  } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 // ── 技术交流 ──
@@ -1250,17 +1252,17 @@ async function saveExchange() {
     }
     if (exForm.id) await dataStore.updateTechExchange(exForm.id, payload)
     else await dataStore.createTechExchange(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showExModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeExchange(ex) {
-  if (!confirm('删除该交流记录？')) return
-  try { await dataStore.deleteTechExchange(ex.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteExchange'))) return
+  try { await dataStore.deleteTechExchange(ex.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 
 // ── 技术答疑 ──
@@ -1286,17 +1288,17 @@ async function saveQuestion() {
     }
     if (qForm.id) await dataStore.updateTechQuestion(qForm.id, payload)
     else await dataStore.createTechQuestion(payload)
-    toast.success('保存成功')
+    toast.success(t('presales.toast.saved'))
     showQModal.value = false
     await loadTab()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('presales.toast.saveFailed'))
   } finally { saving.value = false }
 }
 
 async function removeQuestion(q) {
-  if (!confirm('删除该问题？')) return
-  try { await dataStore.deleteTechQuestion(q.id); await loadTab() } catch (e) { toast.error('删除失败') }
+  if (!confirm(t('presales.confirm.deleteQuestion'))) return
+  try { await dataStore.deleteTechQuestion(q.id); await loadTab() } catch (e) { toast.error(t('presales.toast.deleteFailed')) }
 }
 </script>
 

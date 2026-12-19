@@ -2,27 +2,27 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">订单看板</h1>
-        <p class="page-subtitle">LTC 全流程订单状态总览</p>
+        <h1 class="page-title">{{ $t('order.boardTitle') }}</h1>
+        <p class="page-subtitle">{{ $t('order.boardSubtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.push('/orders')">返回列表</button>
+        <button class="btn btn-outline" @click="$router.push('/orders')">{{ $t('order.backToList') }}</button>
       </div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <div v-else class="board-grid">
       <div v-for="col in columns" :key="col.key" class="board-column">
         <div class="board-col-header" :style="{ borderTopColor: col.color }">
           <span class="col-title">{{ col.label }}</span>
           <div class="col-summary">
-            <span class="col-count">{{ col.orders.length }} 笔</span>
+            <span class="col-count">{{ $t('order.boardCount', { n: col.orders.length }) }}</span>
             <span class="col-amount">¥{{ col.totalAmount.toLocaleString() }}</span>
           </div>
         </div>
         <div class="board-col-body">
-          <div v-if="!col.orders.length" class="board-empty">暂无订单</div>
+          <div v-if="!col.orders.length" class="board-empty">{{ $t('order.noOrders') }}</div>
           <div
             v-for="order in col.orders"
             :key="order.id"
@@ -31,9 +31,9 @@
           >
             <div class="card-top">
               <span class="card-order-no">{{ order.orderNumber }}</span>
-              <span class="card-days-badge">{{ calcDays(order) }}天</span>
+              <span class="card-days-badge">{{ $t('order.dayCount', { n: calcDays(order) }) }}</span>
             </div>
-            <div class="card-customer">{{ order.customerName || '未知客户' }}</div>
+            <div class="card-customer">{{ order.customerName || $t('order.unknownCustomer') }}</div>
             <div class="card-bottom">
               <span class="card-amount">¥{{ (order.finalAmount || order.totalAmount || 0).toLocaleString() }}</span>
               <span class="card-owner">{{ order.ownerName || '-' }}</span>
@@ -47,19 +47,21 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 
+const { t } = useI18n()
 const loading = ref(false)
 const orders = ref([])
 
 // 状态列定义：key 对应后端状态值，多个 key 可归入同一列
 const columnDefs = [
-  { key: 'pending_approval', label: '待审批', statuses: ['draft', 'pending_approval'], color: 'var(--warning)' },
-  { key: 'signed', label: '已签约', statuses: ['approved', 'signed'], color: 'var(--info)' },
-  { key: 'producing', label: '生产中/发货中', statuses: ['producing', 'shipping'], color: 'var(--primary)' },
-  { key: 'delivered', label: '已交付', statuses: ['delivered'], color: 'var(--success)' },
-  { key: 'paid', label: '已回款', statuses: ['paid'], color: 'var(--success)' },
-  { key: 'closed', label: '已关闭', statuses: ['closed', 'cancelled', 'canceled'], color: 'var(--danger)' },
+  { key: 'pending_approval', labelKey: 'order.boardPendingApproval', statuses: ['draft', 'pending_approval'], color: 'var(--warning)' },
+  { key: 'signed', labelKey: 'order.boardSigned', statuses: ['approved', 'signed'], color: 'var(--info)' },
+  { key: 'producing', labelKey: 'order.boardProducing', statuses: ['producing', 'shipping'], color: 'var(--primary)' },
+  { key: 'delivered', labelKey: 'order.delivered', statuses: ['delivered'], color: 'var(--success)' },
+  { key: 'paid', labelKey: 'order.paid', statuses: ['paid'], color: 'var(--success)' },
+  { key: 'closed', labelKey: 'order.closed', statuses: ['closed', 'cancelled', 'canceled'], color: 'var(--danger)' },
 ]
 
 // 将订单按状态分组到各列
@@ -67,7 +69,7 @@ const columns = computed(() =>
   columnDefs.map(def => {
     const list = orders.value.filter(o => def.statuses.includes(o.status))
     const totalAmount = list.reduce((s, o) => s + (o.finalAmount || o.totalAmount || 0), 0)
-    return { ...def, orders: list, totalAmount }
+    return { ...def, label: t(def.labelKey), orders: list, totalAmount }
   })
 )
 

@@ -33,7 +33,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const dataStore = useDataStore()
 const loading = ref(false)
 const kw = ref('')
@@ -51,7 +53,7 @@ async function load() {
     await dataStore.fetchCustomers()
   } catch (e) {
     console.warn('移动端客户列表加载失败:', e)
-    useToast().error('客户列表加载失败')
+    useToast().error(t('mobile.customersLoadFailed'))
   }
   loading.value = false
 }

@@ -73,17 +73,17 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '@/stores/app'
-import { useDataStore } from '@/stores/data'
+import { useCommonStore } from '@/stores/common'
 import { api } from '@/stores/app'
 
 const appStore = useAppStore()
-const dataStore = useDataStore()
+const commonStore = useCommonStore()
 
-const pendingCount = computed(() => dataStore.pendingApprovals.length)
+const pendingCount = computed(() => commonStore.pendingApprovals.length)
 const unreadNotifCount = ref(0)
 
 onMounted(async () => {
-  try { await dataStore.fetchApprovals('pending') } catch { /* 首页徽标非关键路径 */ }
+  try { await commonStore.fetchApprovals('pending') } catch { /* 首页徽标非关键路径 */ }
   try {
     const res = await api.get('/notifications')
     const list = res.data?.data || res.data || []

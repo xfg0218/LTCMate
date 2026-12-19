@@ -2,10 +2,10 @@
   <div class="page-view">
     <!-- 一级 Tab 切换 -->
     <div class="ctabs">
-      <button class="ctab-item" :class="{ active: viewTab === 'list' }" @click="viewTab = 'list'">客户列表</button>
-      <button class="ctab-item" :class="{ active: viewTab === 'segments' }" @click="switchToSegments()">客户分群</button>
-      <button class="ctab-item" :class="{ active: viewTab === 'churn' }" @click="switchToChurn()">流失预警</button>
-      <button class="ctab-item" :class="{ active: viewTab === 'ranking' }" @click="switchToRanking()">价值排名</button>
+      <button class="ctab-item" :class="{ active: viewTab === 'list' }" @click="viewTab = 'list'">{{ $t('customer.ui.list') }}</button>
+      <button class="ctab-item" :class="{ active: viewTab === 'segments' }" @click="switchToSegments()">{{ $t('customer.ui.segments') }}</button>
+      <button class="ctab-item" :class="{ active: viewTab === 'churn' }" @click="switchToChurn()">{{ $t('customer.ui.churnAlerts') }}</button>
+      <button class="ctab-item" :class="{ active: viewTab === 'ranking' }" @click="switchToRanking()">{{ $t('customer.ui.valueRanking') }}</button>
     </div>
 
     <template v-if="viewTab === 'list'">
@@ -15,9 +15,9 @@
         <p class="page-subtitle">{{ $t('customer.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="handleExportCustomers" v-perm="'customer:view'" title="导出客户CSV">⬇ 导出</button>
-        <button class="btn btn-outline" @click="showImportModal = true" v-perm="'customer:edit'" title="导入客户CSV">⬆ 导入</button>
-        <button class="btn btn-outline" @click="showDedup = !showDedup" :title="$t('customer.checkDuplicate')">⊞ 查重</button>
+        <button class="btn btn-outline" @click="handleExportCustomers" v-perm="'customer:view'" :title="$t('customer.ui.exportCsv')">⬇ {{ $t('common.export') }}</button>
+        <button class="btn btn-outline" @click="showImportModal = true" v-perm="'customer:edit'" :title="$t('customer.ui.importCsv')">⬆ {{ $t('common.import') }}</button>
+        <button class="btn btn-outline" @click="showDedup = !showDedup" :title="$t('customer.checkDuplicate')">⊞ {{ $t('customer.checkDuplicate') }}</button>
         <button class="btn btn-primary" v-perm="'customer:edit'" @click="openCreate">+ {{ $t('customer.create') }}</button>
       </div>
     </div>
@@ -37,11 +37,11 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px">
             <span class="badge" :class="d.level === 'S' ? 'badge-danger' : d.level === 'A' ? 'badge-warning' : 'badge-info'">{{ d.level }}</span>
-            <button class="btn btn-outline btn-sm" @click="openMergeModal(d)" v-perm="'customer:edit'">合并</button>
+            <button class="btn btn-outline btn-sm" @click="openMergeModal(d)" v-perm="'customer:edit'">{{ $t('customer.merge') }}</button>
           </div>
         </div>
       </div>
-      <div v-if="dedupSearched && !dedupResults.length" style="padding:0 var(--sp-5) var(--sp-4);color:var(--success)">✓ 未发现重复客户</div>
+      <div v-if="dedupSearched && !dedupResults.length" style="padding:0 var(--sp-5) var(--sp-4);color:var(--success)">✓ {{ $t('customer.ui.noDuplicates') }}</div>
     </div>
 
     <!-- Filters -->
@@ -57,7 +57,7 @@
       <div class="filter-chip" :class="{ active: filter === 'key' }" @click="filter = 'key'">{{ $t('customer.tier_key') }}</div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <template v-else>
     <!-- Table -->
@@ -97,7 +97,7 @@
             </td>
             <td>
               <div class="tags-cell" v-if="c.tags?.length">
-                <span v-for="t in c.tags.slice(0, 3)" :key="t" class="mini-tag">{{ t }}</span>
+                <span v-for="tag in c.tags.slice(0, 3)" :key="tag" class="mini-tag">{{ tag }}</span>
                 <span v-if="c.tags.length > 3" class="mini-tag more">+{{ c.tags.length - 3 }}</span>
               </div>
               <span v-else style="color:var(--text-tertiary);font-size:12px">-</span>
@@ -128,25 +128,25 @@
           <div class="modal-body">
             <div class="form-group">
               <label class="form-label">{{ $t('customer.name') }} *</label>
-              <input class="form-input" v-model="form.name" placeholder="客户名称" />
+              <input class="form-input" v-model="form.name" :placeholder="$t('customer.name')" />
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.type') }}</label>
                 <select class="form-input" v-model="form.type">
-                  <option value="enterprise">企业</option>
-                  <option value="partner">合作伙伴</option>
-                  <option value="normal">普通</option>
+                  <option value="enterprise">{{ $t('customer.ui.enterprise') }}</option>
+                  <option value="partner">{{ $t('customer.partner') }}</option>
+                  <option value="normal">{{ $t('customer.tier_normal') }}</option>
                 </select>
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.tier') }}</label>
                 <select class="form-input" v-model="form.tier">
                   <option value="">{{ $t('customer.tier_none') }}</option>
-                  <option value="strategic">战略客户</option>
-                  <option value="key">重点客户</option>
-                  <option value="normal">普通客户</option>
-                  <option value="small">小微客户</option>
+                  <option value="strategic">{{ $t('customer.ui.strategicCustomer') }}</option>
+                  <option value="key">{{ $t('customer.ui.keyCustomer') }}</option>
+                  <option value="normal">{{ $t('customer.ui.normalCustomer') }}</option>
+                  <option value="small">{{ $t('customer.ui.smallCustomer') }}</option>
                 </select>
               </div>
             </div>
@@ -164,42 +164,42 @@
                 <label class="form-label">{{ $t('customer.lifecycleStage') }}</label>
                 <select class="form-input" v-model="form.lifecycleStage">
                   <option value="">{{ $t('customer.lifecycle_none') }}</option>
-                  <option value="new">新客户</option>
-                  <option value="growth">成长期</option>
-                  <option value="mature">成熟期</option>
-                  <option value="decline">衰退期</option>
-                  <option value="lost">流失</option>
+                  <option value="new">{{ $t('customer.lifecycle_new') }}</option>
+                  <option value="growth">{{ $t('customer.lifecycle_growth') }}</option>
+                  <option value="mature">{{ $t('customer.lifecycle_mature') }}</option>
+                  <option value="decline">{{ $t('customer.lifecycle_decline') }}</option>
+                  <option value="lost">{{ $t('customer.lc_lost') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.industry') }}</label>
-                <input class="form-input" v-model="form.industry" placeholder="行业" />
+                <input class="form-input" v-model="form.industry" :placeholder="$t('customer.industry')" />
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.industrySub') }}</label>
-                <input class="form-input" v-model="form.industrySub" placeholder="二级行业" />
+                <input class="form-input" v-model="form.industrySub" :placeholder="$t('customer.industrySub')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.region') }}</label>
-                <input class="form-input" v-model="form.region" placeholder="区域" />
+                <input class="form-input" v-model="form.region" :placeholder="$t('customer.region')" />
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.source') }}</label>
-                <input class="form-input" v-model="form.source" placeholder="来源渠道" />
+                <input class="form-input" v-model="form.source" :placeholder="$t('customer.ui.sourceChannel')" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.website') }}</label>
-                <input class="form-input" v-model="form.website" placeholder="网站" />
+                <input class="form-input" v-model="form.website" :placeholder="$t('customer.website')" />
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('customer.phone') }}</label>
-                <input class="form-input" v-model="form.phone" placeholder="电话" />
+                <input class="form-input" v-model="form.phone" :placeholder="$t('customer.phone')" />
               </div>
             </div>
             <div class="form-group">
@@ -221,21 +221,21 @@
     <!-- 客户分群 Tab -->
     <template v-if="viewTab === 'segments'">
       <div class="seg-toolbar">
-        <button class="btn btn-primary btn-sm" @click="openSegmentModal()">+ 新建分群</button>
+        <button class="btn btn-primary btn-sm" @click="openSegmentModal()">+ {{ $t('customer.ui.newSegment') }}</button>
       </div>
-      <div v-if="segLoading" class="ctab-empty">加载中...</div>
-      <div v-else-if="!segments.length" class="ctab-empty">暂无客户分群</div>
+      <div v-if="segLoading" class="ctab-empty">{{ $t('common.loading') }}</div>
+      <div v-else-if="!segments.length" class="ctab-empty">{{ $t('customer.ui.noSegments') }}</div>
       <div v-else class="seg-grid">
         <div v-for="s in segments" :key="s.id" class="seg-card">
           <div class="seg-card-head">
             <span class="seg-name">{{ s.name }}</span>
-            <span class="seg-count">{{ s.memberCount || 0 }} 位成员</span>
+            <span class="seg-count">{{ $t('customer.ui.memberCount', { count: s.memberCount || 0 }) }}</span>
           </div>
           <div v-if="s.description" class="seg-desc">{{ s.description }}</div>
-          <div v-if="s.rules?.length" class="seg-rules">规则：{{ segRulesSummary(s.rules) }}</div>
-          <div v-if="s.strategy" class="seg-strategy"><strong>策略：</strong>{{ s.strategy }}</div>
+          <div v-if="s.rules?.length" class="seg-rules">{{ $t('customer.ui.rules') }}: {{ segRulesSummary(s.rules) }}</div>
+          <div v-if="s.strategy" class="seg-strategy"><strong>{{ $t('customer.ui.strategy') }}: </strong>{{ s.strategy }}</div>
           <div class="seg-card-actions">
-            <button class="btn-ghost btn-sm" @click="openSegmentMembers(s)">查看成员</button>
+            <button class="btn-ghost btn-sm" @click="openSegmentMembers(s)">{{ $t('customer.ui.viewMembers') }}</button>
             <button class="btn-ghost btn-sm" @click="openSegmentModal(s)">✎</button>
             <button class="btn-ghost btn-sm" style="color:var(--danger)" @click="handleDeleteSegment(s)">✕</button>
           </div>
@@ -245,18 +245,18 @@
 
     <!-- 流失预警 Tab -->
     <template v-if="viewTab === 'churn'">
-      <div v-if="churnLoading" class="ctab-empty">加载中...</div>
+      <div v-if="churnLoading" class="ctab-empty">{{ $t('common.loading') }}</div>
       <template v-else>
         <div class="table-wrap" v-if="churnAlerts.length">
           <table class="table">
             <thead>
-              <tr><th>客户</th><th>负责人</th><th>风险</th><th>流失信号</th><th></th></tr>
+              <tr><th>{{ $t('renewal.customer') }}</th><th>{{ $t('customer.owner') }}</th><th>{{ $t('customer.health_risk') }}</th><th>{{ $t('customer.ui.churnSignal') }}</th><th></th></tr>
             </thead>
             <tbody>
               <tr v-for="c in churnAlerts" :key="c.id">
                 <td><router-link :to="`/customers/${c.id}`" class="table-link">{{ c.name }}</router-link></td>
                 <td>{{ c.owner || '-' }}</td>
-                <td><span :class="['churn-badge', 'churn-' + c.churnRisk]">{{ c.churnRisk === 'red' ? '高风险' : '关注' }}</span></td>
+                <td><span :class="['churn-badge', 'churn-' + c.churnRisk]">{{ c.churnRisk === 'red' ? $t('customer.ui.highRisk') : $t('customer.health_warn') }}</span></td>
                 <td>
                   <div class="churn-signals">
                     <span v-for="sig in (c.churnSignals || [])" :key="sig" class="churn-signal-chip">{{ churnSignalLabel(sig) }}</span>
@@ -264,23 +264,23 @@
                   </div>
                 </td>
                 <td style="text-align:right">
-                  <button class="btn btn-outline btn-sm" @click="openRetainModal(c)">挽留任务</button>
-                  <button class="btn btn-outline btn-sm" @click="openRetentionPlanModal(c)">挽留计划</button>
+                  <button class="btn btn-outline btn-sm" @click="openRetainModal(c)">{{ $t('customer.ui.retainTask') }}</button>
+                  <button class="btn btn-outline btn-sm" @click="openRetentionPlanModal(c)">{{ $t('customer.ui.retention') }}</button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="ctab-empty">暂无流失预警客户</div>
+        <div v-else class="ctab-empty">{{ $t('customer.ui.noChurnAlerts') }}</div>
 
         <!-- 挽留计划管理（增量5 CS-01 #458） -->
         <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px">
-          <h3 style="font-size:15px;font-weight:600">挽留计划</h3>
-          <button class="btn btn-outline btn-sm" @click="openRetentionPlanModal()">+ 新建挽留计划</button>
+          <h3 style="font-size:15px;font-weight:600">{{ $t('customer.ui.retention') }}</h3>
+          <button class="btn btn-outline btn-sm" @click="openRetentionPlanModal()">+ {{ $t('customer.ui.newRetention') }}</button>
         </div>
         <div class="table-wrap" v-if="retentionPlans.length">
           <table class="table">
-            <thead><tr><th>计划</th><th>客户</th><th>触发信号</th><th>状态</th><th>效果评估</th><th></th></tr></thead>
+            <thead><tr><th>{{ $t('customer.ui.plan') }}</th><th>{{ $t('renewal.customer') }}</th><th>{{ $t('customer.ui.triggerSignal') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('customer.ui.effectEvaluation') }}</th><th></th></tr></thead>
             <tbody>
               <tr v-for="p in retentionPlans" :key="p.id">
                 <td>{{ p.planName }}</td>
@@ -289,26 +289,26 @@
                 <td><span class="badge" :class="retentionBadge(p.status)">{{ retentionStatusLabel(p.status) }}</span></td>
                 <td style="max-width:180px;font-size:12px">{{ p.effect || '-' }}</td>
                 <td style="text-align:right;white-space:nowrap">
-                  <button v-if="p.status === 'open'" class="btn-ghost btn-sm" @click="advanceRetention(p, 'in_progress')">启动</button>
-                  <button v-if="p.status === 'in_progress'" class="btn-ghost btn-sm" @click="advanceRetention(p, 'won_back')">挽留成功</button>
+                  <button v-if="p.status === 'open'" class="btn-ghost btn-sm" @click="advanceRetention(p, 'in_progress')">{{ $t('customer.ui.start') }}</button>
+                  <button v-if="p.status === 'in_progress'" class="btn-ghost btn-sm" @click="advanceRetention(p, 'won_back')">{{ $t('customer.ui.retentionSuccess') }}</button>
                   <button class="btn-ghost btn-sm" @click="deleteRetention(p.id)">✕</button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="ctab-empty">暂无挽留计划</div>
+        <div v-else class="ctab-empty">{{ $t('customer.ui.noRetention') }}</div>
       </template>
     </template>
 
     <!-- 价值排名 Tab -->
     <template v-if="viewTab === 'ranking'">
-      <div v-if="rankingLoading" class="ctab-empty">加载中...</div>
+      <div v-if="rankingLoading" class="ctab-empty">{{ $t('common.loading') }}</div>
       <template v-else>
         <div class="table-wrap" v-if="rankingList.length">
           <table class="table">
             <thead>
-              <tr><th>排名</th><th>客户</th><th>负责人</th><th>CLV</th><th>价值分层</th></tr>
+              <tr><th>{{ $t('customer.ui.rank') }}</th><th>{{ $t('renewal.customer') }}</th><th>{{ $t('customer.owner') }}</th><th>CLV</th><th>{{ $t('customer.ui.valueTier') }}</th></tr>
             </thead>
             <tbody>
               <tr v-for="(c, idx) in rankingList" :key="c.id">
@@ -321,7 +321,7 @@
             </tbody>
           </table>
         </div>
-        <div v-else class="ctab-empty">暂无数据</div>
+        <div v-else class="ctab-empty">{{ $t('common.noData') }}</div>
       </template>
     </template>
 
@@ -330,44 +330,44 @@
       <div v-if="showSegModal" class="modal-overlay" @click.self="showSegModal = false">
         <div class="modal" style="width:560px">
           <div class="modal-header">
-            <h3>{{ editingSegId ? '编辑分群' : '新建分群' }}</h3>
+            <h3>{{ editingSegId ? $t('customer.ui.editSegment') : $t('customer.ui.newSegment') }}</h3>
             <button class="btn-ghost btn-icon" @click="showSegModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label form-required">名称</label>
-              <input class="form-input" v-model="segForm.name" placeholder="分群名称" />
+              <label class="form-label form-required">{{ $t('common.name') }}</label>
+              <input class="form-input" v-model="segForm.name" :placeholder="$t('customer.ui.segmentName')" />
             </div>
             <div class="form-group">
-              <label class="form-label">描述</label>
-              <input class="form-input" v-model="segForm.description" placeholder="分群描述" />
+              <label class="form-label">{{ $t('customer.ui.description') }}</label>
+              <input class="form-input" v-model="segForm.description" :placeholder="$t('customer.ui.segmentDescription')" />
             </div>
             <div class="form-group">
-              <label class="form-label">规则</label>
+              <label class="form-label">{{ $t('customer.ui.rules') }}</label>
               <div v-for="(r, i) in segForm.rules" :key="i" class="seg-rule-row">
                 <select class="form-input" v-model="r.field">
-                  <option value="industry">行业</option>
-                  <option value="tier">客户层级</option>
-                  <option value="level">客户等级</option>
-                  <option value="lifecycle_stage">生命周期</option>
-                  <option value="health_score">健康度</option>
-                  <option value="completeness">完善度</option>
-                  <option value="tags">标签</option>
+                  <option value="industry">{{ $t('customer.industry') }}</option>
+                  <option value="tier">{{ $t('customer.ui.customerTier') }}</option>
+                  <option value="level">{{ $t('customer.ui.customerLevel') }}</option>
+                  <option value="lifecycle_stage">{{ $t('customer.lifecycle') }}</option>
+                  <option value="health_score">{{ $t('customer.healthScore') }}</option>
+                  <option value="completeness">{{ $t('customer.completeness') }}</option>
+                  <option value="tags">{{ $t('customer.tags') }}</option>
                 </select>
                 <select class="form-input" v-model="r.op">
-                  <option value="eq">等于</option>
-                  <option value="contains">包含</option>
+                  <option value="eq">{{ $t('customer.ui.equals') }}</option>
+                  <option value="contains">{{ $t('customer.ui.contains') }}</option>
                   <option value="gte">≥</option>
                   <option value="lte">≤</option>
                 </select>
-                <input class="form-input" v-model="r.value" placeholder="值" />
+                <input class="form-input" v-model="r.value" :placeholder="$t('customer.ui.value')" />
                 <button class="btn-ghost btn-sm" style="color:var(--danger)" @click="segForm.rules.splice(i, 1)">✕</button>
               </div>
-              <button class="btn btn-outline btn-sm" @click="segForm.rules.push({ field: 'industry', op: 'eq', value: '' })">+ 添加规则</button>
+              <button class="btn btn-outline btn-sm" @click="segForm.rules.push({ field: 'industry', op: 'eq', value: '' })">+ {{ $t('customer.ui.addRule') }}</button>
             </div>
             <div class="form-group">
-              <label class="form-label">策略</label>
-              <textarea class="form-input" v-model="segForm.strategy" rows="3" placeholder="针对该分群的经营策略..."></textarea>
+              <label class="form-label">{{ $t('customer.ui.strategy') }}</label>
+              <textarea class="form-input" v-model="segForm.strategy" rows="3" :placeholder="$t('customer.ui.strategyPlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -385,16 +385,16 @@
       <div v-if="showSegMembersModal" class="modal-overlay" @click.self="showSegMembersModal = false">
         <div class="modal" style="width:640px">
           <div class="modal-header">
-            <h3>分群成员{{ segMembersData?.segment?.name ? '：' + segMembersData.segment.name : '' }}</h3>
+            <h3>{{ $t('customer.ui.segmentMembers') }}{{ segMembersData?.segment?.name ? '：' + segMembersData.segment.name : '' }}</h3>
             <button class="btn-ghost btn-icon" @click="showSegMembersModal = false">✕</button>
           </div>
           <div class="modal-body">
-            <div v-if="segMembersLoading" style="padding:24px;text-align:center;color:var(--text-tertiary)">加载中...</div>
+            <div v-if="segMembersLoading" style="padding:24px;text-align:center;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
             <template v-else>
               <div class="table-wrap" v-if="(segMembersData?.members || []).length">
                 <table class="table">
                   <thead>
-                    <tr><th>名称</th><th>负责人</th><th>层级</th><th>行业</th></tr>
+                    <tr><th>{{ $t('common.name') }}</th><th>{{ $t('customer.owner') }}</th><th>{{ $t('customer.ui.tier') }}</th><th>{{ $t('customer.industry') }}</th></tr>
                   </thead>
                   <tbody>
                     <tr v-for="m in segMembersData.members" :key="m.id">
@@ -406,11 +406,11 @@
                   </tbody>
                 </table>
               </div>
-              <div v-else style="padding:24px;text-align:center;color:var(--text-tertiary)">暂无成员</div>
+              <div v-else style="padding:24px;text-align:center;color:var(--text-tertiary)">{{ $t('customer.ui.noMembers') }}</div>
             </template>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showSegMembersModal = false">关闭</button>
+            <button class="btn btn-outline" @click="showSegMembersModal = false">{{ $t('customer.ui.close') }}</button>
           </div>
         </div>
       </div>
@@ -421,28 +421,28 @@
       <div v-if="showRetainModal" class="modal-overlay" @click.self="showRetainModal = false">
         <div class="modal" style="width:480px">
           <div class="modal-header">
-            <h3>创建挽留任务</h3>
+            <h3>{{ $t('customer.ui.createRetainTask') }}</h3>
             <button class="btn-ghost btn-icon" @click="showRetainModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label form-required">标题</label>
-              <input class="form-input" v-model="retainForm.title" placeholder="任务标题" />
+              <label class="form-label form-required">{{ $t('customer.ui.title') }}</label>
+              <input class="form-input" v-model="retainForm.title" :placeholder="$t('customer.ui.taskTitle')" />
             </div>
             <div class="form-group">
-              <label class="form-label">任务描述</label>
-              <textarea class="form-input" v-model="retainForm.description" rows="3" placeholder="挽留行动计划..."></textarea>
+              <label class="form-label">{{ $t('customer.ui.taskDescription') }}</label>
+              <textarea class="form-input" v-model="retainForm.description" rows="3" :placeholder="$t('customer.ui.retainPlanPlaceholder')"></textarea>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">负责人</label>
+                <label class="form-label">{{ $t('customer.owner') }}</label>
                 <select class="form-input" v-model="retainForm.assigneeId">
-                  <option value="">选择负责人</option>
+                  <option value="">{{ $t('customer.ui.selectOwner') }}</option>
                   <option v-for="u in userOptions" :key="u.id" :value="u.id">{{ u.name || u.username }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">截止日期</label>
+                <label class="form-label">{{ $t('customer.ui.dueDate') }}</label>
                 <input class="form-input" type="date" v-model="retainForm.dueDate" />
               </div>
             </div>
@@ -462,33 +462,33 @@
       <div v-if="showRetentionModal" class="modal-overlay" @click.self="showRetentionModal = false">
         <div class="modal" style="width:520px">
           <div class="modal-header">
-            <h3>新建挽留计划</h3>
+            <h3>{{ $t('customer.ui.newRetention') }}</h3>
             <button class="btn-ghost btn-icon" @click="showRetentionModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label form-required">计划名称</label>
-              <input class="form-input" v-model="retentionForm.planName" placeholder="如：XX 客户专项挽留计划" />
+              <label class="form-label form-required">{{ $t('customer.ui.planName') }}</label>
+              <input class="form-input" v-model="retentionForm.planName" :placeholder="$t('customer.ui.retentionNamePlaceholder')" />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label form-required">客户</label>
+                <label class="form-label form-required">{{ $t('renewal.customer') }}</label>
                 <select class="form-input" v-model="retentionForm.customerId">
-                  <option value="" disabled>选择客户</option>
+                  <option value="" disabled>{{ $t('customer.ui.selectCustomer') }}</option>
                   <option v-for="c in customerOptions" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">触发信号</label>
+                <label class="form-label">{{ $t('customer.ui.triggerSignal') }}</label>
                 <select class="form-input" v-model="retentionForm.churnSignal">
-                  <option value="">无</option>
+                  <option value="">{{ $t('customer.ui.none') }}</option>
                   <option v-for="(label, key) in churnSignalLabels" :key="key" :value="key">{{ label }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">挽留措施（每行一条）</label>
-              <textarea class="form-input" v-model="retentionForm.measuresText" rows="3" placeholder="上门回访&#10;专属优惠方案"></textarea>
+              <label class="form-label">{{ $t('customer.ui.measures') }}</label>
+              <textarea class="form-input" v-model="retentionForm.measuresText" rows="3" :placeholder="$t('customer.ui.measuresPlaceholder')"></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -504,12 +504,12 @@
       <div v-if="showMergeModal" class="modal-overlay" @click.self="showMergeModal = false">
         <div class="modal" style="width:560px">
           <div class="modal-header">
-            <h3>合并客户</h3>
+            <h3>{{ $t('customer.ui.mergeCustomers') }}</h3>
             <button class="btn-ghost btn-icon" @click="showMergeModal = false">✕</button>
           </div>
           <div class="modal-body">
             <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">
-              选择保留的主客户（被合并方的联系人、跟进记录、商机等将迁移至主客户）：
+              {{ $t('customer.ui.mergeHint') }}
             </p>
             <div class="merge-compare">
               <div class="merge-option" :class="{ selected: mergeTargetId === mergeSource?.id }" @click="mergeTargetId = mergeSource?.id">
@@ -519,7 +519,7 @@
                   <div style="font-size:12px;color:var(--text-secondary)">{{ mergeSource?.industry }} · {{ mergeSource?.region }} · {{ mergeSource?.level }}</div>
                   <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px">ID: {{ mergeSource?.id?.slice(0, 16) }}...</div>
                 </div>
-                <span class="merge-badge" v-if="mergeTargetId === mergeSource?.id">主客户</span>
+                <span class="merge-badge" v-if="mergeTargetId === mergeSource?.id">{{ $t('customer.ui.primaryCustomer') }}</span>
               </div>
               <div style="text-align:center;color:var(--text-tertiary);font-size:20px;padding:4px 0">⇄</div>
               <div class="merge-option" :class="{ selected: mergeTargetId === mergeDup?.id }" @click="mergeTargetId = mergeDup?.id">
@@ -529,14 +529,14 @@
                   <div style="font-size:12px;color:var(--text-secondary)">{{ mergeDup?.industry }} · {{ mergeDup?.region }} · {{ mergeDup?.level }}</div>
                   <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px">ID: {{ mergeDup?.id?.slice(0, 16) }}...</div>
                 </div>
-                <span class="merge-badge" v-if="mergeTargetId === mergeDup?.id">主客户</span>
+                <span class="merge-badge" v-if="mergeTargetId === mergeDup?.id">{{ $t('customer.ui.primaryCustomer') }}</span>
               </div>
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showMergeModal = false">{{ $t('common.cancel') }}</button>
             <button class="btn btn-primary" @click="handleMerge" :disabled="!mergeTargetId || mergeSubmitting">
-              {{ mergeSubmitting ? '...' : '确认合并' }}
+              {{ mergeSubmitting ? '...' : $t('customer.ui.confirmMerge') }}
             </button>
           </div>
         </div>
@@ -548,35 +548,35 @@
       <div v-if="showImportModal" class="modal-overlay" @click.self="showImportModal = false">
         <div class="modal" style="width:520px">
           <div class="modal-header">
-            <h3>导入客户（CSV）</h3>
+            <h3>{{ $t('customer.ui.importCustomers') }}</h3>
             <button class="btn-ghost btn-icon" @click="showImportModal = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
-              <label class="form-label">选择 CSV 文件</label>
+              <label class="form-label">{{ $t('customer.ui.selectCsv') }}</label>
               <input type="file" accept=".csv" ref="importFileInput" @change="handleImportFileChange" class="form-input" style="padding:6px" />
             </div>
             <div v-if="importResult" style="margin-top:12px">
               <div style="padding:12px;border-radius:8px;background:var(--bg-muted,#f5f5f5)">
-                <div style="font-weight:600;margin-bottom:6px">导入结果</div>
-                <div>成功导入：<strong style="color:var(--success)">{{ importResult.imported }}</strong> 条</div>
+                <div style="font-weight:600;margin-bottom:6px">{{ $t('customer.ui.importResult') }}</div>
+                <i18n-t keypath="customer.ui.importedCount" tag="div"><template #count><strong style="color:var(--success)">{{ importResult.imported }}</strong></template></i18n-t>
                 <div v-if="importResult.errors?.length" style="margin-top:8px">
-                  <div style="color:var(--danger);font-weight:500">以下行存在问题：</div>
+                  <div style="color:var(--danger);font-weight:500">{{ $t('customer.ui.importErrors') }}</div>
                   <div v-for="e in importResult.errors" :key="e.row" style="font-size:12px;color:var(--text-secondary)">
-                    第 {{ e.row }} 行：{{ e.message }}
+                    {{ $t('customer.ui.importRowError', { row: e.row, message: e.message }) }}
                   </div>
                 </div>
               </div>
             </div>
             <div style="margin-top:12px;font-size:12px;color:var(--text-secondary);line-height:1.8">
-              <strong>CSV 格式要求：</strong>首行为表头，必须包含「客户名称」列。<br>
-              可选列：客户类型、层级、行业、区域、负责人、电话、官网、来源、标签
+              <strong>{{ $t('customer.ui.csvFormat') }}</strong>{{ $t('customer.ui.csvHeaderHint') }}<br>
+              {{ $t('customer.ui.csvOptionalColumns') }}
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showImportModal = false">关闭</button>
+            <button class="btn btn-outline" @click="showImportModal = false">{{ $t('customer.ui.close') }}</button>
             <button class="btn btn-primary" @click="handleImportCustomers" :disabled="!importFile || importSubmitting">
-              {{ importSubmitting ? '导入中...' : '开始导入' }}
+              {{ importSubmitting ? $t('customer.ui.importing') : $t('customer.ui.startImport') }}
             </button>
           </div>
         </div>
@@ -590,7 +590,9 @@ import { ref, computed, onMounted, reactive } from 'vue'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/stores/app'
+import { useI18n } from 'vue-i18n'
 
+const { t, locale } = useI18n()
 const dataStore = useDataStore()
 const toast = useToast()
 const search = ref('')
@@ -614,7 +616,7 @@ const dedupResults = ref([])
 
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch (e) { toast.error('加载失败') }
+    try { await dataStore.ensure(['customers']) } catch (e) { toast.error(t('common.loadFailed')) }
   }
   loading.value = false
 })
@@ -637,8 +639,8 @@ const filteredCustomers = computed(() => {
 })
 
 function typeLabel(type) {
-  if (type === 'enterprise') return '企业'
-  if (type === 'partner') return '合作伙伴'
+  if (type === 'enterprise') return t('customer.ui.enterprise')
+  if (type === 'partner') return t('customer.partner')
   return type || '-'
 }
 
@@ -649,7 +651,7 @@ function typeTagClass(type) {
 }
 
 function tierLabel(tier) {
-  const map = { strategic: '战略', key: '重点', normal: '普通', small: '小微' }
+  const map = { strategic: t('customer.tier_strategic'), key: t('customer.tier_key'), normal: t('customer.tier_normal'), small: t('customer.tier_small') }
   return tier ? map[tier] || tier : ''
 }
 
@@ -697,29 +699,29 @@ async function handleSubmit() {
   submitting.value = true
   try {
     const payload = { ...form }
-    payload.tags = tagsInput.value ? tagsInput.value.split(',').map(t => t.trim()).filter(Boolean) : []
+    payload.tags = tagsInput.value ? tagsInput.value.split(',').map(tag => tag.trim()).filter(Boolean) : []
     if (editingId.value) {
       await dataStore.updateCustomer(editingId.value, payload)
-      toast.success('更新成功')
+      toast.success(t('customer.ui.updated'))
     } else {
       await dataStore.createCustomer(payload)
-      toast.success('创建成功')
+      toast.success(t('customer.ui.created'))
     }
     showModal.value = false
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('customer.ui.operationFailed'))
   } finally {
     submitting.value = false
   }
 }
 
 async function handleDelete(c) {
-  if (!confirm(`确定删除客户「${c.name}」？`)) return
+  if (!confirm(t('customer.ui.deleteCustomer', { name: c.name }))) return
   try {
     await dataStore.deleteCustomer(c.id)
-    toast.success('删除成功')
+    toast.success(t('common.deleteSuccess'))
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('common.deleteFailed'))
   }
 }
 
@@ -732,7 +734,7 @@ async function handleCheckDedup() {
     dedupResults.value = res?.customers || []
     dedupSearched.value = true
   } catch (e) {
-    toast.error('查重失败')
+    toast.error(t('customer.ui.dedupFailed'))
   } finally {
     deduping.value = false
   }
@@ -763,13 +765,13 @@ async function handleMerge() {
     const sourceId = mergeSource.value.id === mergeTargetId.value ? mergeDup.value.id : mergeSource.value.id
     const targetId = mergeTargetId.value
     await api.post('/customers/merge', { sourceId, targetId })
-    toast.success('合并成功')
+    toast.success(t('customer.ui.merged'))
     showMergeModal.value = false
     // 刷新查重结果和列表
     await handleCheckDedup()
-    await dataStore.fetchAll()
+    await dataStore.refresh(['customers'])
   } catch (e) {
-    toast.error(e.response?.data?.message || '合并失败')
+    toast.error(e.response?.data?.message || t('customer.ui.mergeFailed'))
   } finally {
     mergeSubmitting.value = false
   }
@@ -803,9 +805,9 @@ async function handleExportCustomers() {
     a.download = `customers_${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(url)
-    toast.success('导出成功')
+    toast.success(t('customer.ui.exported'))
   } catch (e) {
-    toast.error('导出失败')
+    toast.error(t('customer.ui.exportFailed'))
   }
 }
 
@@ -818,11 +820,11 @@ async function handleImportCustomers() {
     formData.append('file', importFile.value)
     const res = await api.post('/customers/import', formData)
     importResult.value = res.data?.data || res.data || {}
-    toast.success(`成功导入 ${importResult.value.imported || 0} 条`)
+    toast.success(t('customer.ui.importedCount', { count: importResult.value.imported || 0 }))
     // 刷新列表
-    await dataStore.fetchAll()
+    await dataStore.refresh(['customers'])
   } catch (e) {
-    toast.error(e.response?.data?.message || '导入失败')
+    toast.error(e.response?.data?.message || t('customer.ui.importFailed'))
   } finally {
     importSubmitting.value = false
   }
@@ -836,11 +838,11 @@ async function ensureUsers() {
   try { userOptions.value = (await dataStore.fetchUsers()) || [] } catch { userOptions.value = [] }
 }
 function fmtMoney(v) {
-  return '¥' + Math.round(Number(v) || 0).toLocaleString('zh-CN')
+  return '¥' + Math.round(Number(v) || 0).toLocaleString(locale.value)
 }
 function clvLevelLabel(level) {
-  const map = { high: '高价值', mid: '中价值', low: '低价值' }
-  return map[level] || '低价值'
+  const map = { high: t('customer.ui.highValue'), mid: t('customer.ui.midValue'), low: t('customer.ui.lowValue') }
+  return map[level] || t('customer.ui.lowValue')
 }
 
 // ── 客户分群（#82）──
@@ -854,15 +856,15 @@ const showSegMembersModal = ref(false)
 const segMembersLoading = ref(false)
 const segMembersData = ref(null)
 
-const segFieldLabels = {
-  industry: '行业', tier: '客户层级', level: '客户等级',
-  lifecycle_stage: '生命周期', health_score: '健康度', completeness: '完善度', tags: '标签'
-}
-const segOpLabels = { eq: '等于', contains: '包含', gte: '≥', lte: '≤' }
+const segFieldLabels = computed(() => ({
+  industry: t('customer.industry'), tier: t('customer.ui.customerTier'), level: t('customer.ui.customerLevel'),
+  lifecycle_stage: t('customer.lifecycle'), health_score: t('customer.healthScore'), completeness: t('customer.completeness'), tags: t('customer.tags')
+}))
+const segOpLabels = computed(() => ({ eq: t('customer.ui.equals'), contains: t('customer.ui.contains'), gte: '≥', lte: '≤' }))
 function segRulesSummary(rules) {
   return (rules || [])
-    .map(r => `${segFieldLabels[r.field] || r.field} ${segOpLabels[r.op] || r.op} ${r.value}`)
-    .join('、')
+    .map(r => `${segFieldLabels.value[r.field] || r.field} ${segOpLabels.value[r.op] || r.op} ${r.value}`)
+    .join(locale.value === 'zh-CN' ? '、' : ', ')
 }
 
 async function switchToSegments() {
@@ -874,7 +876,7 @@ async function loadSegments() {
   try {
     segments.value = (await dataStore.fetchCustomerSegments()) || []
   } catch (e) {
-    toast.error('加载客户分群失败')
+    toast.error(t('customer.ui.segmentsLoadFailed'))
     segments.value = []
   } finally {
     segLoading.value = false
@@ -906,27 +908,27 @@ async function handleSaveSegment() {
     }
     if (editingSegId.value) {
       await dataStore.updateCustomerSegment(editingSegId.value, payload)
-      toast.success('更新成功')
+      toast.success(t('customer.ui.updated'))
     } else {
       await dataStore.createCustomerSegment(payload)
-      toast.success('创建成功')
+      toast.success(t('customer.ui.created'))
     }
     showSegModal.value = false
     await loadSegments()
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('customer.ui.operationFailed'))
   } finally {
     segSubmitting.value = false
   }
 }
 async function handleDeleteSegment(seg) {
-  if (!confirm(`确定删除分群「${seg.name}」？`)) return
+  if (!confirm(t('customer.ui.deleteSegment', { name: seg.name }))) return
   try {
     await dataStore.deleteCustomerSegment(seg.id)
-    toast.success('删除成功')
+    toast.success(t('common.deleteSuccess'))
     await loadSegments()
   } catch (e) {
-    toast.error('删除失败')
+    toast.error(t('common.deleteFailed'))
   }
 }
 async function openSegmentMembers(seg) {
@@ -937,7 +939,7 @@ async function openSegmentMembers(seg) {
     const res = await dataStore.fetchSegmentMembers(seg.id)
     segMembersData.value = res || { segment: seg, members: [] }
   } catch (e) {
-    toast.error('加载分群成员失败')
+    toast.error(t('customer.ui.membersLoadFailed'))
     segMembersData.value = { segment: seg, members: [] }
   } finally {
     segMembersLoading.value = false
@@ -952,15 +954,15 @@ const retainSubmitting = ref(false)
 const retainTarget = ref(null)
 const retainForm = reactive({ title: '', description: '', assigneeId: '', dueDate: '' })
 
-const churnSignalLabels = {
-  no_followup_90d: '超90天未跟进',
-  low_health: '健康度低',
-  lifecycle_decline: '生命周期衰退',
-  lifecycle_lost: '已流失',
+const churnSignalLabels = computed(() => ({
+  no_followup_90d: t('customer.ui.noFollowUp90d'),
+  low_health: t('customer.ui.lowHealth'),
+  lifecycle_decline: t('customer.ui.lifecycleDecline'),
+  lifecycle_lost: t('customer.lifecycle_lost'),
   low_nps: 'NPS≤6',
-  open_tickets: '未结工单≥3'
-}
-function churnSignalLabel(sig) { return churnSignalLabels[sig] || sig }
+  open_tickets: t('customer.ui.openTickets')
+}))
+function churnSignalLabel(sig) { return churnSignalLabels.value[sig] || sig }
 
 async function switchToChurn() {
   viewTab.value = 'churn'
@@ -973,7 +975,7 @@ async function loadChurn() {
   try {
     churnAlerts.value = (await dataStore.fetchCustomerChurnAlerts()) || []
   } catch (e) {
-    toast.error('加载流失预警失败')
+    toast.error(t('customer.ui.churnLoadFailed'))
     churnAlerts.value = []
   } finally {
     churnLoading.value = false
@@ -1002,11 +1004,11 @@ async function handleCreateRetainTask() {
       dueDate: retainForm.dueDate,
       source: 'churn'
     })
-    toast.success('挽留任务已创建')
+    toast.success(t('customer.ui.retainTaskCreated'))
     showRetainModal.value = false
     await loadChurn()
   } catch (e) {
-    toast.error(e.response?.data?.message || '创建失败')
+    toast.error(e.response?.data?.message || t('customer.ui.createFailed'))
   } finally {
     retainSubmitting.value = false
   }
@@ -1022,7 +1024,7 @@ function customerNameOf(id) {
   const c = (dataStore.customers || []).find(x => x.id === id)
   return c ? c.name : (id || '-').slice(0, 8)
 }
-function retentionStatusLabel(s) { return { open: '待启动', in_progress: '进行中', won_back: '挽留成功', cancelled: '已取消' }[s] || s }
+function retentionStatusLabel(s) { return { open: t('customer.ui.pendingStart'), in_progress: t('customer.ui.ongoing'), won_back: t('customer.ui.retentionSuccess'), cancelled: t('customer.ui.cancelled') }[s] || s }
 function retentionBadge(s) { return { open: 'badge-warning', in_progress: 'badge-info', won_back: 'badge-success', cancelled: 'badge-default' }[s] || 'badge-default' }
 async function loadRetentionPlans() {
   try {
@@ -1048,17 +1050,17 @@ async function handleCreateRetentionPlan() {
       measures,
       status: 'open',
     })
-    toast.success('挽留计划已创建')
+    toast.success(t('customer.ui.retentionCreated'))
     showRetentionModal.value = false
     await loadRetentionPlans()
-  } catch (e) { toast.error(e.response?.data?.message || '创建失败') }
+  } catch (e) { toast.error(e.response?.data?.message || t('customer.ui.createFailed')) }
 }
 async function advanceRetention(p, status) {
   await api.put(`/retention-plans/${p.id}`, { status })
   await loadRetentionPlans()
 }
 async function deleteRetention(id) {
-  if (!confirm('确认删除该挽留计划？')) return
+  if (!confirm(t('customer.ui.deleteRetention'))) return
   await api.delete(`/retention-plans/${id}`)
   await loadRetentionPlans()
 }
@@ -1072,7 +1074,7 @@ async function switchToRanking() {
   try {
     rankingList.value = (await dataStore.fetchCustomerValueRanking(20)) || []
   } catch (e) {
-    toast.error('加载价值排名失败')
+    toast.error(t('customer.ui.rankingLoadFailed'))
     rankingList.value = []
   } finally {
     rankingLoading.value = false

@@ -2,32 +2,32 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">客户门户工作台</h1>
+        <h1 class="page-title">{{ $t('workbench.portal.title') }}</h1>
         <p class="page-subtitle">{{ $t('workbench.subtitle', { name: appStore.userName }) }}</p>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
       <div class="workbench-grid">
         <div class="stat-card">
-          <div class="stat-label">进行中项目</div>
+          <div class="stat-label">{{ $t('workbench.ceo.activeProjects') }}</div>
           <div class="stat-value">{{ activeProjects.length }}</div>
         </div>
         <div class="stat-card accent">
-          <div class="stat-label">待验收</div>
+          <div class="stat-label">{{ $t('workbench.portal.pendingAcceptance') }}</div>
           <div class="stat-value">{{ pendingAcceptance.length }}</div>
         </div>
         <div class="stat-card info">
-          <div class="stat-label">我的工单</div>
+          <div class="stat-label">{{ $t('workbench.portal.myTickets') }}</div>
           <div class="stat-value">{{ myTickets.length }}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">满意度</div>
+          <div class="stat-label">{{ $t('workbench.portal.satisfaction') }}</div>
           <div class="stat-value">{{ satisfactionScore }}</div>
         </div>
       </div>
@@ -35,11 +35,11 @@
       <div class="workbench-main">
         <div>
           <div class="workbench-section">
-            <div class="workbench-section-title">项目进度</div>
+            <div class="workbench-section-title">{{ $t('workbench.portal.projectProgress') }}</div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
-                  <thead><tr><th>项目名称</th><th>进度</th><th>负责人</th><th>预计交付</th></tr></thead>
+                  <thead><tr><th>{{ $t('workbench.bidding.colProject') }}</th><th>{{ $t('workbench.portal.colProgress') }}</th><th>{{ $t('workbench.pm.colAssignee') }}</th><th>{{ $t('workbench.portal.colExpectedDelivery') }}</th></tr></thead>
                   <tbody>
                     <tr v-for="p in activeProjects" :key="p.id">
                       <td>{{ p.name }}</td>
@@ -52,7 +52,7 @@
                       <td>{{ p.manager }}</td>
                       <td>{{ p.expectedDelivery }}</td>
                     </tr>
-                    <tr v-if="!activeProjects.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">暂无进行中项目</td></tr>
+                    <tr v-if="!activeProjects.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">{{ $t('workbench.portal.noActiveProjects') }}</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -60,19 +60,19 @@
           </div>
 
           <div class="workbench-section">
-            <div class="workbench-section-title">我的工单</div>
+            <div class="workbench-section-title">{{ $t('workbench.portal.myTickets') }}</div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
-                  <thead><tr><th>工单标题</th><th>类型</th><th>状态</th><th>创建时间</th></tr></thead>
+                  <thead><tr><th>{{ $t('workbench.csm.colTicketTitle') }}</th><th>{{ $t('workbench.portal.colType') }}</th><th>{{ $t('common.status') }}</th><th>{{ $t('workbench.portal.colCreatedAt') }}</th></tr></thead>
                   <tbody>
-                    <tr v-for="t in myTickets" :key="t.id">
-                      <td>{{ t.title }}</td>
-                      <td>{{ t.type }}</td>
-                      <td><span class="badge badge-info">{{ t.status }}</span></td>
-                      <td>{{ t.createdAt }}</td>
+                    <tr v-for="tk in myTickets" :key="tk.id">
+                      <td>{{ tk.title }}</td>
+                      <td>{{ tk.type }}</td>
+                      <td><span class="badge badge-info">{{ tk.status }}</span></td>
+                      <td>{{ tk.createdAt }}</td>
                     </tr>
-                    <tr v-if="!myTickets.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">暂无工单</td></tr>
+                    <tr v-if="!myTickets.length"><td colspan="4" style="text-align:center;color:var(--text-tertiary)">{{ $t('workbench.portal.noTickets') }}</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -82,14 +82,14 @@
 
         <div>
           <div class="workbench-section">
-            <div class="workbench-section-title">待验收交付物</div>
+            <div class="workbench-section-title">{{ $t('workbench.portal.pendingDeliverables') }}</div>
             <div class="card-flat">
               <div class="card-body">
                 <div v-for="d in pendingAcceptance" :key="d.id" style="padding:8px 0;border-bottom:1px solid var(--border-color)">
                   <div style="font-weight:500">{{ d.name }}</div>
-                  <div style="font-size:var(--text-sm);color:var(--text-tertiary)">{{ d.projectName }} · 提交于 {{ d.submitDate }}</div>
+                  <div style="font-size:var(--text-sm);color:var(--text-tertiary)">{{ d.projectName }} · {{ $t('workbench.portal.submittedOn') }} {{ d.submitDate }}</div>
                 </div>
-                <div v-if="!pendingAcceptance.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">暂无待验收交付物</div>
+                <div v-if="!pendingAcceptance.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">{{ $t('workbench.portal.noPendingDeliverables') }}</div>
               </div>
             </div>
           </div>
@@ -101,9 +101,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore, api } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 
+const { t } = useI18n()
 const appStore = useAppStore()
 const dataStore = useDataStore()
 const loading = ref(true)
@@ -114,7 +116,7 @@ const activeProjects = computed(() => projects.value.filter(p => p.status === 'a
 const pendingAcceptance = computed(() => projects.value.filter(p => p.pendingAcceptance).slice(0, 5).map(p => ({ id: p.id, name: p.acceptanceName || p.name, projectName: p.name, submitDate: p.acceptanceDate })))
 const myTickets = computed(() => tickets.value.slice(0, 10))
 const satisfactionScore = computed(() => {
-  const scores = tickets.value.map(t => t.satisfaction).filter(Boolean)
+  const scores = tickets.value.map(tk => tk.satisfaction).filter(Boolean)
   if (!scores.length) return '-'
   return (scores.reduce((s, v) => s + v, 0) / scores.length).toFixed(1)
 })
@@ -129,5 +131,5 @@ onMounted(async () => {
   }
 })
 
-function formatAmount(n) { return n >= 10000 ? (n / 10000).toFixed(1) + '万' : n?.toLocaleString() || '0' }
+function formatAmount(n) { return n >= 10000 ? (n / 10000).toFixed(1) + t('workbench.exec.unitWan') : n?.toLocaleString() || '0' }
 </script>

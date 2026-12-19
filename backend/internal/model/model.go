@@ -23,6 +23,7 @@ type User struct {
 	TotpSecret         string     `json:"-" gorm:"size:200"`                       // TOTP 密钥（敏感，不出网）
 	TotpEnabled        bool       `json:"totpEnabled" gorm:"default:false"`        // TOTP 双因子已启用
 	MustChangePassword bool       `json:"mustChangePassword" gorm:"default:false"` // 下次登录强制改密
+	TokenVersion       int        `json:"-" gorm:"default:0"`                      // Token 版本号，登出/改密时递增以吊销旧 token
 	LoginFailCount     int        `json:"-" gorm:"default:0"`                      // 连续登录失败次数
 	LockedUntil        *time.Time `json:"-"`                                       // 登录锁定截止时间
 	Roles              []Role     `json:"roles,omitempty" gorm:"-"`                // 全部角色（主角色在首位），非持久化
@@ -1325,7 +1326,17 @@ type Todo struct {
 	Due     string `json:"due" gorm:"size:64"`
 	Overdue bool   `json:"overdue" gorm:"default:false"`
 	Done    bool   `json:"done" gorm:"default:false"`
+	// PL4：待办类型与资源关联，使"开票条件核对"等系统待办可被追踪、去重、按资源检索。
+	// 历史个人待办这些列为空，行为不变。
+	Type         string `json:"type,omitempty" gorm:"size:32;index"`          // 如 billing_check
+	ResourceType string `json:"resourceType,omitempty" gorm:"size:32;index"` // 如 project_acceptance
+	ResourceID   string `json:"resourceId,omitempty" gorm:"size:64;index"`
 }
+
+// Todo 类型字典（PL4）
+const (
+	TodoTypeBillingCheck = "billing_check" // 验收通过后的开票条件核对待办
+)
 
 func (Todo) TableName() string { return "todos" }
 
@@ -1362,6 +1373,7 @@ type Approval struct {
 	FlowSnapshot    string    `json:"-" gorm:"type:text"` // 启动时选中的定义，避免运行中重新猜流程
 	ActiveNodeKey   string    `json:"activeNodeKey,omitempty" gorm:"size:64"`
 	ActiveSince     *time.Time `json:"activeSince,omitempty"`
+	ReconcileRetries int       `json:"reconcileRetries" gorm:"default:0"` // 对账重试次数（A8 终态原子性兜底）
 	CreatedAt       time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt       time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
 }
@@ -2061,6 +2073,8 @@ type Project struct {
 	ProjectNumber  string  `json:"projectNumber" gorm:"size:64;uniqueIndex"`
 	Name           string  `json:"name" gorm:"size:256;not null"`
 	ContractID     string  `json:"contractId,omitempty" gorm:"size:64;index"`
+	OrderID        string  `json:"orderId,omitempty" gorm:"size:64;index"` // #4 关联订单（立项时从合同带出）
+	DeliveryScope  string  `json:"deliveryScope,omitempty"`                // #4 交付范围摘要（订单明细汇总）
 	CustomerID     string  `json:"customerId" gorm:"size:64;not null;index"`
 	OpportunityID  string  `json:"opportunityId,omitempty" gorm:"size:64"`
 	ProjectType    string  `json:"projectType,omitempty" gorm:"size:32"`
@@ -2079,8 +2093,16 @@ type Project struct {
 	Remark         string  `json:"remark,omitempty"`
 	SpiAlerted     bool    `json:"spiAlerted" gorm:"default:false"` // A10-04 SPI<0.9 预警标记
 	CpiAlerted     bool    `json:"cpiAlerted" gorm:"default:false"` // A10-05 CPI<0.9 预警标记
-	CreatedAt      string  `json:"createdAt" gorm:"size:32"`
-	UpdatedAt      string  `json:"updatedAt" gorm:"size:32"`
+	// PL1 项目全周期治理字段
+	CurrentGate            string `json:"currentGate,omitempty" gorm:"size:8;index"`              // G0/G1/G2/G3/G4
+	HealthOverride         string `json:"healthOverride,omitempty" gorm:"size:16"`                // 人工覆盖健康度（空=用系统值）
+	HealthOverrideReason   string `json:"healthOverrideReason,omitempty"`                         // 覆盖原因（覆盖时必填）
+	HealthOverrideExpiresAt string `json:"healthOverrideExpiresAt,omitempty" gorm:"size:32"`      // 覆盖失效时间（RFC3339）
+	HealthOverrideBy       string `json:"healthOverrideBy,omitempty" gorm:"size:64"`              // 覆盖人
+	LastWeeklyUpdateAt     string `json:"lastWeeklyUpdateAt,omitempty" gorm:"size:32"`            // 最近周更新时间
+	TemplateID             string `json:"templateId,omitempty" gorm:"size:64"`                    // 实例化来源模板（非空=已实例化，幂等标记）
+	CreatedAt              string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt              string `json:"updatedAt" gorm:"size:32"`
 }
 
 func (Project) TableName() string { return "projects" }
@@ -2106,6 +2128,7 @@ type ProjectMilestone struct {
 	Name             string   `json:"name" gorm:"size:256;not null"`
 	Description      string   `json:"description,omitempty"`
 	PlannedDate      string   `json:"plannedDate" gorm:"size:32;not null"`
+	BaselineDate     string   `json:"baselineDate,omitempty" gorm:"size:32"` // #15 首次改期锁定的原计划日期（基线）
 	ActualDate       string   `json:"actualDate,omitempty" gorm:"size:32"`
 	Status           string   `json:"status" gorm:"size:32;default:planned;index"`
 	Deliverables     []string `json:"deliverables" gorm:"-"`
@@ -2170,42 +2193,44 @@ type ProjectDeliverable struct {
 func (ProjectDeliverable) TableName() string { return "project_deliverables" }
 
 type ProjectRisk struct {
-	ID               string `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID        string `json:"projectId" gorm:"size:64;not null;index"`
-	Title            string `json:"title" gorm:"size:256;not null"`
-	Description      string `json:"description,omitempty"`
-	RiskCategory     string `json:"riskCategory,omitempty" gorm:"size:32"`
-	Probability      string `json:"probability,omitempty" gorm:"size:16"`
-	Impact           string `json:"impact,omitempty" gorm:"size:16"`
-	RiskLevel        string `json:"riskLevel,omitempty" gorm:"size:16;index"`
-	ResponseStrategy string `json:"responseStrategy,omitempty" gorm:"size:32"`
-	ResponsePlan     string `json:"responsePlan,omitempty"`
-	OwnerID          string `json:"ownerId,omitempty" gorm:"size:64"`
-	Status           string `json:"status" gorm:"size:32;default:identified;index"`
-	IdentifiedAt     string `json:"identifiedAt,omitempty" gorm:"size:32"`
-	ClosedAt         string `json:"closedAt,omitempty" gorm:"size:32"`
-	AlertedAt        string `json:"alertedAt,omitempty" gorm:"size:32"` // 风险预警最近提醒时间（7 天复提醒）
-	CreatedAt        string `json:"createdAt" gorm:"size:32"`
-	UpdatedAt        string `json:"updatedAt" gorm:"size:32"`
+	ID                string `json:"id" gorm:"primaryKey;size:64"`
+	ProjectID         string `json:"projectId" gorm:"size:64;not null;index"`
+	Title             string `json:"title" gorm:"size:256;not null"`
+	Description       string `json:"description,omitempty"`
+	RiskCategory      string `json:"riskCategory,omitempty" gorm:"size:32"`
+	Probability       string `json:"probability,omitempty" gorm:"size:16"`
+	Impact            string `json:"impact,omitempty" gorm:"size:16"`
+	RiskLevel         string `json:"riskLevel,omitempty" gorm:"size:16;index"`
+	ResponseStrategy  string `json:"responseStrategy,omitempty" gorm:"size:32"`
+	ResponsePlan      string `json:"responsePlan,omitempty"`
+	OwnerID           string `json:"ownerId,omitempty" gorm:"size:64"`
+	Status            string `json:"status" gorm:"size:32;default:identified;index"`
+	EscalatedIssueID  string `json:"escalatedIssueId,omitempty" gorm:"size:64"` // 风险升级为问题
+	IdentifiedAt      string `json:"identifiedAt,omitempty" gorm:"size:32"`
+	ClosedAt          string `json:"closedAt,omitempty" gorm:"size:32"`
+	AlertedAt         string `json:"alertedAt,omitempty" gorm:"size:32"` // 风险预警最近提醒时间（7 天复提醒）
+	CreatedAt         string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt         string `json:"updatedAt" gorm:"size:32"`
 }
 
 func (ProjectRisk) TableName() string { return "project_risks" }
 
 type ProjectIssue struct {
-	ID          string `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID   string `json:"projectId" gorm:"size:64;not null;index"`
-	Title       string `json:"title" gorm:"size:256;not null"`
-	Description string `json:"description,omitempty"`
-	IssueType   string `json:"issueType,omitempty" gorm:"size:32"`
-	Severity    string `json:"severity,omitempty" gorm:"size:16"`
-	Status      string `json:"status" gorm:"size:32;default:open;index"`
-	RaisedBy    string `json:"raisedBy,omitempty" gorm:"size:64"`
-	AssignedTo  string `json:"assignedTo,omitempty" gorm:"size:64"`
-	Resolution  string `json:"resolution,omitempty"`
-	RaisedAt    string `json:"raisedAt,omitempty" gorm:"size:32"`
-	ResolvedAt  string `json:"resolvedAt,omitempty" gorm:"size:32"`
-	CreatedAt   string `json:"createdAt" gorm:"size:32"`
-	UpdatedAt   string `json:"updatedAt" gorm:"size:32"`
+	ID           string `json:"id" gorm:"primaryKey;size:64"`
+	ProjectID    string `json:"projectId" gorm:"size:64;not null;index"`
+	Title        string `json:"title" gorm:"size:256;not null"`
+	Description  string `json:"description,omitempty"`
+	IssueType    string `json:"issueType,omitempty" gorm:"size:32"`
+	Severity     string `json:"severity,omitempty" gorm:"size:16"`
+	Status       string `json:"status" gorm:"size:32;default:open;index"`
+	RaisedBy     string `json:"raisedBy,omitempty" gorm:"size:64"`
+	AssignedTo   string `json:"assignedTo,omitempty" gorm:"size:64"`
+	Resolution   string `json:"resolution,omitempty"`
+	SourceRiskID string `json:"sourceRiskId,omitempty" gorm:"size:64;index"` // 风险升级来源
+	RaisedAt     string `json:"raisedAt,omitempty" gorm:"size:32"`
+	ResolvedAt   string `json:"resolvedAt,omitempty" gorm:"size:32"`
+	CreatedAt    string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt    string `json:"updatedAt" gorm:"size:32"`
 }
 
 func (ProjectIssue) TableName() string { return "project_issues" }
@@ -2280,6 +2305,501 @@ type ProjectAcceptance struct {
 }
 
 func (ProjectAcceptance) TableName() string { return "project_acceptances" }
+
+// AcceptanceCondition 验收有条件通过的整改行动项（PL2）
+type AcceptanceCondition struct {
+	ID                   string `json:"id" gorm:"primaryKey;size:64"`
+	AcceptanceID         string `json:"acceptanceId" gorm:"size:64;not null;index"`
+	ProjectID            string `json:"projectId" gorm:"size:64;not null;index"`
+	Description          string `json:"description" gorm:"not null"`
+	OwnerID              string `json:"ownerId" gorm:"size:64;not null;index"`
+	DueDate              string `json:"dueDate" gorm:"size:32;not null"`
+	Status               string `json:"status" gorm:"size:16;default:open;index"` // open/in_progress/done/overdue/waived
+	ActionItemID         string `json:"actionItemId,omitempty" gorm:"size:64"`    // 关联行动项
+	EvidenceAttachmentID string `json:"evidenceAttachmentId,omitempty" gorm:"size:64"`
+	ResolvedAt           string `json:"resolvedAt,omitempty" gorm:"size:32"`
+	ResolvedBy           string `json:"resolvedBy,omitempty" gorm:"size:64"`
+	Remark               string `json:"remark,omitempty"`
+	CreatedAt            string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt            string `json:"updatedAt" gorm:"size:32"`
+}
+
+func (AcceptanceCondition) TableName() string { return "acceptance_conditions" }
+
+// ── PL1 项目全周期治理薄层对象 ─────────────────────────────
+
+// ProjectStageGate 阶段门决定记录（G0-G4）
+type ProjectStageGate struct {
+	ID          string `json:"id" gorm:"primaryKey;size:64"`
+	ProjectID   string `json:"projectId" gorm:"size:64;not null;index"`
+	GateCode    string `json:"gateCode" gorm:"size:8;not null"`         // G0/G1/G2/G3/G4
+	Status      string `json:"status" gorm:"size:16;default:pending;index"` // pending/passed/conditional_pass/failed
+	OwnerID     string `json:"ownerId,omitempty" gorm:"size:64"`
+	DeciderID   string `json:"deciderId,omitempty" gorm:"size:64"`
+	DecidedAt   string `json:"decidedAt,omitempty" gorm:"size:32"`
+	Comment     string `json:"comment,omitempty"`
+	Evidence    []string `json:"evidence" gorm:"-"`
+	EvidenceJSON string  `json:"-" gorm:"column:evidence;type:jsonb;default:'[]'"`
+	Artifacts    map[string]interface{} `json:"artifacts" gorm:"-"`
+	ArtifactsJSON string `json:"-" gorm:"column:artifacts;type:jsonb;default:'{}'"`
+	NextReviewAt string `json:"nextReviewAt,omitempty" gorm:"size:32"`
+	CreatedAt   string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt   string `json:"updatedAt" gorm:"size:32"`
+}
+
+func (ProjectStageGate) TableName() string { return "project_stage_gates" }
+
+// GateCondition 阶段门有条件通过的整改行动项
+type GateCondition struct {
+	ID                   string `json:"id" gorm:"primaryKey;size:64"`
+	GateID               string `json:"gateId" gorm:"size:64;not null;index"`
+	ProjectID            string `json:"projectId" gorm:"size:64;not null;index"`
+	Description          string `json:"description" gorm:"not null"`
+	OwnerID              string `json:"ownerId" gorm:"size:64;not null;index"`
+	DueDate              string `json:"dueDate" gorm:"size:32;not null"`
+	Status               string `json:"status" gorm:"size:16;default:open;index"` // open/in_progress/done/overdue/waived
+	EvidenceAttachmentID string `json:"evidenceAttachmentId,omitempty" gorm:"size:64"`
+	ResolvedAt           string `json:"resolvedAt,omitempty" gorm:"size:32"`
+	ResolvedBy           string `json:"resolvedBy,omitempty" gorm:"size:64"`
+	Remark               string `json:"remark,omitempty"`
+	CreatedAt            string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt            string `json:"updatedAt" gorm:"size:32"`
+}
+
+func (GateCondition) TableName() string { return "gate_conditions" }
+
+// ProjectBaseline 项目范围/计划基线版本
+type ProjectBaseline struct {
+	ID                string                 `json:"id" gorm:"primaryKey;size:64"`
+	ProjectID         string                 `json:"projectId" gorm:"size:64;not null;index"`
+	Version           int                    `json:"version" gorm:"not null"`
+	ScopeSummary      string                 `json:"scopeSummary,omitempty"`
+	ScheduleSnapshot  map[string]interface{} `json:"scheduleSnapshot" gorm:"-"`
+	ScheduleSnapshotJSON string              `json:"-" gorm:"column:schedule_snapshot;type:jsonb;default:'{}'"`
+	CostSnapshot      map[string]interface{} `json:"costSnapshot" gorm:"-"`
+	CostSnapshotJSON  string                 `json:"-" gorm:"column:cost_snapshot;type:jsonb;default:'{}'"`
+	ApprovedAt        string                 `json:"approvedAt,omitempty" gorm:"size:32"`
+	ApprovedBy        string                 `json:"approvedBy,omitempty" gorm:"size:64"`
+	ChangeRequestID   string                 `json:"changeRequestId,omitempty" gorm:"size:64"`
+	Remark            string                 `json:"remark,omitempty"`
+	CreatedAt         string                 `json:"createdAt" gorm:"size:32"`
+}
+
+func (ProjectBaseline) TableName() string { return "project_baselines" }
+
+// ProjectHealthSnapshot 项目健康度趋势快照
+type ProjectHealthSnapshot struct {
+	ID             string                 `json:"id" gorm:"primaryKey;size:64"`
+	ProjectID      string                 `json:"projectId" gorm:"size:64;not null;index"`
+	Status         string                 `json:"status" gorm:"size:16;not null;index"` // green/yellow/red
+	Score          int                    `json:"score,omitempty"`
+	Dimensions     map[string]interface{} `json:"dimensions" gorm:"-"`
+	DimensionsJSON string                 `json:"-" gorm:"column:dimensions;type:jsonb;default:'{}'"`
+	Reasons        []string               `json:"reasons" gorm:"-"`
+	ReasonsJSON    string                 `json:"-" gorm:"column:reasons;type:jsonb;default:'[]'"`
+	NextActions    []string               `json:"nextActions" gorm:"-"`
+	NextActionsJSON string                `json:"-" gorm:"column:next_actions;type:jsonb;default:'[]'"`
+	Source         string                 `json:"source" gorm:"size:16;default:system"` // system/manual
+	OverrideBy     string                 `json:"overrideBy,omitempty" gorm:"size:64"`
+	OverrideReason string                 `json:"overrideReason,omitempty"`
+	CreatedAt      string                 `json:"createdAt" gorm:"size:32;index"`
+}
+
+func (ProjectHealthSnapshot) TableName() string { return "project_health_snapshots" }
+
+// ── PL2 项目模板体系 ─────────────────────────────────────
+// 设计依据 §3.2："系统从模板生成初始任务，项目经理只调整例外"
+// 设计依据 §5.2 #2："G1 通过后根据项目模板生成任务、里程碑和风险检查项；模板可调整，但系统保留基线版本"
+
+// ProjectTemplate 项目模板（定义标准里程碑、任务、风险检查项）
+type ProjectTemplate struct {
+	ID              string `json:"id" gorm:"primaryKey;size:64"`
+	Name            string `json:"name" gorm:"size:128;not null;uniqueIndex"`
+	ProjectType     string `json:"projectType,omitempty" gorm:"size:32;index"`    // 适用项目类型（如 implementation/consulting/maintenance）
+	Description     string `json:"description,omitempty"`
+	IsDefault       bool   `json:"isDefault" gorm:"default:false"`                // 是否为该类型的默认模板
+	Status          string `json:"status" gorm:"size:16;default:active;index"`    // active/archived
+	MilestoneCount  int    `json:"milestoneCount" gorm:"-"`                       // 非持久化，列表展示用
+	TaskCount       int    `json:"taskCount" gorm:"-"`                            // 非持久化
+	RiskCheckCount  int    `json:"riskCheckCount" gorm:"-"`                       // 非持久化
+	CreatedAt       string `json:"createdAt" gorm:"size:32"`
+	UpdatedAt       string `json:"updatedAt" gorm:"size:32"`
+}
+
+func (ProjectTemplate) TableName() string { return "project_templates" }
+
+// TemplateMilestone 模板里程碑（实例化时生成 ProjectMilestone）
+type TemplateMilestone struct {
+	ID              string `json:"id" gorm:"primaryKey;size:64"`
+	TemplateID      string `json:"templateId" gorm:"size:64;not null;index"`
+	Name            string `json:"name" gorm:"size:256;not null"`
+	Description     string `json:"description,omitempty"`
+	OffsetDays      int    `json:"offsetDays" gorm:"default:0"`                   // 相对于项目启动日的偏移天数
+	IsCritical      bool   `json:"isCritical" gorm:"default:false"`               // 是否关键里程碑
+	SortOrder       int    `json:"sortOrder" gorm:"default:0"`
+	Deliverables    []string `json:"deliverables" gorm:"-"`
+	DeliverablesJSON string  `json:"-" gorm:"column:deliverables;type:jsonb;default:'[]'"`
+	CreatedAt       string `json:"createdAt" gorm:"size:32"`
+}
+
+func (TemplateMilestone) TableName() string { return "template_milestones" }
+
+// TemplateTask 模板任务（实例化时生成 ProjectTask）
+type TemplateTask struct {
+	ID              string `json:"id" gorm:"primaryKey;size:64"`
+	TemplateID      string `json:"templateId" gorm:"size:64;not null;index"`
+	MilestoneRef    string `json:"milestoneRef,omitempty" gorm:"size:64"`         // 对应 TemplateMilestone.ID（可选）
+	Title           string `json:"title" gorm:"size:256;not null"`
+	Description     string `json:"description,omitempty"`
+	TaskType        string `json:"taskType,omitempty" gorm:"size:32"`
+	Priority        string `json:"priority" gorm:"size:16;default:medium"`
+	OffsetDays      int    `json:"offsetDays" gorm:"default:0"`                   // 相对于项目启动日
+	DurationDays    int    `json:"durationDays" gorm:"default:1"`                 // 预计持续天数
+	PlannedHours    float64 `json:"plannedHours,omitempty" gorm:"type:decimal(8,2)"`
+	SortOrder       int    `json:"sortOrder" gorm:"default:0"`
+	CreatedAt       string `json:"createdAt" gorm:"size:32"`
+}
+
+func (TemplateTask) TableName() string { return "template_tasks" }
+
+// TemplateRiskCheck 模板风险检查项（实例化时生成 ProjectRisk）
+type TemplateRiskCheck struct {
+	ID               string `json:"id" gorm:"primaryKey;size:64"`
+	TemplateID       string `json:"templateId" gorm:"size:64;not null;index"`
+	Title            string `json:"title" gorm:"size:256;not null"`
+	Description      string `json:"description,omitempty"`
+	RiskCategory     string `json:"riskCategory,omitempty" gorm:"size:32"`
+	DefaultLevel     string `json:"defaultLevel" gorm:"size:16;default:medium"`    // low/medium/high/critical
+	ResponseStrategy string `json:"responseStrategy,omitempty" gorm:"size:32"`     // avoid/mitigate/transfer/accept
+	SortOrder        int    `json:"sortOrder" gorm:"default:0"`
+	CreatedAt        string `json:"createdAt" gorm:"size:32"`
+}
+
+func (TemplateRiskCheck) TableName() string { return "template_risk_checks" }
+
+// InstantiateTemplateRequest 从模板实例化项目的请求体
+// projectId 以路由 path 参数为准（/projects/:id/instantiate-template），故不强制 binding。
+type InstantiateTemplateRequest struct {
+	TemplateID string `json:"templateId" binding:"required"`
+	ProjectID  string `json:"projectId,omitempty"`
+	StartDate  string `json:"startDate,omitempty"` // 项目启动日（用于计算偏移日期），缺省以当前时间为基准
+}
+
+// ── PL5 统一状态字典 ─────────────────────────────────────
+
+// 项目主状态（收敛后）
+const (
+	ProjectStatusDraft             = "draft"
+	ProjectStatusPendingInitiation = "pending_initiation"
+	ProjectStatusInitiated         = "initiated"
+	ProjectStatusPlanning          = "planning"
+	ProjectStatusInProgress        = "in_progress"
+	ProjectStatusAccepting         = "accepting"
+	ProjectStatusClosing           = "closing"
+	ProjectStatusClosed            = "closed"
+	ProjectStatusOnHold            = "on_hold"
+	ProjectStatusCanceled          = "canceled"
+)
+
+// 阶段门代码
+const (
+	StageGateG0 = "G0" // 立项与销售交接
+	StageGateG1 = "G1" // 计划基线
+	StageGateG2 = "G2" // 交付就绪
+	StageGateG3 = "G3" // 客户验收
+	StageGateG4 = "G4" // 结项与复盘
+)
+
+// 阶段门决定
+const (
+	StageGateStatusPending         = "pending"
+	StageGateStatusPassed          = "passed"
+	StageGateStatusConditionalPass = "conditional_pass"
+	StageGateStatusFailed          = "failed"
+)
+
+// 任务状态字典（PL5 统一）
+const (
+	TaskStatusTodo       = "todo"
+	TaskStatusInProgress = "in_progress"
+	TaskStatusInReview   = "in_review"
+	TaskStatusBlocked    = "blocked"
+	TaskStatusDone       = "done"
+	TaskStatusCanceled   = "canceled"
+)
+
+// 里程碑状态字典
+const (
+	MilestoneStatusNotStarted = "not_started"
+	MilestoneStatusInProgress = "in_progress"
+	MilestoneStatusAchieved   = "achieved"
+	MilestoneStatusDelayed    = "delayed"
+	MilestoneStatusCanceled   = "canceled"
+)
+
+// 风险状态字典
+const (
+	RiskStatusOpen       = "open"
+	RiskStatusMitigating = "mitigating"
+	RiskStatusAccepted   = "accepted"
+	RiskStatusClosed     = "closed"
+)
+
+// 问题状态字典
+const (
+	IssueStatusOpen      = "open"
+	IssueStatusTriaged   = "triaged"
+	IssueStatusResolving = "resolving"
+	IssueStatusResolved  = "resolved"
+	IssueStatusDeferred  = "deferred"
+)
+
+// 交付物状态字典
+const (
+	DeliverableStatusPlanned       = "planned"
+	DeliverableStatusInProgress    = "in_progress"
+	DeliverableStatusReadyForReview = "ready_for_review"
+	DeliverableStatusAccepted      = "accepted"
+	DeliverableStatusRejected      = "rejected"
+)
+
+// 变更状态字典
+const (
+	ChangeStatusDraft       = "draft"
+	ChangeStatusAssessing   = "assessing"
+	ChangeStatusApproved    = "approved"
+	ChangeStatusRejected    = "rejected"
+	ChangeStatusImplemented = "implemented"
+	ChangeStatusWithdrawn   = "withdrawn"
+)
+
+// gate_conditions 状态字典
+const (
+	GateConditionStatusOpen       = "open"
+	GateConditionStatusInProgress = "in_progress"
+	GateConditionStatusDone       = "done"
+	GateConditionStatusOverdue    = "overdue"
+	GateConditionStatusWaived     = "waived"
+)
+
+// IsValidProjectStatus 校验项目主状态（含历史兼容值）
+func IsValidProjectStatus(s string) bool {
+	switch s {
+	case ProjectStatusDraft, ProjectStatusPendingInitiation, ProjectStatusInitiated,
+		ProjectStatusPlanning, ProjectStatusInProgress, ProjectStatusAccepting,
+		ProjectStatusClosing, ProjectStatusClosed, ProjectStatusOnHold, ProjectStatusCanceled:
+		return true
+	// 历史兼容值（旧 schema 残留，新接口不应再写入）
+	case "initiation_rejected", "testing", "deploying", "trial", "completed":
+		return true
+	}
+	return false
+}
+
+// IsValidTaskStatus 校验任务状态（含历史 review→in_review 映射）
+func IsValidTaskStatus(s string) bool {
+	switch s {
+	case TaskStatusTodo, TaskStatusInProgress, TaskStatusInReview,
+		TaskStatusBlocked, TaskStatusDone, TaskStatusCanceled:
+		return true
+	case "review": // 历史值，等价 in_review
+		return true
+	}
+	return false
+}
+
+// NormalizeTaskStatus 把历史状态映射到统一字典
+func NormalizeTaskStatus(s string) string {
+	if s == "review" {
+		return TaskStatusInReview
+	}
+	return s
+}
+
+// IsValidMilestoneStatus 校验里程碑状态（含历史 planned/skipped 映射）
+func IsValidMilestoneStatus(s string) bool {
+	switch s {
+	case MilestoneStatusNotStarted, MilestoneStatusInProgress,
+		MilestoneStatusAchieved, MilestoneStatusDelayed, MilestoneStatusCanceled:
+		return true
+	case "planned", "skipped": // 历史值
+		return true
+	}
+	return false
+}
+
+// NormalizeMilestoneStatus 历史→统一字典
+func NormalizeMilestoneStatus(s string) string {
+	switch s {
+	case "planned":
+		return MilestoneStatusNotStarted
+	case "skipped":
+		return MilestoneStatusCanceled
+	}
+	return s
+}
+
+// IsValidRiskStatus 校验风险状态（含历史 identified/assessing/responding/monitoring/occurred）
+func IsValidRiskStatus(s string) bool {
+	switch s {
+	case RiskStatusOpen, RiskStatusMitigating, RiskStatusAccepted, RiskStatusClosed:
+		return true
+	case "identified", "assessing", "responding", "monitoring", "occurred":
+		return true
+	}
+	return false
+}
+
+// NormalizeRiskStatus 历史→统一字典
+func NormalizeRiskStatus(s string) string {
+	switch s {
+	case "identified", "assessing":
+		return RiskStatusOpen
+	case "responding", "monitoring":
+		return RiskStatusMitigating
+	case "occurred":
+		return RiskStatusAccepted
+	}
+	return s
+}
+
+// IsValidIssueStatus 校验问题状态（含历史 in_progress/closed）
+func IsValidIssueStatus(s string) bool {
+	switch s {
+	case IssueStatusOpen, IssueStatusTriaged, IssueStatusResolving,
+		IssueStatusResolved, IssueStatusDeferred:
+		return true
+	case "in_progress", "closed":
+		return true
+	}
+	return false
+}
+
+// NormalizeIssueStatus 历史→统一字典
+func NormalizeIssueStatus(s string) string {
+	switch s {
+	case "in_progress":
+		return IssueStatusResolving
+	case "closed":
+		return IssueStatusResolved
+	}
+	return s
+}
+
+// IsValidDeliverableStatus 校验交付物状态（含历史 draft/submitted/reviewed）
+func IsValidDeliverableStatus(s string) bool {
+	switch s {
+	case DeliverableStatusPlanned, DeliverableStatusInProgress,
+		DeliverableStatusReadyForReview, DeliverableStatusAccepted, DeliverableStatusRejected:
+		return true
+	case "draft", "submitted", "reviewed", "approved":
+		return true
+	}
+	return false
+}
+
+// NormalizeDeliverableStatus 历史→统一字典
+func NormalizeDeliverableStatus(s string) string {
+	switch s {
+	case "draft":
+		return DeliverableStatusPlanned
+	case "submitted":
+		return DeliverableStatusReadyForReview
+	case "reviewed", "approved":
+		return DeliverableStatusAccepted
+	}
+	return s
+}
+
+// IsValidChangeStatus 校验变更状态（含历史 submitted/under_review/verified）
+func IsValidChangeStatus(s string) bool {
+	switch s {
+	case ChangeStatusDraft, ChangeStatusAssessing, ChangeStatusApproved,
+		ChangeStatusRejected, ChangeStatusImplemented, ChangeStatusWithdrawn:
+		return true
+	case "submitted", "under_review", "verified", "closed":
+		return true
+	}
+	return false
+}
+
+// NormalizeChangeStatus 历史→统一字典
+func NormalizeChangeStatus(s string) string {
+	switch s {
+	case "submitted":
+		return ChangeStatusAssessing
+	case "under_review":
+		return ChangeStatusAssessing
+	case "verified":
+		return ChangeStatusImplemented
+	case "closed":
+		return ChangeStatusImplemented
+	}
+	return s
+}
+
+// IsValidGateConditionStatus 校验整改行动项状态
+func IsValidGateConditionStatus(s string) bool {
+	switch s {
+	case GateConditionStatusOpen, GateConditionStatusInProgress,
+		GateConditionStatusDone, GateConditionStatusOverdue, GateConditionStatusWaived:
+		return true
+	}
+	return false
+}
+
+// IsValidStageGateCode 校验阶段门代码
+func IsValidStageGateCode(s string) bool {
+	switch s {
+	case StageGateG0, StageGateG1, StageGateG2, StageGateG3, StageGateG4:
+		return true
+	}
+	return false
+}
+
+// IsValidStageGateStatus 校验阶段门决定
+func IsValidStageGateStatus(s string) bool {
+	switch s {
+	case StageGateStatusPending, StageGateStatusPassed,
+		StageGateStatusConditionalPass, StageGateStatusFailed:
+		return true
+	}
+	return false
+}
+
+// StageGateOrder 返回阶段门顺序（用于校验"只能推进到下一个门"）
+func StageGateOrder(code string) int {
+	switch code {
+	case StageGateG0:
+		return 0
+	case StageGateG1:
+		return 1
+	case StageGateG2:
+		return 2
+	case StageGateG3:
+		return 3
+	case StageGateG4:
+		return 4
+	}
+	return -1
+}
+
+// ProjectStatusForGate 返回阶段门通过后项目应进入的主状态
+func ProjectStatusForGate(code string) string {
+	switch code {
+	case StageGateG0:
+		return ProjectStatusInitiated
+	case StageGateG1:
+		return ProjectStatusPlanning
+	case StageGateG2:
+		return ProjectStatusInProgress
+	case StageGateG3:
+		return ProjectStatusAccepting
+	case StageGateG4:
+		return ProjectStatusClosed
+	}
+	return ""
+}
 
 type TestCase struct {
 	ID             string   `json:"id" gorm:"primaryKey;size:64"`
@@ -2414,6 +2934,7 @@ type SupportTicket struct {
 	SlaPausedSeconds    int64    `json:"slaPausedSeconds" gorm:"not null;default:0"`
 	ResponsePausedSeconds int64 `json:"responsePausedSeconds" gorm:"not null;default:0"`
 	ComplaintLevel      string   `json:"complaintLevel,omitempty" gorm:"size:16"`   // 投诉级别 normal/serious/major
+	ReopenCount         int      `json:"reopenCount" gorm:"not null;default:0"`     // 重开次数（#29 投诉自动升级依据）
 	VerifiedAt          string   `json:"verifiedAt,omitempty" gorm:"size:32"`       // 客户验证时间
 	Tags                []string `json:"tags" gorm:"-"`
 	TagsJSON            string   `json:"-" gorm:"column:tags;type:jsonb;default:'[]'"`
@@ -2805,11 +3326,12 @@ type WeeklyReport struct {
 	DeliverablesCompletedJSON string   `json:"-" gorm:"column:deliverables_completed;type:jsonb;default:'[]'"`
 	ChangesThisWeek           []string `json:"changesThisWeek" gorm:"-"` // 本周变更
 	ChangesThisWeekJSON       string   `json:"-" gorm:"column:changes_this_week;type:jsonb;default:'[]'"`
-	WorkHours                 float64  `json:"workHours" gorm:"type:decimal(10,1);default:0"`            // 本周工时
-	CostThisWeek              float64  `json:"costThisWeek" gorm:"type:decimal(14,2);default:0"`         // 本周成本
+	CostThisWeek              float64  `json:"costThisWeek" gorm:"type:decimal(14,2);default:0"`         // 本周成本增量（#20：本期累计-上期累计快照）
+	CostToDate                float64  `json:"costToDate" gorm:"type:decimal(14,2);default:0"`           // 生成时累计成本快照（#20：供下期算周增量）
 	BudgetConsumptionRate     float64  `json:"budgetConsumptionRate" gorm:"type:decimal(5,2);default:0"` // 预算消耗率%
 
 	// ── PM手动补充 ──
+	LastWeekPlan       string `json:"lastWeekPlan,omitempty"`       // 上期提交的下周计划（#13：供本期承诺核对，自动生成）
 	PlanForNextWeek    string `json:"planForNextWeek,omitempty"`    // 下周计划
 	DeviationAnalysis  string `json:"deviationAnalysis,omitempty"`  // 进度偏差分析
 	RiskOverview       string `json:"riskOverview,omitempty"`       // 风险概述
@@ -2878,8 +3400,8 @@ type MonthlyReport struct {
 	PV                    float64 `json:"pv" gorm:"column:pv;type:decimal(14,2);default:0"`   // 计划价值
 	EV                    float64 `json:"ev" gorm:"column:ev;type:decimal(14,2);default:0"`   // 挣值
 	AC                    float64 `json:"ac" gorm:"column:ac;type:decimal(14,2);default:0"`   // 实际成本
-	CPI                   float64 `json:"cpi" gorm:"column:cpi;type:decimal(6,3);default:1"`  // 成本绩效指数
-	SPI                   float64 `json:"spi" gorm:"column:spi;type:decimal(6,3);default:1"`  // 进度绩效指数
+	CPI                   float64 `json:"cpi" gorm:"column:cpi;type:decimal(6,3);default:0"`  // 成本绩效指数（0=无度量，不得伪装健康值1）
+	SPI                   float64 `json:"spi" gorm:"column:spi;type:decimal(6,3);default:0"`  // 进度绩效指数（0=无度量，不得伪装健康值1）
 	EAC                   float64 `json:"eac" gorm:"column:eac;type:decimal(14,2);default:0"` // 完工估算
 	BudgetTotal           float64 `json:"budgetTotal" gorm:"column:budget_total;type:decimal(14,2);default:0"`
 	CostToDate            float64 `json:"costToDate" gorm:"column:cost_to_date;type:decimal(14,2);default:0"`
@@ -2913,8 +3435,6 @@ type MonthlyReport struct {
 	IssuesNew             int      `json:"issuesNew" gorm:"default:0"`
 	IssuesResolved        int      `json:"issuesResolved" gorm:"default:0"`
 	IssuesUnresolved      int      `json:"issuesUnresolved" gorm:"default:0"`
-	WorkHoursTotal        float64  `json:"workHoursTotal" gorm:"column:work_hours_total;type:decimal(12,1);default:0"`
-	UtilizationRate       float64  `json:"utilizationRate" gorm:"column:utilization_rate;type:decimal(5,2);default:0"`
 
 	// ── PM手动补充 ──
 	ScheduleAnalysis          string `json:"scheduleAnalysis,omitempty"`
@@ -3028,8 +3548,9 @@ func (Meeting) TableName() string { return "meetings" }
 // ActionItem represents a tracked action item from a meeting
 type ActionItem struct {
 	ID           string `json:"id" gorm:"primaryKey;size:64"`
-	MeetingID    string `json:"meetingId" gorm:"size:64;not null;index"`
+	MeetingID    string `json:"meetingId" gorm:"size:64;index"`        // 来源会议（可选）
 	ProjectID    string `json:"projectId" gorm:"size:64;not null;index"`
+	IssueID      string `json:"issueId,omitempty" gorm:"size:64;index"` // 来源问题（风险升级链路）
 	MeetingType  string `json:"meetingType" gorm:"size:32"`
 	MeetingTitle string `json:"meetingTitle" gorm:"size:512"`
 
@@ -3125,30 +3646,8 @@ func (CommunicationRecord) TableName() string { return "communication_records" }
 // 批C：成本管理(EVM) + 质量管理
 // ============================================================
 
-// CostBudget 成本预算 — PRAC-09
-type CostBudget struct {
-	ID                   string          `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID            string          `json:"projectId" gorm:"size:64;not null;index"`
-	Name                 string          `json:"name" gorm:"size:256;not null"`
-	BudgetItemType       string          `json:"budgetItemType" gorm:"size:32;not null;index"` // labor/travel/procurement/other
-	WBSItemID            string          `json:"wbsItemId,omitempty" gorm:"size:64"`           // 关联WBS分解项
-	PlannedAmount        float64         `json:"plannedAmount" gorm:"type:decimal(14,2);not null"`
-	ApprovedAmount       float64         `json:"approvedAmount,omitempty" gorm:"type:decimal(14,2)"`
-	PeriodStart          string          `json:"periodStart,omitempty" gorm:"size:32"` // YYYY-MM
-	PeriodEnd            string          `json:"periodEnd,omitempty" gorm:"size:32"`   // YYYY-MM
-	MonthlyBreakdown     []MonthlyBudget `json:"monthlyBreakdown" gorm:"-"`            // 按月分解
-	MonthlyBreakdownJSON string          `json:"-" gorm:"column:monthly_breakdown;type:jsonb;default:'[]'"`
-	Status               string          `json:"status" gorm:"size:32;default:draft;index"` // draft/approved/active/closed
-	Note                 string          `json:"note,omitempty"`
-	CreatedAt            string          `json:"createdAt" gorm:"size:32"`
-	UpdatedAt            string          `json:"updatedAt" gorm:"size:32"`
-}
-type MonthlyBudget struct {
-	Month  string  `json:"month"`  // YYYY-MM
-	Amount float64 `json:"amount"` // 当月预算
-}
-
-func (CostBudget) TableName() string { return "cost_budgets" }
+// 注：CostBudget（成本预算）端点与 cost_budgets 表已随 Group B 反膨胀删除；
+// CostEntry 仅保留供 EVM 只读计算。
 
 // CostEntry 成本条目 — PRAC-09
 type CostEntry struct {
@@ -3173,33 +3672,6 @@ type CostEntry struct {
 }
 
 func (CostEntry) TableName() string { return "cost_entries" }
-
-// QualityChecklist 质量检查清单 — PRAC-08
-type QualityChecklist struct {
-	ID          string          `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID   string          `json:"projectId" gorm:"size:64;not null;index"`
-	StageGate   string          `json:"stageGate" gorm:"size:32;not null;index"` // requirement/design/development/testing/deployment/acceptance
-	Name        string          `json:"name" gorm:"size:256;not null"`
-	Description string          `json:"description,omitempty"`
-	Items       []ChecklistItem `json:"items" gorm:"-"`
-	ItemsJSON   string          `json:"-" gorm:"column:items;type:jsonb;default:'[]'"`
-	ReviewerID  string          `json:"reviewerId,omitempty" gorm:"size:64"`       // QA负责人
-	Status      string          `json:"status" gorm:"size:32;default:draft;index"` // draft/in_progress/passed/failed
-	ReviewedAt  string          `json:"reviewedAt,omitempty" gorm:"size:32"`
-	CreatedAt   string          `json:"createdAt" gorm:"size:32"`
-	UpdatedAt   string          `json:"updatedAt" gorm:"size:32"`
-}
-type ChecklistItem struct {
-	Title        string `json:"title"` // 检查项标题
-	Description  string `json:"description,omitempty"`
-	PassCriteria string `json:"passCriteria"`        // 通过标准
-	Result       string `json:"result"`              // pending/pass/fail/na
-	Comment      string `json:"comment,omitempty"`   // 检查意见
-	CheckedBy    string `json:"checkedBy,omitempty"` // 检查人
-	CheckedAt    string `json:"checkedAt,omitempty"`
-}
-
-func (QualityChecklist) TableName() string { return "quality_checklists" }
 
 // StageGateCheck 阶段门检查记录 — PRAC-08
 type StageGateCheck struct {
@@ -3320,61 +3792,8 @@ type ChangeImplementationTask struct {
 func (ChangeImplementationTask) TableName() string { return "change_implementation_tasks" }
 
 // ============================================================
-// 批E：资源管理 + 模板管理
+// 批E：模板管理
 // ============================================================
-
-// ResourceAllocation 资源分配 — PRAC-12
-type ResourceAllocation struct {
-	ID                string  `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID         string  `json:"projectId" gorm:"size:64;not null;index"`
-	UserID            string  `json:"userId" gorm:"size:64;not null;index"`
-	Role              string  `json:"role" gorm:"size:64;not null"`               // PM/Architect/Developer/QA/BA/Designer
-	AllocationPercent float64 `json:"allocationPercent" gorm:"type:decimal(5,2)"` // 分配比例0-100%
-	PlannedStart      string  `json:"plannedStart,omitempty" gorm:"size:32"`
-	PlannedEnd        string  `json:"plannedEnd,omitempty" gorm:"size:32"`
-	ActualStart       string  `json:"actualStart,omitempty" gorm:"size:32"`
-	ActualEnd         string  `json:"actualEnd,omitempty" gorm:"size:32"`
-	BilledHours       float64 `json:"billedHours,omitempty"`
-	HourRate          float64 `json:"hourRate,omitempty" gorm:"type:decimal(10,2)"`
-	Status            string  `json:"status" gorm:"size:32;default:planned;index"` // planned/active/completed
-	Note              string  `json:"note,omitempty"`
-	CreatedAt         string  `json:"createdAt" gorm:"size:32"`
-	UpdatedAt         string  `json:"updatedAt" gorm:"size:32"`
-}
-
-func (ResourceAllocation) TableName() string { return "resource_allocations" }
-
-// ResourceCalendar 资源日历
-type ResourceCalendar struct {
-	ID             string  `json:"id" gorm:"primaryKey;size:64"`
-	UserID         string  `json:"userId" gorm:"size:64;not null;index"`
-	Date           string  `json:"date" gorm:"size:10;not null;index"`     // YYYY-MM-DD
-	DayType        string  `json:"dayType" gorm:"size:16;default:working"` // working/holiday/leave/overtime
-	AvailableHours float64 `json:"availableHours" gorm:"default:8"`
-	ProjectID      string  `json:"projectId,omitempty" gorm:"size:64;index"`
-	Note           string  `json:"note,omitempty"`
-	CreatedAt      string  `json:"createdAt" gorm:"size:32"`
-}
-
-func (ResourceCalendar) TableName() string { return "resource_calendars" }
-
-// SkillMatrix 技能矩阵
-type SkillMatrix struct {
-	ID                 string   `json:"id" gorm:"primaryKey;size:64"`
-	UserID             string   `json:"userId" gorm:"size:64;not null;index"`
-	SkillName          string   `json:"skillName" gorm:"size:128;not null;index"`
-	SkillCategory      string   `json:"skillCategory" gorm:"size:64;index"` // language/framework/tool/domain/soft
-	ProficiencyLevel   string   `json:"proficiencyLevel" gorm:"size:16"`    // beginner/intermediate/advanced/expert
-	YearsExperience    float64  `json:"yearsExperience"`
-	Certifications     []string `json:"certifications" gorm:"-"`
-	CertificationsJSON string   `json:"-" gorm:"column:certifications;type:jsonb;default:'[]'"`
-	LastUsedDate       string   `json:"lastUsedDate,omitempty" gorm:"size:32"`
-	Verified           bool     `json:"verified" gorm:"default:false"`
-	CreatedAt          string   `json:"createdAt" gorm:"size:32"`
-	UpdatedAt          string   `json:"updatedAt" gorm:"size:32"`
-}
-
-func (SkillMatrix) TableName() string { return "skill_matrices" }
 
 // DocumentTemplate 文档模板 — PRAC-10
 type DocumentTemplate struct {
@@ -3447,36 +3866,6 @@ type LessonsLearned struct {
 }
 
 func (LessonsLearned) TableName() string { return "lessons_learned" }
-
-// PerformanceReview 绩效评估
-type PerformanceReview struct {
-	ID                  string           `json:"id" gorm:"primaryKey;size:64"`
-	ProjectID           string           `json:"projectId" gorm:"size:64;not null;index"`
-	ReviewPeriod        string           `json:"reviewPeriod" gorm:"size:7;not null;index"`   // YYYY-MM
-	ReviewType          string           `json:"reviewType" gorm:"size:32;default:quarterly"` // monthly/quarterly/semi_annual/annual
-	OverallScore        float64          `json:"overallScore" gorm:"type:decimal(4,1)"`
-	OverallRating       string           `json:"overallRating" gorm:"size:16"` // excellent/good/satisfactory/needs_improvement/poor
-	DimensionScores     []DimensionScore `json:"dimensionScores" gorm:"-"`
-	DimensionScoresJSON string           `json:"-" gorm:"column:dimension_scores;type:jsonb;default:'[]'"`
-	Strengths           string           `json:"strengths,omitempty"`
-	Weaknesses          string           `json:"weaknesses,omitempty"`
-	ImprovementPlan     string           `json:"improvementPlan,omitempty"`
-	ReviewerID          string           `json:"reviewerId,omitempty" gorm:"size:64"`
-	RevieweeID          string           `json:"revieweeId,omitempty" gorm:"size:64;index"`
-	AcknowledgedBy      string           `json:"acknowledgedBy,omitempty" gorm:"size:64"`
-	AcknowledgedAt      string           `json:"acknowledgedAt,omitempty" gorm:"size:32"`
-	Status              string           `json:"status" gorm:"size:32;default:draft;index"` // draft/reviewed/acknowledged
-	CreatedAt           string           `json:"createdAt" gorm:"size:32"`
-	UpdatedAt           string           `json:"updatedAt" gorm:"size:32"`
-}
-type DimensionScore struct {
-	Dimension string  `json:"dimension"` // delivery_quality/efficiency/innovation/teamwork/communication
-	Score     float64 `json:"score"`
-	MaxScore  float64 `json:"maxScore" gorm:"default:10"`
-	Comment   string  `json:"comment,omitempty"`
-}
-
-func (PerformanceReview) TableName() string { return "performance_reviews" }
 
 // ---- Product Catalog（产品/服务目录） ----
 

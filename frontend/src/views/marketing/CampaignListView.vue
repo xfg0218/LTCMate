@@ -2,43 +2,43 @@
   <div class="page-view">
     <AcquisitionOverview
       icon="⛺"
-      title="营销活动"
-      desc="11 类获客渠道活动台账:筹备 → 进行中 → 报名签到 → 导入线索 → ROI 复盘"
+      :title="$t('campaign.title')"
+      :desc="$t('campaign.subtitle')"
       :stats="campaignStats"
     >
       <template #actions>
-        <button class="btn btn-outline" @click="openLedger">渠道台账</button>
-        <button class="btn btn-primary" v-perm="'lead:edit'" @click="openEdit(null)">+ 新建活动</button>
+        <button class="btn btn-outline" @click="openLedger">{{ $t('campaign.channelLedgerBtn') }}</button>
+        <button class="btn btn-primary" v-perm="'lead:edit'" @click="openEdit(null)">{{ $t('campaign.newCampaign') }}</button>
       </template>
       <template #extra>
         <div class="cp-types">
-          <span class="cp-types-label">类型分布</span>
-          <span v-for="t in typeDist" :key="t.type" class="cp-type-chip">
-            {{ t.label }}<b>{{ t.count }}</b>
+          <span class="cp-types-label">{{ $t('campaign.typeDist') }}</span>
+          <span v-for="td in typeDist" :key="td.type" class="cp-type-chip">
+            {{ td.label }}<b>{{ td.count }}</b>
           </span>
         </div>
       </template>
     </AcquisitionOverview>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <div v-else class="table-wrap">
       <table class="table">
         <thead>
           <tr>
-            <th>活动名称</th>
-            <th>类型</th>
-            <th>起止日期</th>
-            <th>预算 / 成本</th>
-            <th>状态</th>
-            <th>报名 / 签到</th>
-            <th>已导入线索</th>
+            <th>{{ $t('campaign.colName') }}</th>
+            <th>{{ $t('campaign.colType') }}</th>
+            <th>{{ $t('campaign.colDates') }}</th>
+            <th>{{ $t('campaign.colBudgetCost') }}</th>
+            <th>{{ $t('campaign.colStatus') }}</th>
+            <th>{{ $t('campaign.colRegCheckin') }}</th>
+            <th>{{ $t('campaign.colImportedLeads') }}</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="campaigns.length === 0">
-            <td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">暂无营销活动</td>
+            <td colspan="8" style="text-align:center;padding:32px;color:var(--text-tertiary)">{{ $t('campaign.empty') }}</td>
           </tr>
           <tr v-for="cp in campaigns" :key="cp.id">
             <td>
@@ -51,10 +51,10 @@
             <td>{{ regStats(cp.id).total }} / {{ regStats(cp.id).attended }}</td>
             <td>{{ regStats(cp.id).imported }}</td>
             <td style="white-space:nowrap;">
-              <button class="btn-ghost btn-sm btn-action" @click="openDetail(cp)">详情</button>
-              <button class="btn-ghost btn-sm btn-action" @click="openROI(cp)">ROI</button>
-              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openEdit(cp)">编辑</button>
-              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="handleImport(cp)">导入线索</button>
+              <button class="btn-ghost btn-sm btn-action" @click="openDetail(cp)">{{ $t('campaign.detail') }}</button>
+              <button class="btn-ghost btn-sm btn-action" @click="openROI(cp)">{{ $t('campaign.roi') }}</button>
+              <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="openEdit(cp)">{{ $t('common.edit') }}</button>
+              <button class="btn-ghost btn-sm btn-action" v-perm="'lead:edit'" @click="handleImport(cp)">{{ $t('campaign.importLeads') }}</button>
               <button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="handleDelete(cp)">✕</button>
             </td>
           </tr>
@@ -67,7 +67,7 @@
       <div v-if="detail" class="modal-overlay" @click.self="detail = null">
         <div class="modal" style="width:760px;">
           <div class="modal-header">
-            <h3>{{ detail.name }} — 报名与签到</h3>
+            <h3>{{ detail.name }} — {{ $t('campaign.regCheckinTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="detail = null">✕</button>
           </div>
           <div class="modal-body">
@@ -75,23 +75,23 @@
               <span class="badge badge-info">{{ typeLabel(detail.type) }}</span>
               <span class="badge" :class="statusBadge(detail.status)">{{ statusLabel(detail.status) }}</span>
               <span style="font-size:13px;color:var(--text-secondary);align-self:center;">
-                预算 ¥{{ fmt(detail.budget) }} · 实际成本 ¥{{ fmt(detail.cost) }}（计入渠道 CAC）
+                {{ $t('campaign.budgetCostLine', { budget: fmt(detail.budget), cost: fmt(detail.cost) }) }}
               </span>
             </div>
             <div class="form-row" v-perm="'lead:edit'">
-              <div class="form-group"><input class="form-input" v-model="regForm.company" placeholder="公司名称" /></div>
-              <div class="form-group"><input class="form-input" v-model="regForm.contactName" placeholder="联系人 *" /></div>
-              <div class="form-group"><input class="form-input" v-model="regForm.phone" placeholder="电话 *" /></div>
-              <button class="btn btn-outline" @click="handleAddReg" :disabled="!regForm.contactName || !regForm.phone">+ 报名</button>
+              <div class="form-group"><input class="form-input" v-model="regForm.company" :placeholder="$t('campaign.phCompany')" /></div>
+              <div class="form-group"><input class="form-input" v-model="regForm.contactName" :placeholder="$t('campaign.phContact')" /></div>
+              <div class="form-group"><input class="form-input" v-model="regForm.phone" :placeholder="$t('campaign.phPhone')" /></div>
+              <button class="btn btn-outline" @click="handleAddReg" :disabled="!regForm.contactName || !regForm.phone">{{ $t('campaign.addReg') }}</button>
             </div>
             <div class="table-wrap">
               <table class="table">
                 <thead>
-                  <tr><th>公司</th><th>联系人</th><th>电话</th><th>签到</th><th>线索</th><th></th></tr>
+                  <tr><th>{{ $t('campaign.regCompany') }}</th><th>{{ $t('campaign.regContact') }}</th><th>{{ $t('campaign.regPhone') }}</th><th>{{ $t('campaign.regCheckin') }}</th><th>{{ $t('campaign.regLead') }}</th><th></th></tr>
                 </thead>
                 <tbody>
                   <tr v-if="regs.length === 0">
-                    <td colspan="6" style="text-align:center;padding:20px;color:var(--text-tertiary)">暂无报名</td>
+                    <td colspan="6" style="text-align:center;padding:20px;color:var(--text-tertiary)">{{ $t('campaign.noRegs') }}</td>
                   </tr>
                   <tr v-for="r in regs" :key="r.id">
                     <td>{{ r.company || '—' }}</td>
@@ -99,10 +99,10 @@
                     <td>{{ r.phone }}</td>
                     <td>
                       <span v-if="r.attended" class="badge badge-success">✓ {{ r.checkedInAt }}</span>
-                      <button v-else class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="handleCheckin(r)">签到</button>
+                      <button v-else class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="handleCheckin(r)">{{ $t('campaign.regCheckin') }}</button>
                     </td>
                     <td>
-                      <router-link v-if="r.importedLeadId" :to="`/leads/${r.importedLeadId}`" class="table-link">已导入</router-link>
+                      <router-link v-if="r.importedLeadId" :to="`/leads/${r.importedLeadId}`" class="table-link">{{ $t('campaign.imported') }}</router-link>
                       <span v-else style="color:var(--text-tertiary)">—</span>
                     </td>
                     <td><button class="btn-ghost btn-sm" v-perm="'lead:edit'" @click="handleDeleteReg(r)">✕</button></td>
@@ -112,8 +112,8 @@
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="detail = null">关闭</button>
-            <button class="btn btn-primary" v-perm="'lead:edit'" @click="handleImport(detail)">一键导入线索</button>
+            <button class="btn btn-outline" @click="detail = null">{{ $t('campaign.close') }}</button>
+            <button class="btn btn-primary" v-perm="'lead:edit'" @click="handleImport(detail)">{{ $t('campaign.importAll') }}</button>
           </div>
         </div>
       </div>
@@ -124,25 +124,25 @@
       <div v-if="showROI" class="modal-overlay" @click.self="showROI = false">
         <div class="modal" style="width:560px;">
           <div class="modal-header">
-            <h3>{{ roiCampaign?.name }} — 活动 ROI</h3>
+            <h3>{{ roiCampaign?.name }} — {{ $t('campaign.roiTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showROI = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="roi-grid">
-              <div class="roi-item"><div class="roi-label">报名 / 签到</div><div class="roi-value">{{ roi.registrations || 0 }} / {{ roi.checkins || 0 }}</div></div>
-              <div class="roi-item"><div class="roi-label">导入线索（目标）</div><div class="roi-value">{{ roi.importedLeads || 0 }}（{{ roi.targetLeads || 0 }}）</div></div>
-              <div class="roi-item"><div class="roi-label">转化客户</div><div class="roi-value">{{ roi.convertedLeads || 0 }}</div></div>
-              <div class="roi-item"><div class="roi-label">赢单金额</div><div class="roi-value">¥{{ fmt(roi.wonAmount) }}</div></div>
-              <div class="roi-item"><div class="roi-label">预算 / 实际成本</div><div class="roi-value">¥{{ fmt(roi.budget) }} / ¥{{ fmt(roi.cost) }}</div></div>
-              <div class="roi-item"><div class="roi-label">单线索成本 CAC</div><div class="roi-value">¥{{ Number(roi.cac || 0).toFixed(0) }}</div></div>
-              <div class="roi-item roi-highlight"><div class="roi-label">ROI</div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.colRegCheckin') }}</div><div class="roi-value">{{ roi.registrations || 0 }} / {{ roi.checkins || 0 }}</div></div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.roiImported') }}</div><div class="roi-value">{{ roi.importedLeads || 0 }}（{{ roi.targetLeads || 0 }}）</div></div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.roiConverted') }}</div><div class="roi-value">{{ roi.convertedLeads || 0 }}</div></div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.roiWon') }}</div><div class="roi-value">¥{{ fmt(roi.wonAmount) }}</div></div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.roiBudgetCost') }}</div><div class="roi-value">¥{{ fmt(roi.budget) }} / ¥{{ fmt(roi.cost) }}</div></div>
+              <div class="roi-item"><div class="roi-label">{{ $t('campaign.roiCac') }}</div><div class="roi-value">¥{{ Number(roi.cac || 0).toFixed(0) }}</div></div>
+              <div class="roi-item roi-highlight"><div class="roi-label">{{ $t('campaign.roi') }}</div>
                 <div class="roi-value" :style="{ color: Number(roi.roiPct || 0) >= 0 ? '#10b981' : '#ef4444' }">{{ roi.roiPct || '0.0' }}%</div>
               </div>
             </div>
-            <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;">ROI =（转化客户赢单金额 − 实际成本）/ 实际成本；CAC = 实际成本 / 导入线索数。</p>
+            <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;">{{ $t('campaign.roiFormula') }}</p>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showROI = false">关闭</button>
+            <button class="btn btn-outline" @click="showROI = false">{{ $t('campaign.close') }}</button>
           </div>
         </div>
       </div>
@@ -153,67 +153,67 @@
       <div v-if="showEdit" class="modal-overlay" @click.self="showEdit = false">
         <div class="modal" style="width:560px;">
           <div class="modal-header">
-            <h3>{{ form.id ? '编辑活动' : '新建活动' }}</h3>
+            <h3>{{ form.id ? $t('campaign.editTitle') : $t('campaign.newTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showEdit = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">活动名称 *</label>
-                <input class="form-input" v-model="form.name" placeholder="如：2026 智能制造 Webinar" />
+                <label class="form-label">{{ $t('campaign.nameLabel') }}</label>
+                <input class="form-input" v-model="form.name" :placeholder="$t('campaign.namePlaceholder')" />
               </div>
               <div class="form-group">
-                <label class="form-label">类型</label>
+                <label class="form-label">{{ $t('campaign.type') }}</label>
                 <select class="form-input" v-model="form.type">
-                  <option value="webinar">线上研讨会/直播</option>
-                  <option value="exhibition">线下展会/峰会</option>
-                  <option value="salon">沙龙/路演</option>
-                  <option value="content">内容营销</option>
-                  <option value="ad">线上广告投放</option>
-                  <option value="outbound">电话外呼</option>
-                  <option value="seo_sem">SEO/SEM 自然流量</option>
-                  <option value="social">社交媒体</option>
-                  <option value="edm">邮件营销 EDM</option>
+                  <option value="webinar">{{ $t('campaign.typeWebinar') }}</option>
+                  <option value="exhibition">{{ $t('campaign.typeExhibition') }}</option>
+                  <option value="salon">{{ $t('campaign.typeSalon') }}</option>
+                  <option value="content">{{ $t('campaign.typeContent') }}</option>
+                  <option value="ad">{{ $t('campaign.typeAd') }}</option>
+                  <option value="outbound">{{ $t('campaign.typeOutbound') }}</option>
+                  <option value="seo_sem">{{ $t('campaign.typeSeoSem') }}</option>
+                  <option value="social">{{ $t('campaign.typeSocial') }}</option>
+                  <option value="edm">{{ $t('campaign.typeEdm') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">开始日期</label>
+                <label class="form-label">{{ $t('campaign.startDate') }}</label>
                 <input class="form-input" type="date" v-model="form.startDate" />
               </div>
               <div class="form-group">
-                <label class="form-label">结束日期</label>
+                <label class="form-label">{{ $t('campaign.endDate') }}</label>
                 <input class="form-input" type="date" v-model="form.endDate" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">预算（元）</label>
+                <label class="form-label">{{ $t('campaign.budget') }}</label>
                 <input class="form-input" type="number" v-model.number="form.budget" />
               </div>
               <div class="form-group">
-                <label class="form-label">实际成本（元）</label>
+                <label class="form-label">{{ $t('campaign.cost') }}</label>
                 <input class="form-input" type="number" v-model.number="form.cost" />
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">状态</label>
+              <label class="form-label">{{ $t('campaign.status') }}</label>
               <select class="form-input" v-model="form.status">
-                <option value="planning">筹备中</option>
-                <option value="ongoing">进行中</option>
-                <option value="finished">已结束</option>
-                <option value="cancelled">已取消</option>
+                <option value="planning">{{ $t('campaign.statusPlanning') }}</option>
+                <option value="ongoing">{{ $t('campaign.statusOngoing') }}</option>
+                <option value="finished">{{ $t('campaign.statusFinished') }}</option>
+                <option value="cancelled">{{ $t('campaign.statusCancelled') }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">描述</label>
+              <label class="form-label">{{ $t('campaign.description') }}</label>
               <textarea class="form-input" rows="2" v-model="form.description"></textarea>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showEdit = false">取消</button>
-            <button class="btn btn-primary" @click="handleSave" :disabled="!form.name || saving">{{ saving ? '...' : '保存' }}</button>
+            <button class="btn btn-outline" @click="showEdit = false">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-primary" @click="handleSave" :disabled="!form.name || saving">{{ saving ? '...' : $t('common.save') }}</button>
           </div>
         </div>
       </div>
@@ -224,16 +224,16 @@
       <div v-if="showLedger" class="modal-overlay" @click.self="showLedger = false">
         <div class="modal" style="width:860px;max-height:88vh;display:flex;flex-direction:column;">
           <div class="modal-header">
-            <h3>获客渠道台账（活动 / 成本 / 线索 / 转化 / CAC）</h3>
+            <h3>{{ $t('campaign.ledgerTitle') }}</h3>
             <button class="btn-ghost btn-icon" @click="showLedger = false">✕</button>
           </div>
           <div class="modal-body" style="overflow-y:auto;">
-            <div v-if="ledgerLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">加载中...</div>
+            <div v-if="ledgerLoading" style="text-align:center;padding:24px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
             <table v-else class="table" style="font-size:13px;">
               <thead>
                 <tr>
-                  <th>渠道</th><th>事项</th><th>活动数</th><th>预算</th><th>成本</th>
-                  <th>线索</th><th>转化</th><th>转化率</th><th>CAC</th>
+                  <th>{{ $t('campaign.ledgerChannel') }}</th><th>{{ $t('campaign.ledgerItem') }}</th><th>{{ $t('campaign.ledgerCampaigns') }}</th><th>{{ $t('campaign.ledgerBudget') }}</th><th>{{ $t('campaign.ledgerCost') }}</th>
+                  <th>{{ $t('campaign.ledgerLeads') }}</th><th>{{ $t('campaign.ledgerConverted') }}</th><th>{{ $t('campaign.ledgerRate') }}</th><th>CAC</th>
                 </tr>
               </thead>
               <tbody>
@@ -259,10 +259,12 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import AcquisitionOverview from '@/components/common/AcquisitionOverview.vue'
 
+const { t } = useI18n()
 const toast = useToast()
 const loading = ref(true)
 const campaigns = ref([])
@@ -287,14 +289,14 @@ async function openLedger() {
     const res = await api.get('/campaigns/channel-ledger')
     ledgerRows.value = res.data?.data?.channels || []
   } catch (e) {
-    toast.error('加载渠道台账失败')
+    toast.error(t('campaign.loadLedgerFailed'))
   } finally {
     ledgerLoading.value = false
   }
 }
 
-const typeLabel = (t) => ({ webinar: '线上研讨会/直播', exhibition: '线下展会/峰会', salon: '沙龙/路演', content: '内容营销', ad: '线上广告', outbound: '电话外呼', seo_sem: 'SEO/SEM', social: '社交媒体', edm: 'EDM 邮件', partner: '伙伴推荐', referral: '转介绍', directory: '名录资源' }[t] || t)
-const statusLabel = (s) => ({ planning: '筹备中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }[s] || s)
+const typeLabel = (v) => ({ webinar: t('campaign.typeWebinar'), exhibition: t('campaign.typeExhibition'), salon: t('campaign.typeSalon'), content: t('campaign.typeContent'), ad: t('campaign.typeAdShort'), outbound: t('campaign.typeOutbound'), seo_sem: t('campaign.typeSeoSemShort'), social: t('campaign.typeSocial'), edm: t('campaign.typeEdmShort'), partner: t('campaign.typePartner'), referral: t('campaign.typeReferral'), directory: t('campaign.typeDirectory') }[v] || v)
+const statusLabel = (s) => ({ planning: t('campaign.statusPlanning'), ongoing: t('campaign.statusOngoing'), finished: t('campaign.statusFinished'), cancelled: t('campaign.statusCancelled') }[s] || s)
 const statusBadge = (s) => ({ planning: 'badge-default', ongoing: 'badge-info', finished: 'badge-success', cancelled: 'badge-danger' }[s] || 'badge-default')
 const fmt = (v) => Number(v || 0).toLocaleString()
 
@@ -322,10 +324,10 @@ const campaignStats = computed(() => {
   const cost = cs.reduce((s, c) => s + (Number(c.cost) || 0), 0)
   const rate = globalReg.value.total ? Math.round(globalReg.value.imported / globalReg.value.total * 100) : 0
   return [
-    { label: '活动总量', value: cs.length, hint: `进行中 ${cs.filter(c => c.status === 'ongoing').length} · 筹备 ${cs.filter(c => c.status === 'planning').length}`, tone: 'primary' },
-    { label: '预算 / 实际', value: `¥${fmt(budget)}`, hint: `已投入 ¥${fmt(cost)}（${budget ? Math.round(cost / budget * 100) : 0}%）`, tone: cost > budget ? 'danger' : '' },
-    { label: '报名 → 签到', value: `${globalReg.value.total} → ${globalReg.value.attended}`, hint: `到场率 ${globalReg.value.total ? Math.round(globalReg.value.attended / globalReg.value.total * 100) : 0}%` },
-    { label: '导入线索', value: globalReg.value.imported, hint: `报名转化率 ${rate}%`, hintTone: rate >= 30 ? 'up' : '', tone: 'accent' },
+    { label: t('campaign.statTotal'), value: cs.length, hint: t('campaign.statTotalHint', { ongoing: cs.filter(c => c.status === 'ongoing').length, planning: cs.filter(c => c.status === 'planning').length }), tone: 'primary' },
+    { label: t('campaign.statBudget'), value: `¥${fmt(budget)}`, hint: t('campaign.statBudgetHint', { cost: fmt(cost), pct: budget ? Math.round(cost / budget * 100) : 0 }), tone: cost > budget ? 'danger' : '' },
+    { label: t('campaign.statRegCheckin'), value: `${globalReg.value.total} → ${globalReg.value.attended}`, hint: t('campaign.statAttendanceHint', { n: globalReg.value.total ? Math.round(globalReg.value.attended / globalReg.value.total * 100) : 0 }) },
+    { label: t('campaign.importLeads'), value: globalReg.value.imported, hint: t('campaign.statConvertHint', { n: rate }), hintTone: rate >= 30 ? 'up' : '', tone: 'accent' },
   ]
 })
 
@@ -374,20 +376,20 @@ async function handleSave() {
     } else {
       await api.post('/campaigns', form)
     }
-    toast.success('保存成功')
+    toast.success(t('common.saveSuccess'))
     showEdit.value = false
     await load()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('common.saveFailed'))
   } finally {
     saving.value = false
   }
 }
 
 async function handleDelete(cp) {
-  if (!confirm(`确认删除活动「${cp.name}」？`)) return
+  if (!confirm(t('campaign.confirmDelete', { name: cp.name }))) return
   await api.delete(`/campaigns/${cp.id}`)
-  toast.success('已删除')
+  toast.success(t('common.deleted'))
   await load()
 }
 
@@ -400,13 +402,13 @@ async function handleAddReg() {
     await openDetail(detail.value)
     await load()
   } catch (e) {
-    toast.error(e.response?.data?.message || '报名失败')
+    toast.error(e.response?.data?.message || t('campaign.regFailed'))
   }
 }
 
 async function handleCheckin(r) {
   await api.post(`/campaigns/${detail.value.id}/registrations/${r.id}/checkin`)
-  toast.success('已签到')
+  toast.success(t('campaign.checkedIn'))
   await openDetail(detail.value)
   await load()
 }
@@ -421,11 +423,11 @@ async function handleImport(cp) {
   try {
     const res = await api.post(`/campaigns/${cp.id}/import-leads`)
     const d = res.data?.data || {}
-    toast.success(`导入完成：新增 ${d.imported || 0} 条，跳过 ${d.skipped || 0} 条`)
+    toast.success(t('campaign.importResult', { imported: d.imported || 0, skipped: d.skipped || 0 }))
     if (detail.value) await openDetail(detail.value)
     await load()
   } catch (e) {
-    toast.error(e.response?.data?.message || '导入失败')
+    toast.error(e.response?.data?.message || t('campaign.importFailed'))
   }
 }
 
@@ -436,7 +438,7 @@ async function openROI(cp) {
     roiCampaign.value = cp
     showROI.value = true
   } catch (e) {
-    toast.error(e.response?.data?.message || 'ROI 加载失败')
+    toast.error(e.response?.data?.message || t('campaign.roiLoadFailed'))
   }
 }
 

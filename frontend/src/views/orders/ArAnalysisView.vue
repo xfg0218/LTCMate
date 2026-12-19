@@ -2,20 +2,20 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">账龄分析与坏账准备</h1>
-        <p class="page-subtitle">应收账龄分布、坏账计提管理与应收台账</p>
+        <h1 class="page-title">{{ $t('ar.analysisTitle') }}</h1>
+        <p class="page-subtitle">{{ $t('ar.analysisSubtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="exportAR">导出台账</button>
+        <button class="btn btn-outline" @click="exportAR">{{ $t('ar.exportLedger') }}</button>
         <button class="btn btn-primary" @click="calculateProvision" :disabled="calculating">
-          {{ calculating ? '计算中...' : '执行坏账计提' }}
+          {{ calculating ? $t('ar.calculating') : $t('ar.runProvision') }}
         </button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
@@ -25,39 +25,39 @@
           <div class="stat-label">{{ bucket.label }}</div>
           <div class="stat-value">¥{{ formatAmount(bucket.amount) }}</div>
           <div class="stat-change" :class="bucket.ratio > 0 ? 'down' : 'up'">
-            计提比例 {{ bucket.ratio }}%
+            {{ $t('ar.provisionRatio') }} {{ bucket.ratio }}%
           </div>
         </div>
       </div>
 
       <!--  tabs -->
       <div class="ar-tabs">
-        <button v-for="t in tabs" :key="t.key" class="tab-btn" :class="{ active: activeTab === t.key }"
-          @click="activeTab = t.key">{{ t.label }}</button>
+        <button v-for="tk in tabs" :key="tk.key" class="tab-btn" :class="{ active: activeTab === tk.key }"
+          @click="activeTab = tk.key">{{ $t(tk.labelKey) }}</button>
       </div>
 
       <!-- 应收台账 -->
       <div v-if="activeTab === 'ar'" class="table-wrap">
         <div class="filter-bar">
-          <input class="form-input" v-model="arSearch" placeholder="搜索客户名称/合同号..." style="max-width:300px" />
+          <input class="form-input" v-model="arSearch" :placeholder="$t('ar.searchArPlaceholder')" style="max-width:300px" />
           <select class="form-select" v-model="arStatusFilter" style="width:auto;min-width:120px">
-            <option value="">全部状态</option>
-            <option value="pending">待回款</option>
-            <option value="overdue">逾期</option>
-            <option value="paid">已回款</option>
+            <option value="">{{ $t('ar.allStatus') }}</option>
+            <option value="pending">{{ $t('ar.stPending') }}</option>
+            <option value="overdue">{{ $t('ar.stOverdue') }}</option>
+            <option value="paid">{{ $t('ar.stPaid') }}</option>
           </select>
         </div>
         <table class="table">
           <thead>
             <tr>
-              <th>客户</th>
-              <th>合同号</th>
-              <th>应收金额</th>
-              <th>已收金额</th>
-              <th>余额</th>
-              <th>到期日</th>
-              <th>账龄(天)</th>
-              <th>状态</th>
+              <th>{{ $t('ar.customer') }}</th>
+              <th>{{ $t('ar.contractNo') }}</th>
+              <th>{{ $t('ar.originalAmount') }}</th>
+              <th>{{ $t('ar.receivedAmount') }}</th>
+              <th>{{ $t('ar.balance') }}</th>
+              <th>{{ $t('ar.dueDate') }}</th>
+              <th>{{ $t('ar.agingDays') }}</th>
+              <th>{{ $t('ar.status') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -86,14 +86,14 @@
         <table class="table">
           <thead>
             <tr>
-              <th>期间</th>
-              <th>客户</th>
-              <th>账龄桶</th>
-              <th>应收总额</th>
-              <th>计提比例</th>
-              <th>计提金额</th>
-              <th>状态</th>
-              <th>操作</th>
+              <th>{{ $t('ar.period') }}</th>
+              <th>{{ $t('ar.customer') }}</th>
+              <th>{{ $t('ar.bucket') }}</th>
+              <th>{{ $t('ar.totalAr') }}</th>
+              <th>{{ $t('ar.provisionRatio') }}</th>
+              <th>{{ $t('ar.provisionAmount') }}</th>
+              <th>{{ $t('ar.status') }}</th>
+              <th>{{ $t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -106,17 +106,17 @@
               <td style="font-weight:600;color:var(--danger)">¥{{ formatAmount(p.provisionAmount) }}</td>
               <td>
                 <span class="badge" :class="p.status === 'approved' ? 'badge-success' : 'badge-neutral'">
-                  {{ p.status === 'approved' ? '已审批' : '草稿' }}
+                  {{ p.status === 'approved' ? $t('invoice.approved') : $t('order.draft') }}
                 </span>
               </td>
               <td>
                 <button v-if="p.status === 'draft'" class="btn btn-ghost btn-sm"
-                  @click="approveProvision(p.id)" style="color:var(--success)">审批</button>
+                  @click="approveProvision(p.id)" style="color:var(--success)">{{ $t('ar.approveBtn') }}</button>
               </td>
             </tr>
             <tr v-if="provisions.length === 0">
               <td colspan="8" style="text-align:center;padding:40px;color:var(--text-tertiary)">
-                暂无计提记录，点击"执行坏账计提"生成
+                {{ $t('ar.noProvisionsEmpty') }}
               </td>
             </tr>
           </tbody>
@@ -125,7 +125,7 @@
 
       <!-- 账龄趋势 -->
       <div v-if="activeTab === 'trend'" class="table-wrap" style="padding:24px">
-        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">账龄分布概览</h3>
+        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">{{ $t('ar.agingOverview') }}</h3>
         <div class="aging-chart">
           <div v-for="bucket in agingBuckets" :key="bucket.key" class="aging-bar-wrap">
             <div class="aging-bar-label">{{ bucket.label }}</div>
@@ -139,7 +139,7 @@
 
       <!-- 趋势分析区 -->
       <div v-if="activeTab === 'agingTrend'" class="table-wrap" style="padding:24px">
-        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">月度账龄趋势分析</h3>
+        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">{{ $t('ar.monthlyTrend') }}</h3>
         <div v-if="agingTrendData.length" class="trend-chart">
           <div v-for="month in agingTrendData" :key="month.month" class="trend-month">
             <div class="trend-month-label">{{ month.month }}</div>
@@ -154,7 +154,7 @@
             </div>
           </div>
         </div>
-        <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无趋势数据</div>
+        <div v-else style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('ar.noTrendData') }}</div>
         <!-- 图例 -->
         <div class="trend-legend">
           <span v-for="bucket in trendBuckets" :key="bucket.key" class="trend-legend-item">
@@ -167,22 +167,22 @@
       <!-- 客户维度 -->
       <div v-if="activeTab === 'customerDim'" class="table-wrap">
         <div class="filter-bar">
-          <input class="form-input" v-model="customerDimSearch" placeholder="搜索客户名称..." style="max-width:300px" />
+          <input class="form-input" v-model="customerDimSearch" :placeholder="$t('ar.searchCustomerPlaceholder')" style="max-width:300px" />
         </div>
         <table class="table">
           <thead>
             <tr>
               <th class="sortable" @click="sortCustomerDim('customer_name')">
-                客户名称 <span v-if="customerDimSort.key === 'customer_name'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
+                {{ $t('ar.customerName') }} <span v-if="customerDimSort.key === 'customer_name'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
               </th>
               <th class="sortable" @click="sortCustomerDim('total_balance')">
-                应收余额 <span v-if="customerDimSort.key === 'total_balance'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
+                {{ $t('ar.totalBalance') }} <span v-if="customerDimSort.key === 'total_balance'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
               </th>
               <th class="sortable" @click="sortCustomerDim('avg_aging_days')">
-                平均账龄(天) <span v-if="customerDimSort.key === 'avg_aging_days'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
+                {{ $t('ar.avgAgingDays') }} <span v-if="customerDimSort.key === 'avg_aging_days'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
               </th>
               <th class="sortable" @click="sortCustomerDim('max_overdue_days')">
-                最大逾期(天) <span v-if="customerDimSort.key === 'max_overdue_days'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
+                {{ $t('ar.maxOverdueDays') }} <span v-if="customerDimSort.key === 'max_overdue_days'">{{ customerDimSort.order === 'asc' ? '▲' : '▼' }}</span>
               </th>
             </tr>
           </thead>
@@ -202,7 +202,7 @@
               </td>
             </tr>
             <tr v-if="!sortedCustomerDim.length">
-              <td colspan="4" style="text-align:center;padding:40px;color:var(--text-tertiary)">暂无客户维度数据</td>
+              <td colspan="4" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('ar.noCustomerData') }}</td>
             </tr>
           </tbody>
         </table>
@@ -210,22 +210,22 @@
 
       <!-- 坏账建议 -->
       <div v-if="activeTab === 'badDebtAdvice'" class="table-wrap" style="padding:24px">
-        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">坏账准备建议</h3>
+        <h3 style="margin-bottom:16px;font:var(--text-lg);font-weight:600">{{ $t('ar.provisionAdviceTitle') }}</h3>
         <div class="stat-cards" style="margin-bottom:20px">
           <div class="stat-card">
-            <span class="stat-label">应收总额</span>
+            <span class="stat-label">{{ $t('ar.totalAr') }}</span>
             <span class="stat-value">¥{{ formatAmount(badDebtAdvice.totalAR) }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">建议计提</span>
+            <span class="stat-label">{{ $t('ar.recommended') }}</span>
             <span class="stat-value" style="color:var(--danger)">¥{{ formatAmount(badDebtAdvice.recommendedProvision) }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">已计提</span>
+            <span class="stat-label">{{ $t('ar.alreadyProvisioned') }}</span>
             <span class="stat-value">¥{{ formatAmount(badDebtAdvice.alreadyProvisioned) }}</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">缺口</span>
+            <span class="stat-label">{{ $t('ar.gap') }}</span>
             <span class="stat-value" :style="{ color: badDebtAdvice.gap > 0 ? 'var(--danger)' : 'var(--success)' }">
               ¥{{ formatAmount(badDebtAdvice.gap) }}
             </span>
@@ -234,10 +234,10 @@
         <table class="table" style="max-width:600px">
           <thead>
             <tr>
-              <th>账龄桶</th>
-              <th>金额</th>
-              <th>计提比例</th>
-              <th>建议计提</th>
+              <th>{{ $t('ar.bucket') }}</th>
+              <th>{{ $t('ar.amount') }}</th>
+              <th>{{ $t('ar.provisionRatio') }}</th>
+              <th>{{ $t('ar.recommended') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -256,9 +256,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t, locale } = useI18n()
 const toast = useToast()
 const loading = ref(true)
 const calculating = ref(false)
@@ -275,12 +277,12 @@ const customerDimSearch = ref('')
 const customerDimSort = ref({ key: 'total_balance', order: 'desc' })
 
 const tabs = [
-  { key: 'ar', label: '应收台账' },
-  { key: 'provision', label: '坏账准备' },
-  { key: 'trend', label: '账龄分布' },
-  { key: 'agingTrend', label: '趋势分析' },
-  { key: 'customerDim', label: '客户维度' },
-  { key: 'badDebtAdvice', label: '坏账建议' },
+  { key: 'ar', labelKey: 'ar.tabAr' },
+  { key: 'provision', labelKey: 'ar.tabProvision' },
+  { key: 'trend', labelKey: 'ar.tabTrend' },
+  { key: 'agingTrend', labelKey: 'ar.tabAgingTrend' },
+  { key: 'customerDim', labelKey: 'ar.tabCustomerDim' },
+  { key: 'badDebtAdvice', labelKey: 'ar.tabBadDebtAdvice' },
 ]
 
 const agingBuckets = computed(() => {
@@ -295,11 +297,11 @@ const agingBuckets = computed(() => {
     else map.current += (ar.balance || 0)
   }
   return [
-    { key: 'current', label: '当前(0-30天)', amount: map.current, ratio: 0 },
-    { key: 'd31_60', label: '31-60天', amount: map.d31_60, ratio: 5 },
-    { key: 'd61_90', label: '61-90天', amount: map.d61_90, ratio: 20 },
-    { key: 'd91_180', label: '91-180天', amount: map.d91_180, ratio: 50 },
-    { key: 'd180_plus', label: '180天以上', amount: map.d180_plus, ratio: 100 },
+    { key: 'current', label: t('ar.bucketCurrent30'), amount: map.current, ratio: 0 },
+    { key: 'd31_60', label: t('ar.within60'), amount: map.d31_60, ratio: 5 },
+    { key: 'd61_90', label: t('ar.within90'), amount: map.d61_90, ratio: 20 },
+    { key: 'd91_180', label: t('ar.within180'), amount: map.d91_180, ratio: 50 },
+    { key: 'd180_plus', label: t('ar.over180'), amount: map.d180_plus, ratio: 100 },
   ]
 })
 
@@ -321,14 +323,14 @@ const filteredAR = computed(() => {
 const maxBucketAmount = computed(() => Math.max(...agingBuckets.value.map(b => b.amount), 1))
 
 // 趋势分析 - 账龄桶定义
-const trendBuckets = [
-  { key: 'current', label: '当前', color: '#10b981' },
-  { key: 'within30', label: '30天内', color: '#3b82f6' },
-  { key: 'within60', label: '60天内', color: '#eab308' },
-  { key: 'within90', label: '90天内', color: '#f97316' },
-  { key: 'over90', label: '90天以上', color: '#ef4444' },
-  { key: 'over180', label: '180天以上', color: '#8b0000' },
-]
+const trendBuckets = computed(() => [
+  { key: 'current', label: t('ar.currentShort'), color: '#10b981' },
+  { key: 'within30', label: t('ar.trendWithin30'), color: '#3b82f6' },
+  { key: 'within60', label: t('ar.trendWithin60'), color: '#eab308' },
+  { key: 'within90', label: t('ar.trendWithin90'), color: '#f97316' },
+  { key: 'over90', label: t('ar.over90'), color: '#ef4444' },
+  { key: 'over180', label: t('ar.over180'), color: '#8b0000' },
+])
 
 // 客户维度排序
 const sortedCustomerDim = computed(() => {
@@ -389,7 +391,7 @@ const badDebtAdvice = computed(() => {
 
 const badDebtAdviceRows = computed(() => {
   const ratioMap = { current: 1, d31_60: 5, d61_90: 15, d91_180: 30, d180_plus: 100 }
-  const labelMap = { current: '当前(0-30天)', d31_60: '31-60天', d61_90: '61-90天', d91_180: '91-180天', d180_plus: '180天以上' }
+  const labelMap = { current: t('ar.bucketCurrent30'), d31_60: t('ar.within60'), d61_90: t('ar.within90'), d91_180: t('ar.within180'), d180_plus: t('ar.over180') }
   return agingBuckets.value.map(b => ({
     key: b.key,
     label: labelMap[b.key] || b.key,
@@ -405,18 +407,19 @@ function bucketColor(key) {
   return colors[key] || 'var(--primary)'
 }
 function bucketLabel(key) {
-  const labels = { current: '当前', d31_60: '31-60天', d61_90: '61-90天', d91_180: '91-180天', d180_plus: '180天+' }
+  const labels = { current: t('ar.currentShort'), d31_60: t('ar.within60'), d61_90: t('ar.within90'), d91_180: t('ar.within180'), d180_plus: t('ar.over180Plus') }
   return labels[key] || key
 }
 function arStatusLabel(s) {
-  return { pending: '待回款', overdue: '逾期', paid: '已回款', bad_debt: '坏账' }[s] || s
+  return { pending: t('ar.stPending'), overdue: t('ar.stOverdue'), paid: t('ar.stPaid'), bad_debt: t('ar.stBadDebt') }[s] || s
 }
 function arBadgeClass(s) {
   return { pending: 'badge-primary', overdue: 'badge-danger', paid: 'badge-success', bad_debt: 'badge-neutral' }[s] || 'badge-neutral'
 }
 function formatAmount(n) {
   if (!n && n !== 0) return '0'
-  return n >= 10000 ? (n / 10000).toFixed(1) + '万' : Number(n).toLocaleString()
+  if (n >= 10000) return t('ar.bigAmount', { value: locale.value === 'zh-CN' ? (n / 10000).toFixed(1) : Math.round(n).toLocaleString(locale.value) })
+  return Number(n).toLocaleString()
 }
 
 async function loadData() {
@@ -433,7 +436,7 @@ async function loadData() {
     agingTrendData.value = trendRes.data.data || []
     agingByCustomerData.value = customerRes.data.data || []
   } catch (e) {
-    toast.error('加载数据失败')
+    toast.error(t('ar.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -443,10 +446,10 @@ async function calculateProvision() {
   calculating.value = true
   try {
     const res = await api.post('/bad-debt-provisions/calculate', {})
-    toast.success(`已生成 ${res.data.data?.count || 0} 条计提记录`)
+    toast.success(t('ar.provisionGenerated', { n: res.data.data?.count || 0 }))
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '计提失败')
+    toast.error(e.response?.data?.message || t('ar.provisionFailed'))
   } finally {
     calculating.value = false
   }
@@ -455,15 +458,15 @@ async function calculateProvision() {
 async function approveProvision(id) {
   try {
     await api.post(`/bad-debt-provisions/${id}/approve`)
-    toast.success('审批通过')
+    toast.success(t('ar.approveSuccess'))
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '审批失败')
+    toast.error(e.response?.data?.message || t('ar.approveFailed'))
   }
 }
 
 function exportAR() {
-  const rows = [['客户', '合同号', '应收金额', '已收金额', '余额', '到期日', '账龄(天)', '状态']]
+  const rows = [[t('ar.customer'), t('ar.contractNo'), t('ar.originalAmount'), t('ar.receivedAmount'), t('ar.balance'), t('ar.dueDate'), t('ar.agingDays'), t('ar.status')]]
   for (const ar of filteredAR.value) {
     rows.push([ar.customerName || '', ar.contractNo || '', ar.amount || 0, ar.paidAmount || 0, ar.balance || 0, ar.dueDate || '', ar.agingDays || 0, arStatusLabel(ar.status)])
   }
@@ -472,7 +475,7 @@ function exportAR() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `应收台账_${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `${t('ar.ledgerFile')}_${new Date().toISOString().slice(0, 10)}.csv`
   a.click()
   URL.revokeObjectURL(url)
 }

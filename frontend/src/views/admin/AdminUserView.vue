@@ -129,7 +129,7 @@
                     class="btn btn-ghost btn-sm"
                     style="color:var(--warning)"
                     @click="handleDecommission(u)"
-                    title="离职回收"
+                    :title="$t('admin.userView.decommission')"
                   >⏏</button>
                 </div>
               </td>
@@ -152,14 +152,14 @@
               <label class="form-label form-required">{{ $t('admin.username') }}</label>
               <input class="form-input" v-model="form.username" :disabled="!!editingUser"
                 placeholder="username" @blur="touch('username')" />
-              <span v-if="errors.username && touched.username" class="form-error-msg">{{ errors.username }}</span>
+              <span v-if="errors.username && touched.username" class="form-error-msg">{{ $t(errors.username) }}</span>
             </div>
             <div class="form-group" :class="{ 'form-error': errors.password && touched.password }">
               <label class="form-label" :class="{ 'form-required': !editingUser }">{{ $t('admin.password') }}</label>
               <input class="form-input" type="password" v-model="form.password"
                 :placeholder="editingUser ? $t('admin.leaveBlankKeep') : 'password'"
                 @blur="touch('password')" @input="checkPasswordStrength" />
-              <span v-if="errors.password && touched.password" class="form-error-msg">{{ errors.password }}</span>
+              <span v-if="errors.password && touched.password" class="form-error-msg">{{ $t(errors.password) }}</span>
               <!-- Password strength indicator -->
               <div v-if="form.password && !editingUser" class="pwd-strength">
                 <div class="pwd-strength-bar">
@@ -172,8 +172,8 @@
             </div>
             <div class="form-group" :class="{ 'form-error': errors.name && touched.name }">
               <label class="form-label form-required">{{ $t('admin.name') }}</label>
-              <input class="form-input" v-model="form.name" placeholder="姓名" @blur="touch('name')" />
-              <span v-if="errors.name && touched.name" class="form-error-msg">{{ errors.name }}</span>
+              <input class="form-input" v-model="form.name" :placeholder="$t('admin.name')" @blur="touch('name')" />
+              <span v-if="errors.name && touched.name" class="form-error-msg">{{ $t(errors.name) }}</span>
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -192,7 +192,7 @@
                   <option value="" disabled>{{ $t('admin.selectRole') }}</option>
                   <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
                 </select>
-                <span v-if="errors.roleId && touched.roleId" class="form-error-msg">{{ errors.roleId }}</span>
+                <span v-if="errors.roleId && touched.roleId" class="form-error-msg">{{ $t(errors.roleId) }}</span>
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('admin.status') }}</label>
@@ -258,26 +258,26 @@
       <div v-if="showDecommissionModal" class="modal-overlay" @click.self="showDecommissionModal = false">
         <div class="modal">
           <div class="modal-header">
-            <h2>离职回收</h2>
+            <h2>{{ $t('admin.userView.decommission') }}</h2>
             <button class="btn-ghost btn-icon" @click="showDecommissionModal = false">✕</button>
           </div>
           <div class="modal-body">
-            <p style="font:var(--text-sm);color:var(--text-secondary);margin-bottom:16px">
-              将对用户 <strong>{{ decommissionUser?.name }}</strong> 执行离职回收：停用账号并将其名下所有数据转移给接手人。
-            </p>
+            <i18n-t keypath="admin.userView.decommissionHint" tag="p" style="font:var(--text-sm);color:var(--text-secondary);margin-bottom:16px">
+              <template #name><strong>{{ decommissionUser?.name }}</strong></template>
+            </i18n-t>
             <div class="form-group">
-              <label class="form-label form-required">选择接手人</label>
+              <label class="form-label form-required">{{ $t('admin.userView.successor') }}</label>
               <select class="form-select" v-model="successorID">
-                <option value="" disabled>请选择接手人</option>
+                <option value="" disabled>{{ $t('admin.userView.selectSuccessor') }}</option>
                 <option v-for="u in successorCandidates" :key="u.id" :value="u.id">{{ u.name }}（{{ u.roleName || '-' }}）</option>
               </select>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" @click="showDecommissionModal = false">取消</button>
+            <button class="btn btn-outline" @click="showDecommissionModal = false">{{ $t('common.cancel') }}</button>
             <button class="btn btn-primary" :disabled="!successorID || decommissioning" @click="confirmDecommission"
               style="background:var(--warning);border-color:var(--warning)">
-              {{ decommissioning ? '处理中...' : '确认回收' }}
+              {{ decommissioning ? $t('admin.userView.processing') : $t('admin.userView.confirmDecommission') }}
             </button>
           </div>
         </div>
@@ -288,6 +288,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -296,12 +297,15 @@ import ErrorDisplay from '@/components/common/ErrorDisplay.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
+const { t } = useI18n()
 const toast = useToast()
 const users = ref([])
 const roles = ref([])
 const departments = ref([])
 const loading = ref(true)
-const error = ref('')
+const errorKey = ref('')
+const serverError = ref('')
+const error = computed(() => serverError.value || (errorKey.value ? t(errorKey.value) : ''))
 const saving = ref(false)
 const showModal = ref(false)
 const editingUser = ref(null)
@@ -367,15 +371,15 @@ const adminCount = computed(() => users.value.filter(u => u.isAdmin).length)
 function validate(field) {
   const rules = {
     username: [
-      { required: !editingUser.value, message: '用户名不能为空' },
-      { minLength: 3, message: '用户名至少3个字符' }
+      { required: !editingUser.value, message: 'admin.userView.usernameRequired' },
+      { minLength: 3, message: 'admin.userView.usernameMinLength' }
     ],
     password: [
-      { required: !editingUser.value, message: '密码不能为空' },
-      { minLength: 8, message: '密码至少8个字符，需含大小写字母和数字' }
+      { required: !editingUser.value, message: 'admin.userView.passwordRequired' },
+      { minLength: 8, message: 'admin.userView.passwordMinLength' }
     ],
-    name: [{ required: true, message: '姓名不能为空' }],
-    roleId: [{ required: true, message: '请选择角色' }],
+    name: [{ required: true, message: 'admin.userView.nameRequired' }],
+    roleId: [{ required: true, message: 'admin.selectRole' }],
   }
   const fieldRules = rules[field]
   if (!fieldRules) return ''
@@ -425,7 +429,8 @@ function checkPasswordStrength() {
 
 async function loadData() {
   loading.value = true
-  error.value = ''
+  errorKey.value = ''
+  serverError.value = ''
   try {
     const [usersRes, rolesRes, deptsRes] = await Promise.all([
       api.get('/admin/users'),
@@ -436,8 +441,9 @@ async function loadData() {
     roles.value = rolesRes.data.data
     departments.value = deptsRes.data.data || []
   } catch (e) {
-    error.value = e.response?.data?.message || '加载用户数据失败'
-    toast.error('加载用户数据失败')
+    serverError.value = e.response?.data?.message || ''
+    errorKey.value = 'admin.userView.loadFailed'
+    toast.error(t('admin.userView.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -486,15 +492,15 @@ async function handleSave() {
       }
       if (form.password) updates.password = form.password
       await api.put(`/admin/users/${editingUser.value.id}`, updates)
-      toast.success('用户更新成功')
+      toast.success(t('admin.userView.updated'))
     } else {
       await api.post('/admin/users', { ...form, roleIds: extraRoleIds })
-      toast.success('用户创建成功')
+      toast.success(t('admin.userView.created'))
     }
     closeModal()
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '保存失败')
+    toast.error(e.response?.data?.message || t('admin.userView.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -502,22 +508,23 @@ async function handleSave() {
 
 // ─── Delete ───────────────────────────────
 
-const deleteMsg = ref('')
+const deleteMsg = computed(() => deletingUser.value
+  ? t('admin.userView.deleteConfirm', { name: deletingUser.value.name, username: deletingUser.value.username })
+  : '')
 
 function handleDelete(user) {
   deletingUser.value = user
-  deleteMsg.value = `确定要删除用户 "${user.name}" (${user.username}) 吗？此操作不可撤销。`
   showDeleteConfirm.value = true
 }
 
 async function confirmDelete() {
   try {
     await api.delete(`/admin/users/${deletingUser.value.id}`)
-    toast.success(`用户 "${deletingUser.value.name}" 已删除`)
+    toast.success(t('admin.userView.deleted', { name: deletingUser.value.name }))
     showDeleteConfirm.value = false
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '删除失败')
+    toast.error(e.response?.data?.message || t('admin.userView.deleteFailed'))
   }
 }
 
@@ -533,11 +540,11 @@ async function confirmToggleStatus() {
   const newStatus = user.status === 1 ? 0 : 1
   try {
     await api.put(`/admin/users/${user.id}`, { status: newStatus })
-    toast.success(newStatus === 1 ? '用户已启用' : '用户已禁用')
+    toast.success(newStatus === 1 ? t('admin.userView.enabled') : t('admin.userView.disabled'))
     showToggleConfirm.value = false
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '操作失败')
+    toast.error(e.response?.data?.message || t('admin.userView.actionFailed'))
   }
 }
 
@@ -565,11 +572,11 @@ async function confirmDecommission() {
     await api.post(`/admin/users/${decommissionUser.value.id}/decommission`, {
       successorId: successorID.value
     })
-    toast.success(`已完成离职回收，数据已转移给接手人`)
+    toast.success(t('admin.userView.decommissioned'))
     showDecommissionModal.value = false
     await loadData()
   } catch (e) {
-    toast.error(e.response?.data?.message || '离职回收失败')
+    toast.error(e.response?.data?.message || t('admin.userView.decommissionFailed'))
   } finally {
     decommissioning.value = false
   }

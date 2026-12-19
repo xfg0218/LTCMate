@@ -15,7 +15,7 @@ import (
 
 func marketingBugHandler(t *testing.T) (*Handler, *gorm.DB) {
 	t.Helper()
-	db := testdb.Open(t, &model.SupportTicket{}, &model.User{}, &model.Notification{}, &model.NotificationPreference{}, &model.Customer{}, &model.CustomerContact{}, &model.CustomerFollowUpRecord{}, &model.Lead{}, &model.MAConfig{}, &model.LeadScoreRule{}, &model.LeadScoreHistory{}, &model.LeadBehavior{}, &model.NurtureFlow{}, &model.NurtureExecution{}, &model.Opportunity{}, &model.Contract{}, &model.RenewalOpportunity{}, &model.ActionTask{}, &model.EdmCampaign{}, &model.Unsubscribe{}, &model.MessageChannel{}, &model.MessageDelivery{})
+	db := testdb.Open(t, &model.SupportTicket{}, &model.User{}, &model.Notification{}, &model.NotificationPreference{}, &model.Todo{}, &model.Customer{}, &model.CustomerContact{}, &model.CustomerFollowUpRecord{}, &model.Lead{}, &model.MAConfig{}, &model.LeadScoreRule{}, &model.LeadScoreHistory{}, &model.LeadBehavior{}, &model.NurtureFlow{}, &model.NurtureExecution{}, &model.Opportunity{}, &model.Contract{}, &model.RenewalOpportunity{}, &model.ActionTask{}, &model.EdmCampaign{}, &model.Unsubscribe{}, &model.MessageChannel{}, &model.MessageDelivery{})
 	return &Handler{repo: (&repository.Repository{}).WithTx(db)}, db
 }
 

@@ -13,7 +13,7 @@
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
@@ -50,7 +50,7 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.sales.myOpportunities') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">查看全部 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
@@ -67,9 +67,9 @@
                         <div class="opp-card-customer">{{ opp.customerName }}</div>
                       </div>
                       <div v-if="getOppsByStage(stage.key).length > 3" class="opp-more">
-                        +{{ getOppsByStage(stage.key).length - 3 }} 更多
+                        {{ $t('workbench.sales.moreCount', { n: getOppsByStage(stage.key).length - 3 }) }}
                       </div>
-                      <div v-if="!getOppsByStage(stage.key).length" class="opp-empty">暂无</div>
+                      <div v-if="!getOppsByStage(stage.key).length" class="opp-empty">{{ $t('workbench.sales.stageEmpty') }}</div>
                     </div>
                   </div>
                 </div>
@@ -81,18 +81,18 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.sales.topDeals') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">查看全部 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th>商机名称</th>
-                      <th>客户</th>
-                      <th>金额</th>
-                      <th>阶段</th>
-                      <th>赢率</th>
+                      <th>{{ $t('workbench.presales.colOppName') }}</th>
+                      <th>{{ $t('workbench.presales.colCustomer') }}</th>
+                      <th>{{ $t('workbench.presales.colAmount') }}</th>
+                      <th>{{ $t('workbench.presales.colStage') }}</th>
+                      <th>{{ $t('workbench.winRate') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -173,7 +173,7 @@
                   <span class="todo-text">{{ fu.content }}</span>
                   <span class="todo-due">{{ fu.time }}</span>
                 </div>
-                <div v-if="!todayFollowUps.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">今日暂无跟进</div>
+                <div v-if="!todayFollowUps.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">{{ $t('workbench.sales.noFollowUpsToday') }}</div>
               </div>
             </div>
           </div>
@@ -210,22 +210,24 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const dataStore = useDataStore()
 const toast = useToast()
 const loading = ref(true)
 
-const oppStages = [
-  { key: 'discovery', name: '发现' },
-  { key: 'qualification', name: '确认' },
-  { key: 'proposal', name: '方案' },
-  { key: 'negotiation', name: '谈判' },
-  { key: 'closed_won', name: '赢单' },
-]
+const oppStages = computed(() => [
+  { key: 'discovery', name: t('opportunity.stage_discovery') },
+  { key: 'qualification', name: t('opportunity.stage_qualification') },
+  { key: 'proposal', name: t('opportunity.stage_proposal') },
+  { key: 'negotiation', name: t('opportunity.stage_negotiation') },
+  { key: 'closed_won', name: t('opportunity.stage_closed_won') },
+])
 
 const activeOppCount = computed(() => dataStore.opportunities.filter(o => !['closed_won', 'closed_lost'].includes(o.stage)).length)
 const monthlyTarget = 10000000
@@ -258,7 +260,7 @@ const topDeals = computed(() => {
     .slice(0, 5)
     .map(o => ({
       ...o,
-      stageName: oppStages.find(s => s.key === o.stage)?.name || o.stage,
+      stageName: oppStages.value.find(s => s.key === o.stage)?.name || o.stage,
       probability: o.probability || 50
     }))
 })
@@ -288,16 +290,20 @@ const onboardingDone = computed(() => onboardingSteps.value.filter(s => s.done).
 
 onMounted(async () => {
   try {
-    await dataStore.fetchAll()
+    await dataStore.ensure(['activities', 'approvals', 'contracts', 'customers', 'opportunities'])
   } catch (e) {
-    toast.error('加载数据失败')
+    toast.error(t('common.loadFailed'))
   } finally {
     loading.value = false
   }
 })
 
 function formatAmount(val) {
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) {
+    return String(locale.value).startsWith('zh')
+      ? (val / 10000).toFixed(1) + t('workbench.exec.unitWan')
+      : (val / 1000).toFixed(0) + 'K'
+  }
   return Math.round(val).toLocaleString()
 }
 </script>

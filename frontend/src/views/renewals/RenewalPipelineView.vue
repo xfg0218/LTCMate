@@ -2,27 +2,27 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">续约 & 增购 Pipeline</h1>
-        <p class="page-subtitle">看板视图 · 续约漏斗与增购管线全景</p>
+        <h1 class="page-title">{{ tr('renewalPipeline.dashboardTitle') }}</h1>
+        <p class="page-subtitle">{{ tr('renewalPipeline.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.push('/renewals')">返回列表</button>
+        <button class="btn btn-outline" @click="$router.push('/renewals')">{{ tr('renewalPipeline.backToList') }}</button>
       </div>
     </div>
 
     <!-- 统计栏 -->
     <div class="pipeline-stats">
       <div class="stat-card">
-        <div class="stat-label">Pipeline 总额</div>
-        <div class="stat-value">¥{{ totalPipeline.toLocaleString() }}</div>
+        <div class="stat-label">{{ tr('renewalPipeline.total') }}</div>
+        <div class="stat-value">{{ formatAmount(totalPipeline) }}</div>
       </div>
       <div class="stat-card accent">
-        <div class="stat-label">续约赢率</div>
-        <div class="stat-value">{{ renewalWinRate }}%</div>
+        <div class="stat-label">{{ tr('renewalPipeline.renewalWinRate') }}</div>
+        <div class="stat-value">{{ tr('renewalPipeline.percentage', { value: renewalWinRate }) }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">平均周期</div>
-        <div class="stat-value">{{ avgDealCycle || '-' }} 天</div>
+        <div class="stat-label">{{ tr('renewalPipeline.avgCycle') }}</div>
+        <div class="stat-value">{{ tr('renewalPipeline.days', { count: avgDealCycle || '-' }) }}</div>
       </div>
       <div class="stat-card" v-for="s in statusCounts" :key="s.key">
         <div class="stat-label">{{ s.label }}</div>
@@ -30,11 +30,11 @@
       </div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ tr('common.loading') }}</div>
 
     <template v-else>
       <!-- 续约 Pipeline 漏斗 -->
-      <div class="section-header">续约 Pipeline</div>
+      <div class="section-header">{{ tr('renewalPipeline.renewals') }}</div>
       <div class="pipeline-grid renewal-grid">
         <div v-for="col in renewalColumns" :key="col.key" class="pipeline-column">
           <div class="pipeline-col-header">
@@ -48,29 +48,29 @@
                 <span class="badge" :class="healthBadge(item.healthScore)">{{ item.healthScore ?? '-' }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">到期日</span>
+                <span class="card-label">{{ tr('renewalPipeline.expiryDate') }}</span>
                 <span>{{ item.expiryDate || '-' }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">金额</span>
-                <span class="card-amount">¥{{ (item.proposedAmount || item.currentAmount || 0).toLocaleString() }}</span>
+                <span class="card-label">{{ tr('renewalPipeline.amount') }}</span>
+                <span class="card-amount">{{ formatAmount(item.proposedAmount || item.currentAmount || 0) }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">负责人</span>
+                <span class="card-label">{{ tr('renewalPipeline.owner') }}</span>
                 <span>{{ item.ownerName || '-' }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">赢率</span>
-                <span class="badge" :class="probBadge(item.winProbability)">{{ item.winProbability ?? 0 }}%</span>
+                <span class="card-label">{{ tr('renewalPipeline.winRate') }}</span>
+                <span class="badge" :class="probBadge(item.winProbability)">{{ tr('renewalPipeline.percentage', { value: item.winProbability ?? 0 }) }}</span>
               </div>
             </div>
-            <div v-if="!getColumnItems(renewals, col.key).length" class="pipeline-empty">暂无</div>
+            <div v-if="!getColumnItems(renewals, col.key).length" class="pipeline-empty">{{ tr('renewalPipeline.empty') }}</div>
           </div>
         </div>
       </div>
 
       <!-- 增购 Pipeline -->
-      <div class="section-header" style="margin-top:24px">增购 Pipeline</div>
+      <div class="section-header" style="margin-top:24px">{{ tr('renewalPipeline.upsells') }}</div>
       <div class="pipeline-grid upsell-grid">
         <div v-for="col in upsellColumns" :key="col.key" class="pipeline-column">
           <div class="pipeline-col-header">
@@ -84,15 +84,15 @@
                 <span class="badge" :class="upsellStatusBadge(item.status)">{{ upsellStatusLabel(item.status) }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">类型</span>
+                <span class="card-label">{{ tr('renewalPipeline.type') }}</span>
                 <span>{{ upsellTypeLabel(item.upsellType) }}</span>
               </div>
               <div class="card-row">
-                <span class="card-label">预估金额</span>
-                <span class="card-amount">¥{{ (item.estimatedAmount || 0).toLocaleString() }}</span>
+                <span class="card-label">{{ tr('renewalPipeline.estimatedAmount') }}</span>
+                <span class="card-amount">{{ formatAmount(item.estimatedAmount || 0) }}</span>
               </div>
             </div>
-            <div v-if="!getColumnItems(upsells, col.key).length" class="pipeline-empty">暂无</div>
+            <div v-if="!getColumnItems(upsells, col.key).length" class="pipeline-empty">{{ tr('renewalPipeline.empty') }}</div>
           </div>
         </div>
       </div>
@@ -102,21 +102,27 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 
+const { t: tr, locale } = useI18n()
 const loading = ref(false)
 const renewals = ref([])
 const upsells = ref([])
 
-const renewalColumns = [
-  { key: 'identified', label: '已识别' }, { key: 'contacted', label: '已联系' },
-  { key: 'quoted', label: '已报价' }, { key: 'negotiating', label: '谈判中' },
-  { key: 'terminal', label: '赢单/丢单' },
-]
-const upsellColumns = [
-  { key: 'identified', label: '已识别' }, { key: 'quoted', label: '已报价' },
-  { key: 'negotiating', label: '谈判中' }, { key: 'won', label: '赢单' },
-]
+const renewalColumns = computed(() => [
+  { key: 'identified', label: tr('renewalPipeline.status.identified') }, { key: 'contacted', label: tr('renewalPipeline.status.contacted') },
+  { key: 'quoted', label: tr('renewalPipeline.status.quoted') }, { key: 'negotiating', label: tr('renewalPipeline.status.negotiating') },
+  { key: 'terminal', label: tr('renewalPipeline.terminal') },
+])
+const upsellColumns = computed(() => [
+  { key: 'identified', label: tr('renewalPipeline.status.identified') }, { key: 'quoted', label: tr('renewalPipeline.status.quoted') },
+  { key: 'negotiating', label: tr('renewalPipeline.status.negotiating') }, { key: 'won', label: tr('renewalPipeline.status.won') },
+])
+
+function formatAmount(value) {
+  return tr('renewalPipeline.currencyAmount', { value: value.toLocaleString(locale.value) })
+}
 
 function getColumnItems(list, key) {
   if (key === 'terminal') return list.filter(i => i.status === 'won' || i.status === 'lost')
@@ -138,7 +144,7 @@ const avgDealCycle = computed(() => {
   return cycles.length ? Math.round(cycles.reduce((a, b) => a + b, 0) / cycles.length) : null
 })
 const statusCounts = computed(() => {
-  const labels = { identified: '已识别', contacted: '已联系', quoted: '已报价', negotiating: '谈判中', won: '赢单', lost: '丢单' }
+  const labels = { identified: tr('renewalPipeline.status.identified'), contacted: tr('renewalPipeline.status.contacted'), quoted: tr('renewalPipeline.status.quoted'), negotiating: tr('renewalPipeline.status.negotiating'), won: tr('renewalPipeline.status.won'), lost: tr('renewalPipeline.status.lost') }
   return Object.entries(labels).map(([key, label]) => ({ key, label, count: renewals.value.filter(r => r.status === key).length }))
 })
 
@@ -149,9 +155,9 @@ function healthBadge(score) {
   return 'badge-danger'
 }
 function probBadge(p) { return p >= 70 ? 'badge-success' : p >= 40 ? 'badge-warning' : 'badge-danger' }
-function upsellStatusLabel(s) { return { identified: '已识别', contacted: '已联系', quoted: '已报价', negotiating: '谈判中', won: '赢单', lost: '丢单' }[s] || s }
+function upsellStatusLabel(s) { return { identified: tr('renewalPipeline.status.identified'), contacted: tr('renewalPipeline.status.contacted'), quoted: tr('renewalPipeline.status.quoted'), negotiating: tr('renewalPipeline.status.negotiating'), won: tr('renewalPipeline.status.won'), lost: tr('renewalPipeline.status.lost') }[s] || s }
 function upsellStatusBadge(s) { return { identified: 'badge-default', contacted: 'badge-info', quoted: 'badge-warning', negotiating: 'badge-warning', won: 'badge-success', lost: 'badge-danger' }[s] || 'badge-default' }
-function upsellTypeLabel(t) { return { license: 'License 增购', module: '模块追加', capacity: '容量扩容', user: '用户数增加', other: '其他' }[t] || t || '-' }
+function upsellTypeLabel(t) { return { license: tr('renewalPipeline.upsellTypes.license'), module: tr('renewalPipeline.upsellTypes.module'), capacity: tr('renewalPipeline.upsellTypes.capacity'), user: tr('renewalPipeline.upsellTypes.user'), other: tr('renewalPipeline.upsellTypes.other') }[t] || t || '-' }
 
 onMounted(async () => {
   loading.value = true

@@ -6,7 +6,7 @@
         <p class="page-subtitle">{{ $t('admin.auditSubtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="fetchLogs">刷新</button>
+        <button class="btn btn-outline" @click="fetchLogs">{{ $t('common.refresh') }}</button>
         <button class="btn btn-outline" @click="exportCSV">{{ $t('admin.auditExportCSV') }}</button>
       </div>
     </div>
@@ -25,10 +25,10 @@
       </div>
       <select class="form-select" v-model="filterAction" @change="fetchLogs">
         <option value="">{{ $t('admin.auditAllActions') }}</option>
-        <option value="create">create</option>
-        <option value="update">update</option>
-        <option value="delete">delete</option>
-        <option value="login">login</option>
+        <option value="create">{{ $t('admin.auditView.actions.create') }}</option>
+        <option value="update">{{ $t('admin.auditView.actions.update') }}</option>
+        <option value="delete">{{ $t('admin.auditView.actions.delete') }}</option>
+        <option value="login">{{ $t('admin.auditView.actions.login') }}</option>
       </select>
       <select class="form-select" v-model="filterMethod" @change="fetchLogs">
         <option value="">{{ $t('admin.auditAllMethods') }}</option>
@@ -57,15 +57,15 @@
           <thead>
             <tr>
               <th style="width:50px">#</th>
-              <th style="width:100px">操作用户</th>
-              <th style="width:80px">动作</th>
-              <th style="width:70px">方法</th>
-              <th>路径</th>
-              <th style="width:100px">资源</th>
-              <th style="width:100px">资源ID</th>
-              <th style="width:60px">状态</th>
+              <th style="width:100px">{{ $t('admin.auditView.operator') }}</th>
+              <th style="width:80px">{{ $t('admin.auditAction') }}</th>
+              <th style="width:70px">{{ $t('admin.auditMethod') }}</th>
+              <th>{{ $t('admin.auditView.path') }}</th>
+              <th style="width:100px">{{ $t('admin.auditView.resource') }}</th>
+              <th style="width:100px">{{ $t('admin.auditView.resourceId') }}</th>
+              <th style="width:60px">{{ $t('admin.auditStatus') }}</th>
               <th style="width:120px">IP</th>
-              <th style="width:160px">时间</th>
+              <th style="width:160px">{{ $t('admin.auditView.time') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -78,7 +78,7 @@
               <td class="text-muted">{{ (page - 1) * pageSize + idx + 1 }}</td>
               <td>{{ log.username || log.userId }}</td>
               <td>
-                <span class="action-badge" :class="`action-${log.action}`">{{ log.action }}</span>
+                <span class="action-badge" :class="`action-${log.action}`">{{ actionLabel(log.action) }}</span>
               </td>
               <td>
                 <span class="method-badge" :class="`method-${log.method.toLowerCase()}`">{{ log.method }}</span>
@@ -101,9 +101,9 @@
       <div class="audit-footer">
         <span class="text-muted">{{ $t('admin.auditRecords', { total }) }}</span>
         <div class="pagination">
-          <button class="btn btn-sm btn-outline" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
-          <span class="page-info">第 {{ page }} 页 / {{ totalPages }} 页</span>
-          <button class="btn btn-sm btn-outline" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
+          <button class="btn btn-sm btn-outline" :disabled="page <= 1" @click="changePage(page - 1)">{{ $t('admin.auditView.previous') }}</button>
+          <span class="page-info">{{ $t('admin.auditView.pageInfo', { page, total: totalPages }) }}</span>
+          <button class="btn btn-sm btn-outline" :disabled="page >= totalPages" @click="changePage(page + 1)">{{ $t('admin.auditView.next') }}</button>
         </div>
       </div>
     </template>
@@ -112,18 +112,22 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDataStore } from '@/stores/data'
 import { useAppStore } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ErrorDisplay from '@/components/common/ErrorDisplay.vue'
 
+const { t, te, locale } = useI18n()
 const dataStore = useDataStore()
 const appStore = useAppStore()
 const toast = useToast()
 
 const loading = ref(true)
-const error = ref(null)
+const errorKey = ref('')
+const serverError = ref('')
+const error = computed(() => serverError.value || (errorKey.value ? t(errorKey.value) : ''))
 const logs = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -156,7 +160,8 @@ function debouncedFetch() {
 
 async function fetchLogs() {
   loading.value = true
-  error.value = null
+  errorKey.value = ''
+  serverError.value = ''
   try {
     const params = {
       limit: pageSize,
@@ -173,7 +178,8 @@ async function fetchLogs() {
     logs.value = data.list || []
     total.value = data.total || 0
   } catch (e) {
-    error.value = e.response?.data?.message || '加载审计日志失败'
+    serverError.value = e.response?.data?.message || ''
+    errorKey.value = 'admin.auditView.loadFailed'
   } finally {
     loading.value = false
   }
@@ -195,10 +201,15 @@ function changePage(p) {
   fetchLogs()
 }
 
-function formatTime(t) {
-  if (!t) return '-'
-  const d = new Date(t)
-  return d.toLocaleString('zh-CN', {
+function actionLabel(action) {
+  const key = `admin.auditView.actions.${action}`
+  return te(key) ? t(key) : action
+}
+
+function formatTime(value) {
+  if (!value) return '-'
+  const d = new Date(value)
+  return d.toLocaleString(locale.value, {
     month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit'
   })
@@ -207,7 +218,7 @@ function formatTime(t) {
 // 导出走后端端点：CSV 携带水印 ID，且每次导出记录 export 审计（设计文档 §六 增量3）
 async function exportCSV() {
   if (total.value === 0) {
-    toast.error('没有数据可导出')
+    toast.error(t('admin.auditView.noExportData'))
     return
   }
   const params = new URLSearchParams()
@@ -222,7 +233,7 @@ async function exportCSV() {
       headers: { Authorization: `Bearer ${appStore.token}` }
     })
     if (!resp.ok) {
-      toast.error('导出失败')
+      toast.error(t('admin.auditView.exportFailed'))
       return
     }
     const blob = await resp.blob()
@@ -231,9 +242,9 @@ async function exportCSV() {
     link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
     link.click()
     URL.revokeObjectURL(link.href)
-    toast.success('CSV导出成功（含水印，已记录导出审计）')
+    toast.success(t('admin.auditView.exportSuccess'))
   } catch (e) {
-    toast.error('导出失败')
+    toast.error(t('admin.auditView.exportFailed'))
   }
 }
 

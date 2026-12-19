@@ -7,13 +7,13 @@
       </div>
       <div class="page-actions">
         <button class="btn btn-outline" @click="generateReport">{{ $t('workbench.pm.generateReport') }}</button>
-        <button class="btn btn-primary" @click="$router.push('/projects')">查看项目</button>
+        <button class="btn btn-primary" @click="$router.push('/projects')">{{ $t('workbench.pm.viewProjects') }}</button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
@@ -22,12 +22,12 @@
         <div class="stat-card">
           <div class="stat-label">{{ $t('workbench.pm.myProjects') }}</div>
           <div class="stat-value">{{ myProjects.length }}</div>
-          <div class="stat-change up">{{ activeProjects.length }} 进行中</div>
+          <div class="stat-change up">{{ $t('workbench.pm.inProgressCount', { n: activeProjects.length }) }}</div>
         </div>
         <div class="stat-card accent">
           <div class="stat-label">{{ $t('workbench.pm.projectHealth') }}</div>
           <div class="stat-value">{{ healthyProjects.length }}/{{ myProjects.length }}</div>
-          <div class="stat-change" :class="healthRate >= 80 ? 'up' : 'down'">{{ healthRate }}% 健康</div>
+          <div class="stat-change" :class="healthRate >= 80 ? 'up' : 'down'">{{ $t('workbench.pm.healthRatePct', { n: healthRate }) }}</div>
         </div>
         <div class="stat-card info">
           <div class="stat-label">{{ $t('workbench.pm.overdueTasks') }}</div>
@@ -37,7 +37,7 @@
         <div class="stat-card danger">
           <div class="stat-label">{{ $t('workbench.pm.weeklyMilestones') }}</div>
           <div class="stat-value">{{ weeklyMilestones.length }}</div>
-          <div class="stat-change down">本周到期</div>
+          <div class="stat-change down">{{ $t('workbench.pm.dueThisWeek') }}</div>
         </div>
       </div>
 
@@ -48,7 +48,7 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.pm.projectHealth') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/projects')">查看全部 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/projects')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
@@ -70,7 +70,7 @@
                     </div>
                   </div>
                   <div v-if="!myProjects.length" style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text-tertiary)">
-                    暂无项目
+                    {{ $t('workbench.pm.noProjects') }}
                   </div>
                 </div>
               </div>
@@ -81,18 +81,18 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.pm.overdueTasks') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/projects')">查看全部 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/projects')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th>任务名称</th>
-                      <th>所属项目</th>
-                      <th>负责人</th>
-                      <th>逾期天数</th>
-                      <th>操作</th>
+                      <th>{{ $t('workbench.pm.colTaskName') }}</th>
+                      <th>{{ $t('workbench.pm.colProject') }}</th>
+                      <th>{{ $t('workbench.pm.colAssignee') }}</th>
+                      <th>{{ $t('workbench.pm.colOverdueDays') }}</th>
+                      <th>{{ $t('common.actions') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -100,15 +100,15 @@
                       <td class="table-link" @click="$router.push(`/projects/${task.projectId}`)">{{ task.name }}</td>
                       <td>{{ task.projectName }}</td>
                       <td>{{ task.assigneeName }}</td>
-                      <td><span class="badge badge-danger">{{ task.overdueDays }}天</span></td>
+                      <td><span class="badge badge-danger">{{ $t('workbench.pm.daysCount', { n: task.overdueDays }) }}</span></td>
                       <td>
-                        <button class="btn btn-sm btn-outline" @click="$router.push(`/projects/${task.projectId}`)">催办</button>
+                        <button class="btn btn-sm btn-outline" @click="$router.push(`/projects/${task.projectId}`)">{{ $t('workbench.pm.remind') }}</button>
                       </td>
                     </tr>
                   </tbody>
                 </table>
                 <div v-if="!overdueTasks.length" style="padding:40px;text-align:center;color:var(--text-tertiary)">
-                  暂无逾期任务 🎉
+                  {{ $t('workbench.pm.noOverdueTasks') }}
                 </div>
               </div>
             </div>
@@ -134,7 +134,7 @@
                   <div class="milestone-status" :class="m.status">{{ m.statusText }}</div>
                 </div>
                 <div v-if="!weeklyMilestones.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">
-                  本周暂无里程碑
+                  {{ $t('workbench.pm.noMilestones') }}
                 </div>
               </div>
             </div>
@@ -143,25 +143,25 @@
           <!-- Quick Actions -->
           <div class="card" style="margin-top: var(--sp-4)">
             <div class="card-header">
-              <h3>快捷操作</h3>
+              <h3>{{ $t('workbench.admin.quickActions') }}</h3>
             </div>
             <div class="card-body">
               <div class="quick-actions">
                 <button class="quick-action-btn" @click="$router.push('/projects')">
                   <span>📊</span>
-                  <span>项目看板</span>
+                  <span>{{ $t('workbench.pm.projectBoard') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/reports')">
                   <span>📝</span>
-                  <span>周报管理</span>
+                  <span>{{ $t('workbench.pm.reportMgmt') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/resources')">
                   <span>👥</span>
-                  <span>资源管理</span>
+                  <span>{{ $t('workbench.pm.resourceMgmt') }}</span>
                 </button>
                 <button class="quick-action-btn" @click="$router.push('/risks')">
                   <span>⚠️</span>
-                  <span>风险管理</span>
+                  <span>{{ $t('workbench.pm.riskMgmt') }}</span>
                 </button>
               </div>
             </div>
@@ -174,10 +174,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const appStore = useAppStore()
 const dataStore = useDataStore()
 const toast = useToast()
@@ -187,7 +189,7 @@ const myProjects = computed(() => {
   return dataStore.projects.map(p => ({
     ...p,
     healthStatus: p.healthScore >= 80 ? 'healthy' : p.healthScore >= 60 ? 'warning' : 'danger',
-    healthText: p.healthScore >= 80 ? '健康' : p.healthScore >= 60 ? '预警' : '风险',
+    healthText: p.healthScore >= 80 ? t('workbench.pm.healthGood') : p.healthScore >= 60 ? t('workbench.pm.healthWarn') : t('workbench.pm.healthRisk'),
     progress: p.progress || 0
   }))
 })
@@ -197,13 +199,13 @@ const healthRate = computed(() => myProjects.value.length ? Math.round(healthyPr
 
 const overdueTasks = computed(() => {
   return dataStore.todos
-    .filter(t => t.overdue && !t.done)
+    .filter(todo => todo.overdue && !todo.done)
     .slice(0, 5)
-    .map(t => ({
-      ...t,
-      projectName: t.projectName || '未知项目',
-      assigneeName: t.assigneeName || '未分配',
-      overdueDays: Math.ceil((new Date() - new Date(t.due)) / (1000 * 60 * 60 * 24))
+    .map(todo => ({
+      ...todo,
+      projectName: todo.projectName || t('workbench.pm.unknownProject'),
+      assigneeName: todo.assigneeName || t('workbench.pm.unassigned'),
+      overdueDays: Math.ceil((new Date() - new Date(todo.due)) / (1000 * 60 * 60 * 24))
     }))
 })
 
@@ -217,22 +219,25 @@ const weeklyMilestones = computed(() => {
     .map(m => ({
       ...m,
       status: new Date(m.date) < now ? 'overdue' : 'pending',
-      statusText: new Date(m.date) < now ? '已逾期' : '待完成'
+      statusText: new Date(m.date) < now ? t('workbench.pm.statusOverdue') : t('workbench.pm.statusPending')
     }))
 })
 
 onMounted(async () => {
   try {
-    await dataStore.fetchAll()
+    await Promise.all([
+      dataStore.ensure(['todos']),
+      dataStore.fetchProjects()
+    ])
   } catch (e) {
-    toast.error('加载数据失败')
+    toast.error(t('common.loadFailed'))
   } finally {
     loading.value = false
   }
 })
 
 function generateReport() {
-  toast.success('周报生成中，请稍候...')
+  toast.success(t('workbench.pm.reportGenerating'))
   // In real implementation, this would call an API to generate the report
 }
 </script>

@@ -15,8 +15,8 @@
           <span class="cap-status" :class="cap.status">{{ cap.status === 'active' ? $t('ai.statusActive') : $t('ai.statusInactive') }}</span>
         </div>
         <div class="cap-stats" v-if="cap.stats">
-          <span>{{ cap.stats.calls }} 次调用</span>
-          <span>{{ cap.stats.successRate }}% 成功率</span>
+          <span>{{ $t('ai.capabilityView.calls', { count: cap.stats.calls }) }}</span>
+          <span>{{ $t('ai.capabilityView.successRate', { rate: cap.stats.successRate }) }}</span>
         </div>
       </div>
     </div>
@@ -27,7 +27,7 @@
       <div class="filter-bar">
         <select v-model="taskFilter.type" @change="fetchTasks">
           <option value="">{{ $t('ai.taskType') }}</option>
-          <option v-for="t in taskTypes" :key="t" :value="t">{{ t }}</option>
+          <option v-for="type in taskTypes" :key="type" :value="type">{{ $t('ai.capabilityView.taskTypes.' + type) }}</option>
         </select>
         <select v-model="taskFilter.status" @change="fetchTasks">
           <option value="">{{ $t('ai.taskStatus') }}</option>
@@ -50,12 +50,12 @@
         </thead>
         <tbody>
           <tr v-for="task in aiTasks" :key="task.id">
-            <td><span class="badge">{{ task.taskType }}</span></td>
+            <td><span class="badge">{{ taskTypes.includes(task.taskType) ? $t('ai.capabilityView.taskTypes.' + task.taskType) : task.taskType }}</span></td>
             <td>{{ task.title }}</td>
             <td>{{ task.provider }} / {{ task.model }}</td>
             <td>{{ task.tokensUsed }}</td>
-            <td>{{ task.durationMs }}ms</td>
-            <td><span class="status-badge" :class="task.status">{{ task.status }}</span></td>
+            <td>{{ $t('ai.capabilityView.durationMs', { duration: task.durationMs }) }}</td>
+            <td><span class="status-badge" :class="task.status">{{ taskStatusKeys[task.status] ? $t(taskStatusKeys[task.status]) : task.status }}</span></td>
             <td>{{ task.createdAt }}</td>
           </tr>
         </tbody>
@@ -79,7 +79,7 @@
           <div class="stat-label">{{ $t('ai.tokensUsed') }}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value">{{ avgDuration }}ms</div>
+          <div class="stat-value">{{ $t('ai.capabilityView.durationMs', { duration: avgDuration }) }}</div>
           <div class="stat-label">{{ $t('ai.avgDuration') }}</div>
         </div>
       </div>
@@ -109,6 +109,7 @@ const capabilities = ref([
 
 // 任务类型列表
 const taskTypes = ['bid_gen', 'report_gen', 'contract_review', 'risk_predict', 'scheduling', 'ticket_classify', 'knowledge_qa', 'lead_scoring', 'nurture_content', 'collection_script', 'bad_debt_predict', 'churn_predict', 'clv_predict', 'case_gen', 'order_check', 'impact_analysis', 'tax_validate']
+const taskStatusKeys = { pending: 'ai.pending', processing: 'ai.processing', completed: 'ai.completed', failed: 'ai.failed' }
 
 // 统计计算属性
 const totalCalls = computed(() => aiTasks.value.length)

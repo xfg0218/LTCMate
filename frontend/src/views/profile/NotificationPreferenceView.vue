@@ -152,9 +152,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useToast } from '@/composables/useToast'
 
+const { t } = useI18n()
 const toast = useToast()
 const loading = ref(true)
 const pref = ref({
@@ -187,9 +189,9 @@ async function load() {
 async function save() {
   try {
     await api.put('/notification-preference', pref.value)
-    toast.success('偏好已保存')
+    toast.success(t('notifPref.view.saved'))
   } catch (e) {
-    toast.error('保存失败')
+    toast.error(t('notifPref.view.saveFailed'))
   }
 }
 

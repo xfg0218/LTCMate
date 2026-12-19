@@ -2,71 +2,71 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <router-link to="/orders" class="back-link">← 返回订单列表</router-link>
+        <router-link to="/orders" class="back-link">← {{ $t('order.backToOrders') }}</router-link>
         <h1 class="page-title" v-if="order">{{ order.orderNumber }}</h1>
       </div>
       <div v-if="order" style="display:flex;gap:8px">
-        <button v-if="order.status === 'draft'" class="btn btn-primary" @click="submitApproval">提交审批</button>
-        <button v-if="order.status === 'delivered' || order.status === 'shipping'" class="btn btn-primary" @click="signoff">签收确认</button>
+        <button v-if="order.status === 'draft'" class="btn btn-primary" @click="submitApproval">{{ $t('order.submitApproval') }}</button>
+        <button v-if="order.status === 'delivered' || order.status === 'shipping'" class="btn btn-primary" @click="signoff">{{ $t('order.signoffConfirmBtn') }}</button>
       </div>
     </div>
 
-    <div v-if="!order" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="!order" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ $t('common.loading') }}</div>
 
     <template v-if="order">
       <div class="contract-summary">
-        <div class="stat-card"><div class="stat-label">订单金额</div><div class="stat-value">¥{{ (order.totalAmount || 0).toLocaleString() }}</div></div>
-        <div class="stat-card accent"><div class="stat-label">折后金额</div><div class="stat-value">¥{{ (order.finalAmount || 0).toLocaleString() }}</div></div>
-        <div class="stat-card info"><div class="stat-label">状态</div><div class="stat-value" style="font-size:16px">{{ statusLabel(order.status) }}</div></div>
-        <div class="stat-card"><div class="stat-label">类型</div><div class="stat-value" style="font-size:16px">{{ typeLabel(order.orderType) }}</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('order.orderAmount') }}</div><div class="stat-value">¥{{ (order.totalAmount || 0).toLocaleString() }}</div></div>
+        <div class="stat-card accent"><div class="stat-label">{{ $t('order.discountedAmount') }}</div><div class="stat-value">¥{{ (order.finalAmount || 0).toLocaleString() }}</div></div>
+        <div class="stat-card info"><div class="stat-label">{{ $t('order.status') }}</div><div class="stat-value" style="font-size:16px">{{ statusLabel(order.status) }}</div></div>
+        <div class="stat-card"><div class="stat-label">{{ $t('order.type') }}</div><div class="stat-value" style="font-size:16px">{{ typeLabel(order.orderType) }}</div></div>
       </div>
 
       <div class="detail-grid" style="margin-bottom:16px">
-        <div class="detail-item"><span class="detail-label">关联合同</span>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.relatedContract') }}</span>
           <router-link v-if="order.contractId" :to="`/contracts/${order.contractId}`" class="btn-link">{{ order.contractId.slice(0, 12) }}…</router-link>
           <span v-else>-</span>
         </div>
-        <div class="detail-item"><span class="detail-label">发货日期</span><span>{{ order.shippingDate || '-' }}</span></div>
-        <div class="detail-item"><span class="detail-label">交付日期</span><span>{{ order.deliveryDate || '-' }}</span></div>
-        <div class="detail-item"><span class="detail-label">签收</span><span>{{ order.signoffDate ? `${order.signoffDate}（${order.signoffBy || ''}）` : '-' }}</span></div>
-        <div class="detail-item"><span class="detail-label">创建时间</span><span>{{ (order.createdAt || '').slice(0, 10) }}</span></div>
-        <div class="detail-item"><span class="detail-label">备注</span><span>{{ order.remark || '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.shippingDate') }}</span><span>{{ order.shippingDate || '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.deliveryDate') }}</span><span>{{ order.deliveryDate || '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.signoff') }}</span><span>{{ order.signoffDate ? `${order.signoffDate}（${order.signoffBy || ''}）` : '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.createdAt') }}</span><span>{{ (order.createdAt || '').slice(0, 10) }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.remark') }}</span><span>{{ order.remark || '-' }}</span></div>
       </div>
 
-      <h3 style="margin:16px 0 8px">物流信息
-        <button v-if="['approved','confirmed','shipping'].includes(order.status)" class="btn btn-primary" style="float:right" @click="openShippingModal">更新发货</button>
+      <h3 style="margin:16px 0 8px">{{ $t('order.logistics') }}
+        <button v-if="['approved','confirmed','shipping'].includes(order.status)" class="btn btn-primary" style="float:right" @click="openShippingModal">{{ $t('order.updateShipping') }}</button>
       </h3>
       <div class="detail-grid" style="margin-bottom:16px">
-        <div class="detail-item"><span class="detail-label">承运商</span><span>{{ order.shippingCarrier || '-' }}</span></div>
-        <div class="detail-item"><span class="detail-label">物流单号</span><span style="font-family:var(--font-mono)">{{ order.trackingNumber || '-' }}</span></div>
-        <div class="detail-item"><span class="detail-label">关闭信息</span><span>{{ order.closedAt ? `${order.closedAt.slice(0,10)}（${order.closeReason || ''}）` : '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.carrier') }}</span><span>{{ order.shippingCarrier || '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.trackingNumber') }}</span><span style="font-family:var(--font-mono)">{{ order.trackingNumber || '-' }}</span></div>
+        <div class="detail-item"><span class="detail-label">{{ $t('order.closeInfo') }}</span><span>{{ order.closedAt ? `${order.closedAt.slice(0,10)}（${order.closeReason || ''}）` : '-' }}</span></div>
       </div>
 
-      <h3 style="margin:16px 0 8px">发货清单
-        <button v-if="order.status === 'shipping'" class="btn btn-primary" style="float:right" @click="confirmDelivery">确认收货</button>
+      <h3 style="margin:16px 0 8px">{{ $t('order.shippingList') }}
+        <button v-if="order.status === 'shipping'" class="btn btn-primary" style="float:right" @click="confirmDelivery">{{ $t('order.confirmReceipt') }}</button>
       </h3>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>产品</th><th>数量</th><th>发货时间</th><th>收货时间</th><th>状态</th></tr></thead>
+          <thead><tr><th>{{ $t('order.product') }}</th><th>{{ $t('order.quantity') }}</th><th>{{ $t('order.shippedAt') }}</th><th>{{ $t('order.receivedAt') }}</th><th>{{ $t('order.status') }}</th></tr></thead>
           <tbody>
             <tr v-for="item in shippingItems" :key="item.id">
               <td>{{ item.productName }}</td>
               <td>{{ item.quantity }}</td>
               <td>{{ (item.shippedAt || '').slice(0, 16) || '-' }}</td>
               <td>{{ (item.deliveredAt || '').slice(0, 16) || '-' }}</td>
-              <td><span class="badge" :class="{ pending: 'badge-default', shipped: 'badge-warning', delivered: 'badge-success' }[item.status] || 'badge-default'">{{ { pending: '待发货', shipped: '已发货', delivered: '已收货' }[item.status] || item.status }}</span></td>
+              <td><span class="badge" :class="{ pending: 'badge-default', shipped: 'badge-warning', delivered: 'badge-success' }[item.status] || 'badge-default'">{{ { pending: $t('order.toShip'), shipped: $t('order.shipped'), delivered: $t('order.itemReceived') }[item.status] || item.status }}</span></td>
             </tr>
-            <tr v-if="!shippingItems.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">暂无发货清单</td></tr>
+            <tr v-if="!shippingItems.length"><td colspan="5" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noShippingItems') }}</td></tr>
           </tbody>
         </table>
       </div>
 
-      <h3 style="margin:16px 0 8px">订单明细
-        <button class="btn btn-primary" style="float:right" @click="openAddItem">＋ 添加明细</button>
+      <h3 style="margin:16px 0 8px">{{ $t('order.items') }}
+        <button class="btn btn-primary" style="float:right" @click="openAddItem">＋ {{ $t('order.addItem') }}</button>
       </h3>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>产品</th><th>规格</th><th>数量</th><th>单价</th><th>折扣%</th><th>小计</th><th>操作</th></tr></thead>
+          <thead><tr><th>{{ $t('order.product') }}</th><th>{{ $t('order.spec') }}</th><th>{{ $t('order.quantity') }}</th><th>{{ $t('order.unitPrice') }}</th><th>{{ $t('order.discountPct') }}</th><th>{{ $t('order.subtotal') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="it in items" :key="it.id">
               <td>{{ it.productName }}</td>
@@ -75,32 +75,32 @@
               <td>¥{{ (it.unitPrice || 0).toLocaleString() }}</td>
               <td>{{ it.discount || 0 }}</td>
               <td style="font-weight:600">¥{{ (it.subtotal || 0).toLocaleString() }}</td>
-              <td><button class="btn-link danger" @click="removeItem(it)">删除</button></td>
+              <td><button class="btn-link danger" @click="removeItem(it)">{{ $t('common.delete') }}</button></td>
             </tr>
-            <tr v-if="!items.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">暂无明细，请添加</td></tr>
+            <tr v-if="!items.length"><td colspan="7" style="text-align:center;color:var(--text-tertiary)">{{ $t('order.noItemsHint') }}</td></tr>
           </tbody>
         </table>
       </div>
       <div v-if="items.length" style="margin-top:8px;text-align:right">
-        <button class="btn" @click="recalc">重算订单总额</button>
-        <span style="margin-left:12px;font-size:13px;color:var(--text-secondary)">明细合计：¥{{ itemsTotal.toLocaleString() }}</span>
+        <button class="btn" @click="recalc">{{ $t('order.recalcTotal') }}</button>
+        <span style="margin-left:12px;font-size:13px;color:var(--text-secondary)">{{ $t('order.itemsTotal') }}¥{{ itemsTotal.toLocaleString() }}</span>
       </div>
     </template>
 
     <!-- 添加明细弹窗 -->
     <div v-if="itemModal.show" class="modal-overlay" @click.self="itemModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>添加订单明细</h3><button class="modal-close" @click="itemModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.addItemTitle') }}</h3><button class="modal-close" @click="itemModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>产品名称 *</label><input class="form-input" v-model="itemModal.productName" /></div>
-          <div class="form-group"><label>规格</label><input class="form-input" v-model="itemModal.spec" /></div>
-          <div class="form-group"><label>数量 *</label><input class="form-input" type="number" v-model.number="itemModal.quantity" /></div>
-          <div class="form-group"><label>单价 *</label><input class="form-input" type="number" v-model.number="itemModal.unitPrice" /></div>
-          <div class="form-group"><label>折扣 %</label><input class="form-input" type="number" v-model.number="itemModal.discount" /></div>
+          <div class="form-group"><label>{{ $t('order.productName') }} *</label><input class="form-input" v-model="itemModal.productName" /></div>
+          <div class="form-group"><label>{{ $t('order.spec') }}</label><input class="form-input" v-model="itemModal.spec" /></div>
+          <div class="form-group"><label>{{ $t('order.quantity') }} *</label><input class="form-input" type="number" v-model.number="itemModal.quantity" /></div>
+          <div class="form-group"><label>{{ $t('order.unitPrice') }} *</label><input class="form-input" type="number" v-model.number="itemModal.unitPrice" /></div>
+          <div class="form-group"><label>{{ $t('order.discountPct') }}</label><input class="form-input" type="number" v-model.number="itemModal.discount" /></div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="itemModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitItem">添加</button>
+          <button class="btn" @click="itemModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitItem">{{ $t('common.add') }}</button>
         </div>
       </div>
     </div>
@@ -108,17 +108,17 @@
     <!-- 发货管理弹窗 -->
     <div v-if="shippingModal.show" class="modal-overlay" @click.self="shippingModal.show = false">
       <div class="modal">
-        <div class="modal-header"><h3>更新发货信息</h3><button class="modal-close" @click="shippingModal.show = false">×</button></div>
+        <div class="modal-header"><h3>{{ $t('order.updateShippingTitle') }}</h3><button class="modal-close" @click="shippingModal.show = false">×</button></div>
         <div class="modal-body">
-          <div class="form-group"><label>承运商</label><input class="form-input" v-model="shippingModal.carrier" placeholder="如：顺丰速运" /></div>
-          <div class="form-group"><label>物流单号</label><input class="form-input" v-model="shippingModal.trackingNo" placeholder="如：SF1234567890" /></div>
-          <div class="form-group"><label>发货清单（每行：产品名,数量）</label>
-            <textarea class="form-input" rows="4" v-model="shippingModal.itemsText" placeholder="产品A,10&#10;产品B,5"></textarea>
+          <div class="form-group"><label>{{ $t('order.carrier') }}</label><input class="form-input" v-model="shippingModal.carrier" :placeholder="$t('order.carrierPlaceholder')" /></div>
+          <div class="form-group"><label>{{ $t('order.trackingNumber') }}</label><input class="form-input" v-model="shippingModal.trackingNo" :placeholder="$t('order.trackingPlaceholder')" /></div>
+          <div class="form-group"><label>{{ $t('order.shippingItemsLabel') }}</label>
+            <textarea class="form-input" rows="4" v-model="shippingModal.itemsText" :placeholder="$t('order.shippingItemsPlaceholder')"></textarea>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn" @click="shippingModal.show = false">取消</button>
-          <button class="btn btn-primary" @click="submitShipping">保存</button>
+          <button class="btn" @click="shippingModal.show = false">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="submitShipping">{{ $t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -128,9 +128,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 
+const { t } = useI18n()
 const route = useRoute()
 const store = useDataStore()
 const order = ref(null)
@@ -141,8 +143,8 @@ const shippingModal = ref({ show: false, carrier: '', trackingNo: '', itemsText:
 
 const itemsTotal = computed(() => items.value.reduce((s, it) => s + (it.subtotal || 0), 0))
 
-function statusLabel(s) { return { draft: '草稿', approved: '已审批', confirmed: '已确认', shipping: '发货中', delivered: '已交付', completed: '已完成', canceled: '已取消', closed: '已关闭' }[s] || s }
-function typeLabel(t) { return { new: '新购', standard: '标准', renewal: '续约', upsell: '增购', cross_sell: '交叉销售' }[t] || t || '-' }
+function statusLabel(s) { return { draft: t('order.draft'), approved: t('order.approved'), confirmed: t('order.confirmed'), shipping: t('order.shipping'), delivered: t('order.delivered'), completed: t('order.status_completed'), canceled: t('order.cancelled'), closed: t('order.closed') }[s] || s }
+function typeLabel(ty) { return { new: t('order.type_new'), standard: t('order.type_standard'), renewal: t('order.type_renewal'), upsell: t('order.type_upsell'), cross_sell: t('order.type_crossSell') }[ty] || ty || '-' }
 
 async function load() {
   try {
@@ -155,7 +157,7 @@ async function load() {
 function openAddItem() { itemModal.value = { show: true, productName: '', spec: '', quantity: 1, unitPrice: 0, discount: 0 } }
 async function submitItem() {
   const m = itemModal.value
-  if (!m.productName || !m.quantity || !m.unitPrice) { alert('请填写产品/数量/单价'); return }
+  if (!m.productName || !m.quantity || !m.unitPrice) { alert(t('order.fillItemFields')); return }
   const subtotal = m.quantity * m.unitPrice * (1 - (m.discount || 0) / 100)
   try {
     await api.post(`/orders/${route.params.id}/items`, {
@@ -164,23 +166,23 @@ async function submitItem() {
     })
     m.show = false
     await load()
-  } catch (e) { alert(e?.response?.data?.message || '添加失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.addFailed')) }
 }
 async function removeItem(it) {
-  if (!confirm(`删除明细「${it.productName}」？`)) return
-  try { await api.delete(`/orders/${route.params.id}/items/${it.id}`); await load() } catch (e) { alert(e?.response?.data?.message || '删除失败') }
+  if (!confirm(t('order.deleteItemConfirm', { name: it.productName }))) return
+  try { await api.delete(`/orders/${route.params.id}/items/${it.id}`); await load() } catch (e) { alert(e?.response?.data?.message || t('common.deleteFailed')) }
 }
 async function recalc() {
   try {
     order.value = store._unwrap(await api.post(`/orders/${route.params.id}/recalc`))
-  } catch (e) { alert(e?.response?.data?.message || '重算失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('order.recalcFailed')) }
 }
 async function submitApproval() {
-  try { await api.post(`/orders/${route.params.id}/submit-approval`); await load() } catch (e) { alert(e?.response?.data?.message || '提交失败') }
+  try { await api.post(`/orders/${route.params.id}/submit-approval`); await load() } catch (e) { alert(e?.response?.data?.message || t('order.submitFailed')) }
 }
 async function signoff() {
-  if (!confirm('确认签收该订单？')) return
-  try { await api.post(`/orders/${route.params.id}/signoff`); await load() } catch (e) { alert(e?.response?.data?.message || '签收失败') }
+  if (!confirm(t('order.signoffThisOrder'))) return
+  try { await api.post(`/orders/${route.params.id}/signoff`); await load() } catch (e) { alert(e?.response?.data?.message || t('order.signoffFailed')) }
 }
 
 function openShippingModal() {
@@ -205,11 +207,11 @@ async function submitShipping() {
     })
     m.show = false
     await load()
-  } catch (e) { alert(e?.response?.data?.message || '保存失败') }
+  } catch (e) { alert(e?.response?.data?.message || t('common.saveFailed')) }
 }
 async function confirmDelivery() {
-  if (!confirm('确认所有发货项已收货？')) return
-  try { await api.post(`/orders/${route.params.id}/confirm-delivery`); await load() } catch (e) { alert(e?.response?.data?.message || '操作失败') }
+  if (!confirm(t('order.confirmDeliveryTip'))) return
+  try { await api.post(`/orders/${route.params.id}/confirm-delivery`); await load() } catch (e) { alert(e?.response?.data?.message || t('order.operationFailed')) }
 }
 
 onMounted(load)

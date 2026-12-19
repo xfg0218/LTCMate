@@ -6,13 +6,13 @@
         <p class="page-subtitle">{{ $t('workbench.subtitle', { name: appStore.userName }) }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" @click="$router.push('/opportunities')">查看商机</button>
+        <button class="btn btn-primary" @click="$router.push('/opportunities')">{{ $t('workbench.presales.viewOpportunities') }}</button>
       </div>
     </div>
 
     <div v-if="loading" style="text-align:center;padding:60px;color:var(--text-tertiary)">
       <div style="font-size:24px;margin-bottom:8px">...</div>
-      <div>加载中...</div>
+      <div>{{ $t('common.loading') }}</div>
     </div>
 
     <template v-else>
@@ -21,22 +21,22 @@
         <div class="stat-card">
           <div class="stat-label">{{ $t('workbench.presales.myTasks') }}</div>
           <div class="stat-value">{{ myTasks.length }}</div>
-          <div class="stat-change down">{{ pendingTasks.length }} 待处理</div>
+          <div class="stat-change down">{{ $t('workbench.presales.pendingCount', { n: pendingTasks.length }) }}</div>
         </div>
         <div class="stat-card accent">
           <div class="stat-label">{{ $t('workbench.presales.pendingSupport') }}</div>
           <div class="stat-value">{{ pendingSupport.length }}</div>
-          <div class="stat-change down">需要售前支持</div>
+          <div class="stat-change down">{{ $t('workbench.presales.needSupport') }}</div>
         </div>
         <div class="stat-card info">
-          <div class="stat-label">方案通过率</div>
+          <div class="stat-label">{{ $t('workbench.presales.passRate') }}</div>
           <div class="stat-value">{{ solutionPassRate }}%</div>
-          <div class="stat-change up">本月</div>
+          <div class="stat-change up">{{ $t('workbench.presales.thisMonth') }}</div>
         </div>
         <div class="stat-card danger">
-          <div class="stat-label">平均响应时间</div>
+          <div class="stat-label">{{ $t('workbench.presales.avgResponse') }}</div>
           <div class="stat-value">{{ avgResponseTime }}h</div>
-          <div class="stat-change" :class="avgResponseTime <= 24 ? 'up' : 'down'">目标 ≤24h</div>
+          <div class="stat-change" :class="avgResponseTime <= 24 ? 'up' : 'down'">{{ $t('workbench.presales.target24h') }}</div>
         </div>
       </div>
 
@@ -47,19 +47,19 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.presales.pendingSupport') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">查看全部 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/opportunities')">{{ $t('common.viewAll') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th>商机名称</th>
-                      <th>客户</th>
-                      <th>金额</th>
-                      <th>阶段</th>
-                      <th>售前状态</th>
-                      <th>操作</th>
+                      <th>{{ $t('workbench.presales.colOppName') }}</th>
+                      <th>{{ $t('workbench.presales.colCustomer') }}</th>
+                      <th>{{ $t('workbench.presales.colAmount') }}</th>
+                      <th>{{ $t('workbench.presales.colStage') }}</th>
+                      <th>{{ $t('workbench.presales.colPresalesStatus') }}</th>
+                      <th>{{ $t('common.actions') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -68,15 +68,15 @@
                       <td>{{ opp.customerName }}</td>
                       <td>¥{{ formatAmount(opp.amount) }}</td>
                       <td><span class="badge badge-info">{{ opp.stageName }}</span></td>
-                      <td><span class="badge badge-warning">{{ opp.presalesStatus || '待分配' }}</span></td>
+                      <td><span class="badge badge-warning">{{ opp.presalesStatus || $t('workbench.presales.statusUnassigned') }}</span></td>
                       <td>
-                        <button class="btn btn-sm btn-outline" @click="$router.push(`/opportunities/${opp.id}`)">查看</button>
+                        <button class="btn btn-sm btn-outline" @click="$router.push(`/opportunities/${opp.id}`)">{{ $t('common.view') }}</button>
                       </td>
                     </tr>
                   </tbody>
                 </table>
                 <div v-if="!pendingSupport.length" style="padding:40px;text-align:center;color:var(--text-tertiary)">
-                  暂无待支持商机
+                  {{ $t('workbench.presales.noPendingSupport') }}
                 </div>
               </div>
             </div>
@@ -86,7 +86,7 @@
           <div class="workbench-section">
             <div class="workbench-section-title">
               {{ $t('workbench.presales.recentSolutions') }}
-              <button class="btn-ghost btn-sm" @click="$router.push('/knowledge')">方案库 →</button>
+              <button class="btn-ghost btn-sm" @click="$router.push('/knowledge')">{{ $t('workbench.presales.solutionLibrary') }} →</button>
             </div>
             <div class="card-flat">
               <div class="card-body">
@@ -100,7 +100,7 @@
                     <div class="solution-status" :class="sol.status">{{ sol.statusText }}</div>
                   </div>
                   <div v-if="!recentSolutions.length" style="padding:40px;text-align:center;color:var(--text-tertiary)">
-                    暂无方案记录
+                    {{ $t('workbench.presales.noSolutions') }}
                   </div>
                 </div>
               </div>
@@ -123,7 +123,7 @@
                   <span class="todo-text">{{ task.text }}</span>
                   <span class="todo-due" :class="{ overdue: task.overdue }">{{ task.due }}</span>
                 </div>
-                <div v-if="!myTasks.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">暂无任务</div>
+                <div v-if="!myTasks.length" style="padding:16px;text-align:center;color:var(--text-tertiary)">{{ $t('workbench.presales.noTasks') }}</div>
               </div>
             </div>
           </div>
@@ -135,8 +135,8 @@
             </div>
             <div class="card-body">
               <div class="search-box">
-                <input v-model="searchQuery" type="text" placeholder="搜索方案素材..." class="search-input" @keyup.enter="doSearch" />
-                <button class="btn btn-primary btn-sm" @click="doSearch">搜索</button>
+                <input v-model="searchQuery" type="text" :placeholder="$t('workbench.presales.searchPlaceholder')" class="search-input" @keyup.enter="doSearch" />
+                <button class="btn btn-primary btn-sm" @click="doSearch">{{ $t('workbench.presales.searchBtn') }}</button>
               </div>
               <div v-if="searchResults.length" class="search-results">
                 <div v-for="r in searchResults" :key="r.id" class="search-result-item" @click="$router.push(`/knowledge/${r.id}`)">
@@ -153,10 +153,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useDataStore } from '@/stores/data'
 import { useToast } from '@/composables/useToast'
 
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const dataStore = useDataStore()
 const toast = useToast()
@@ -164,16 +166,16 @@ const loading = ref(true)
 const searchQuery = ref('')
 const searchResults = ref([])
 
-const myTasks = computed(() => dataStore.todos.filter(t => t.type === 'presales' || !t.type).slice(0, 8))
-const pendingTasks = computed(() => myTasks.value.filter(t => !t.done))
+const myTasks = computed(() => dataStore.todos.filter(todo => todo.type === 'presales' || !todo.type).slice(0, 8))
+const pendingTasks = computed(() => myTasks.value.filter(todo => !todo.done))
 const pendingSupport = computed(() => {
   return dataStore.opportunities
     .filter(o => ['qualification', 'proposal'].includes(o.stage))
     .slice(0, 5)
     .map(o => ({
       ...o,
-      stageName: { qualification: '确认', proposal: '方案' }[o.stage] || o.stage,
-      presalesStatus: o.presalesStatus || '待分配'
+      stageName: { qualification: t('opportunity.stage_qualification'), proposal: t('opportunity.stage_proposal') }[o.stage] || o.stage,
+      presalesStatus: o.presalesStatus || t('workbench.presales.statusUnassigned')
     }))
 })
 const solutionPassRate = computed(() => 75) // Mock data
@@ -185,18 +187,18 @@ const recentSolutions = computed(() => {
     .map(a => ({
       id: a.id,
       title: a.text,
-      customerName: a.customerName || '未知客户',
+      customerName: a.customerName || t('workbench.presales.unknownCustomer'),
       createdAt: a.time,
       status: 'approved',
-      statusText: '已通过'
+      statusText: t('approval.approved')
     }))
 })
 
 onMounted(async () => {
   try {
-    await dataStore.fetchAll()
+    await dataStore.ensure(['activities', 'opportunities', 'todos'])
   } catch (e) {
-    toast.error('加载数据失败')
+    toast.error(t('common.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -210,13 +212,17 @@ function doSearch() {
   if (!searchQuery.value.trim()) return
   // Mock search - in real implementation, this would call an API
   searchResults.value = [
-    { id: 1, title: `与"${searchQuery.value}"相关的方案 1` },
-    { id: 2, title: `与"${searchQuery.value}"相关的方案 2` },
+    { id: 1, title: t('workbench.presales.searchResultMock', { q: searchQuery.value, n: 1 }) },
+    { id: 2, title: t('workbench.presales.searchResultMock', { q: searchQuery.value, n: 2 }) },
   ]
 }
 
 function formatAmount(val) {
-  if (val >= 10000) return (val / 10000).toFixed(1) + '万'
+  if (val >= 10000) {
+    return String(locale.value).startsWith('zh')
+      ? (val / 10000).toFixed(1) + t('workbench.exec.unitWan')
+      : (val / 1000).toFixed(0) + 'K'
+  }
   return Math.round(val).toLocaleString()
 }
 </script>

@@ -162,7 +162,7 @@ func (h *Handler) RefreshCustomerChurn(c *gin.Context) {
 		return
 	}
 	level, signals := h.repo.ComputeChurnRisk(full)
-	h.repo.SaveCustomerChurn(customerID, level, signals)
+	h.repo.SaveCustomerChurn(customerID, full.ChurnRisk, level, signals)
 	response.OK(c, gin.H{"churnRisk": level, "churnSignals": signals})
 }
 

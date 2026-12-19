@@ -221,9 +221,71 @@ func (r *Repository) MatchSLAConfig(customerID, contractID, priority string) (mo
 	return fallbackAny, hasAny
 }
 
+// addSLABusinessMinutes 按支持时段推算 SLA 截止（#25）：
+// 5x8=工作日 09:00-17:00，7x8=每日 09:00-17:00，窗口外时间不消耗时限；
+// 7x24 与未知/空模式按自然时间（向后兼容）。
+func addSLABusinessMinutes(start time.Time, minutes int, mode string) time.Time {
+	if mode != "5x8" && mode != "7x8" || minutes <= 0 {
+		return start.Add(time.Duration(minutes) * time.Minute)
+	}
+	const openHour, closeHour = 9, 17
+	dayOpen := func(t time.Time) time.Time {
+		return time.Date(t.Year(), t.Month(), t.Day(), openHour, 0, 0, 0, t.Location())
+	}
+	cur := start
+	remaining := minutes
+	for remaining > 0 {
+		if mode == "5x8" && (cur.Weekday() == time.Saturday || cur.Weekday() == time.Sunday) {
+			cur = dayOpen(cur.AddDate(0, 0, 1))
+			continue
+		}
+		open := dayOpen(cur)
+		closeAt := time.Date(cur.Year(), cur.Month(), cur.Day(), closeHour, 0, 0, 0, cur.Location())
+		if cur.Before(open) {
+			cur = open
+		}
+		if !cur.Before(closeAt) {
+			cur = dayOpen(cur.AddDate(0, 0, 1))
+			continue
+		}
+		avail := int(closeAt.Sub(cur).Minutes())
+		if remaining <= avail {
+			return cur.Add(time.Duration(remaining) * time.Minute)
+		}
+		remaining -= avail
+		cur = dayOpen(cur.AddDate(0, 0, 1))
+	}
+	return cur
+}
+
 // CreateSupportTicketWithSLA 创建工单：缺省 SLA 时限按 sla_configs 计算；
 // 空时间字段 Omit，避免空串写入 TIMESTAMPTZ 报 SQLSTATE 22007
 func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) error {
+	// #26：合同/项目必须归属同一客户；合同服务期已过拒绝建单
+	if t.ContractID != "" {
+		cont := r.GetContract(t.ContractID)
+		if cont == nil {
+			return fmt.Errorf("合同不存在：%s", t.ContractID)
+		}
+		if cont.CustomerID != t.CustomerID {
+			return errors.New("合同与工单客户不一致")
+		}
+		if cont.EndDate != "" {
+			// 服务期含到期当日
+			if end, err := ParseTicketTime(cont.EndDate); err == nil && end.AddDate(0, 0, 1).Before(time.Now()) {
+				return errors.New("合同服务期已过，无法创建工单")
+			}
+		}
+	}
+	if t.ProjectID != "" {
+		proj, ok := r.GetProject(t.ProjectID)
+		if !ok {
+			return fmt.Errorf("项目不存在：%s", t.ProjectID)
+		}
+		if proj.CustomerID != t.CustomerID {
+			return errors.New("项目与工单客户不一致")
+		}
+	}
 	if t.Status == "" {
 		t.Status = "open"
 	}
@@ -255,10 +317,10 @@ func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) error {
 		if cfg, ok := r.MatchSLAConfig(t.CustomerID, t.ContractID, t.Priority); ok {
 			now := time.Now()
 			if t.SlaResponseDueAt == "" && cfg.ResponseTimeMin > 0 {
-				t.SlaResponseDueAt = now.Add(time.Duration(cfg.ResponseTimeMin) * time.Minute).Format(time.RFC3339)
+				t.SlaResponseDueAt = addSLABusinessMinutes(now, cfg.ResponseTimeMin, cfg.SupportHours).Format(time.RFC3339)
 			}
 			if t.SlaDueAt == "" && cfg.ResolutionTimeMin > 0 {
-				t.SlaDueAt = now.Add(time.Duration(cfg.ResolutionTimeMin) * time.Minute).Format(time.RFC3339)
+				t.SlaDueAt = addSLABusinessMinutes(now, cfg.ResolutionTimeMin, cfg.SupportHours).Format(time.RFC3339)
 			}
 		}
 	}
@@ -275,6 +337,18 @@ func (r *Repository) CreateSupportTicketWithSLA(t *model.SupportTicket) error {
 	}
 	if t.ClosedAt == "" {
 		omits = append(omits, "ClosedAt")
+	}
+	if t.ContractID == "" {
+		omits = append(omits, "ContractID")
+	}
+	if t.ProjectID == "" {
+		omits = append(omits, "ProjectID")
+	}
+	if t.AssigneeID == "" {
+		omits = append(omits, "AssigneeID")
+	}
+	if t.ReporterID == "" {
+		omits = append(omits, "ReporterID")
 	}
 	q := r.db
 	if len(omits) > 0 {
@@ -301,16 +375,57 @@ func (r *Repository) TicketStats() map[string]interface{} {
 	stats["breached"] = breachedCnt
 	stats["slaTracked"] = slaTracked
 
-	// SLA 达成率：有 SLA 且已终结的工单中未违约占比
+	// SLA 达成率：有 SLA 且已终结的工单中未违约占比；无完结样本返回 nil（前端显示"-"，不恒 100%）
 	var done int64
 	var doneBreached int64
 	base().Where("sla_due_at IS NOT NULL AND status IN ?", []string{"resolved", "verified", "closed"}).Count(&done)
 	base().Where("sla_due_at IS NOT NULL AND status IN ? AND sla_breached = ?", []string{"resolved", "verified", "closed"}, true).Count(&doneBreached)
-	compliance := 100.0
 	if done > 0 {
-		compliance = float64(done-doneBreached) / float64(done) * 100
+		stats["slaCompliancePct"] = fmt.Sprintf("%.1f", float64(done-doneBreached)/float64(done)*100)
+	} else {
+		stats["slaCompliancePct"] = nil
 	}
-	stats["slaCompliancePct"] = fmt.Sprintf("%.1f", compliance)
+
+	// 平均响应/解决时长（小时）与平均满意度：仅统计有效样本，无样本返回 nil
+	avgTicketHours := func(timeColumn string) interface{} {
+		var rows []model.SupportTicket
+		base().Where("COALESCE(" + timeColumn + ",'') <> ''").Find(&rows)
+		sum := 0.0
+		n := 0
+		for _, t := range rows {
+			created, err1 := ParseTicketTime(t.CreatedAt)
+			var endStr string
+			if timeColumn == "first_response_at" {
+				endStr = t.FirstResponseAt
+			} else {
+				endStr = t.ResolvedAt
+			}
+			end, err2 := ParseTicketTime(endStr)
+			if err1 != nil || err2 != nil || end.Before(created) {
+				continue
+			}
+			sum += end.Sub(created).Hours()
+			n++
+		}
+		if n == 0 {
+			return nil
+		}
+		return float64(int(sum/float64(n)*10+0.5)) / 10
+	}
+	stats["avgResponseHours"] = avgTicketHours("first_response_at")
+	stats["avgResolutionHours"] = avgTicketHours("resolved_at")
+
+	var scored []model.SupportTicket
+	base().Where("satisfaction_score > 0").Find(&scored)
+	if len(scored) > 0 {
+		sum := 0
+		for _, t := range scored {
+			sum += t.SatisfactionScore
+		}
+		stats["avgSatisfaction"] = float64(int(float64(sum)/float64(len(scored))*10+0.5)) / 10
+	} else {
+		stats["avgSatisfaction"] = nil
+	}
 
 	// 按类型/优先级分组
 	type kv struct {
@@ -323,6 +438,9 @@ func (r *Repository) TicketStats() map[string]interface{} {
 	var byPriority []kv
 	base().Select("COALESCE(priority,'medium') AS k, COUNT(*) AS v").Group("COALESCE(priority,'medium')").Find(&byPriority)
 	stats["byPriority"] = byPriority
+	var byStatus []kv
+	base().Select("COALESCE(status,'open') AS k, COUNT(*) AS v").Group("COALESCE(status,'open')").Find(&byStatus)
+	stats["byStatus"] = byStatus
 
 	// 近 6 个月趋势
 	type trend struct {
@@ -663,7 +781,7 @@ type RenewalAlertItem struct {
 	HealthScore   int     `json:"healthScore"`
 	ChurnRisk     string  `json:"churnRisk"`
 	RenewalID     string  `json:"renewalId,omitempty"`
-	RenewalStatus string `json:"renewalStatus,omitempty"`
+	RenewalStatus string  `json:"renewalStatus,omitempty"`
 }
 
 // RenewalAlerts 到期 90 天内（含过期 7 天内）合同预警，按剩余天数升序

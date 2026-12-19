@@ -59,7 +59,7 @@
         <div class="modal-body">
           <div class="form-group">
             <label class="form-label form-required">{{ $t('admin.roleName') }}</label>
-            <input class="form-input" v-model="roleForm.name" placeholder="角色名称" />
+            <input class="form-input" v-model="roleForm.name" :placeholder="$t('admin.roleName')" />
           </div>
           <div class="form-group">
             <label class="form-label form-required">{{ $t('admin.roleCode') }}</label>
@@ -67,7 +67,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">{{ $t('admin.description') }}</label>
-            <textarea class="form-textarea" v-model="roleForm.description" placeholder="角色描述"></textarea>
+            <textarea class="form-textarea" v-model="roleForm.description" :placeholder="$t('admin.roleView.descriptionPlaceholder')"></textarea>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -205,7 +205,7 @@ async function handleSaveRole() {
 }
 
 async function handleDelete(role) {
-  if (!confirm(`确定要删除角色 "${role.name}" 吗？`)) return
+  if (!confirm(t('admin.roleView.deleteConfirm', { name: role.name }))) return
   await api.delete(`/admin/roles/${role.id}`)
   await loadData()
 }

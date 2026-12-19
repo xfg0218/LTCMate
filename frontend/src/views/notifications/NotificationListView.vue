@@ -2,28 +2,28 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">通知中心</h1>
-        <p class="page-subtitle">管理系统通知、审批提醒、工单消息</p>
+        <h1 class="page-title">{{ t('notification.title') }}</h1>
+        <p class="page-subtitle">{{ t('notification.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="markAllRead" :disabled="unreadCount === 0">全部已读 ({{ unreadCount }})</button>
+        <button class="btn btn-outline" @click="markAllRead" :disabled="unreadCount === 0">{{ t('notification.markAllReadCount', { count: unreadCount }) }}</button>
       </div>
     </div>
 
     <div class="tab-bar">
-      <div class="tab-item" :class="{ active: tab === 'all' }" @click="tab = 'all'; load()">全部</div>
-      <div class="tab-item" :class="{ active: tab === 'unread' }" @click="tab = 'unread'; load()">未读</div>
-      <div class="tab-item" :class="{ active: tab === 'approval' }" @click="tab = 'approval'; load()">审批</div>
-      <div class="tab-item" :class="{ active: tab === 'ticket' }" @click="tab = 'ticket'; load()">工单</div>
-      <div class="tab-item" :class="{ active: tab === 'reminder' }" @click="tab = 'reminder'; load()">提醒</div>
+      <div class="tab-item" :class="{ active: tab === 'all' }" @click="tab = 'all'; load()">{{ t('notification.all') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'unread' }" @click="tab = 'unread'; load()">{{ t('notification.unread') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'approval' }" @click="tab = 'approval'; load()">{{ t('notification.categories.approval') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'ticket' }" @click="tab = 'ticket'; load()">{{ t('notification.categories.ticket') }}</div>
+      <div class="tab-item" :class="{ active: tab === 'reminder' }" @click="tab = 'reminder'; load()">{{ t('notification.categories.reminder') }}</div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ t('notification.loading') }}</div>
 
     <template v-else>
       <div v-if="!notifications.length" class="empty-state">
         <div style="font-size:40px;opacity:.4">🔔</div>
-        <p>暂无通知</p>
+        <p>{{ t('notification.noNotifications') }}</p>
       </div>
 
       <div v-else class="notif-list">
@@ -47,8 +47,8 @@
             </div>
           </div>
           <div class="notif-row-right">
-            <button v-if="!n.isRead" class="btn-ghost btn-sm" @click.stop="markRead(n)" title="标记已读">✓</button>
-            <button class="btn-ghost btn-sm" @click.stop="deleteNotif(n)" title="删除">✕</button>
+            <button v-if="!n.isRead" class="btn-ghost btn-sm" @click.stop="markRead(n)" :title="t('notification.markRead')">✓</button>
+            <button class="btn-ghost btn-sm" @click.stop="deleteNotif(n)" :title="t('notification.delete')">✕</button>
           </div>
         </div>
       </div>
@@ -58,53 +58,75 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useDataStore } from '@/stores/data'
+import { useCommonStore } from '@/stores/common'
+import { useToast } from '@/composables/useToast'
 
-const dataStore = useDataStore()
+const { t, locale } = useI18n()
+const commonStore = useCommonStore()
 const router = useRouter()
+const toast = useToast()
 
 const tab = ref('all')
-const notifications = ref([])
-const loading = ref(false)
-
-const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
+const notifications = computed(() => commonStore.notifications.filter(n => tab.value !== 'unread' || !n.isRead))
+const loading = computed(() => commonStore.loading.notifications)
+const unreadCount = computed(() => commonStore.unreadCount)
 
 async function load() {
-  loading.value = true
   try {
     const params = {}
-    if (tab.value === 'unread') params.isRead = 'false'
+    if (tab.value === 'unread') params.unread = true
     if (['approval', 'ticket', 'reminder'].includes(tab.value)) params.category = tab.value
-    const items = await dataStore.fetchNotifications(params)
-    notifications.value = Array.isArray(items) ? items : []
-  } finally {
-    loading.value = false
+    await commonStore.fetchNotifications(params)
+  } catch {
+    toast.error(t('common.loadFailed'))
   }
 }
 
 async function markRead(n) {
-  await dataStore.markNotificationRead(n.id)
-  n.isRead = true
+  try {
+    await commonStore.markNotificationRead(n.id)
+  } catch {
+    toast.error(t('common.operationFailed'))
+  }
 }
 
 async function markAllRead() {
-  await dataStore.markAllNotificationsRead()
-  notifications.value = notifications.value.map(n => ({ ...n, isRead: true }))
+  try {
+    await commonStore.markAllNotificationsRead()
+  } catch {
+    toast.error(t('common.operationFailed'))
+  }
 }
 
 async function deleteNotif(n) {
-  await dataStore.deleteNotification(n.id)
-  notifications.value = notifications.value.filter(x => x.id !== n.id)
+  try {
+    await commonStore.deleteNotification(n.id)
+  } catch {
+    toast.error(t('common.operationFailed'))
+  }
 }
 
-function openNotif(n) {
-  if (!n.isRead) dataStore.markNotificationRead(n.id)
-  if (n.actionUrl) router.push(n.actionUrl)
+async function openNotif(n) {
+  if (!n.isRead) await markRead(n)
+  // Only rooted, same-origin paths; reject protocol-relative and backslash URLs.
+  if (typeof n.actionUrl === 'string' && /^\/(?![\/\\])/.test(n.actionUrl) && !/[\\\s]/.test(n.actionUrl)) {
+    router.push(n.actionUrl)
+  }
 }
 
 function categoryLabel(cat) {
-  const map = { approval: '审批', ticket: '工单', reminder: '提醒', customer: '客户', opportunity: '商机', contract: '合同', project: '项目', system: '系统' }
+  const map = {
+    approval: t('notification.categories.approval'),
+    ticket: t('notification.categories.ticket'),
+    reminder: t('notification.categories.reminder'),
+    customer: t('notification.categories.customer'),
+    opportunity: t('notification.categories.opportunity'),
+    contract: t('notification.categories.contract'),
+    project: t('notification.categories.project'),
+    system: t('notification.categories.system'),
+  }
   return map[cat] || cat
 }
 
@@ -112,10 +134,12 @@ function formatTime(ts) {
   if (!ts) return ''
   const d = new Date(ts)
   if (isNaN(d.getTime())) return ts
-  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString(locale.value, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([load(), commonStore.fetchUnreadCount().catch(() => toast.error(t('common.loadFailed')))])
+})
 </script>
 
 <style scoped>

@@ -482,3 +482,59 @@ func sortedApprovalNodes(nodes []model.ApprovalFlowNode) []model.ApprovalFlowNod
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Sort < out[j].Sort })
 	return out
 }
+
+// reconcileApprovalBusinessSweep 审批对账巡检（A8 终态原子性兜底）：
+//   - 扫描所有终态（approved/rejected）审批单
+//   - 用 verifyApprovalBusinessResult 检测业务记录是否与审批终态一致
+//   - 不一致时重放业务动作（executeApprovalBusinessAction / revertBusinessOnReject）
+//   - ReconcileRetries ≥ 3 放弃重试并通知管理员人工介入
+//   - 所有业务动作天然幂等（状态覆盖写），重放安全
+func (h *Handler) reconcileApprovalBusinessSweep() int {
+	count := 0
+	now := time.Now()
+	systemUser := &model.User{ID: "system", Name: "系统", IsAdmin: true}
+
+	var terminal []model.Approval
+	terminal = append(terminal, h.repo.GetApprovalsByStatus("approved")...)
+	terminal = append(terminal, h.repo.GetApprovalsByStatus("rejected")...)
+
+	for i := range terminal {
+		ap := &terminal[i]
+		// 只处理近 30 天更新的终态审批，避免全量扫描历史
+		if now.Sub(ap.UpdatedAt) > 30*24*time.Hour {
+			continue
+		}
+		if ap.ResourceID == "" {
+			continue
+		}
+		// 纯读校验：业务记录已一致则跳过
+		if err := h.verifyApprovalBusinessResult(ap, ap.Status); err == nil {
+			continue
+		}
+		// 超过重试上限，通知管理员人工介入，不再自动重试
+		if ap.ReconcileRetries >= 3 {
+			if !ap.TimeoutNotified {
+				h.notifyApprovalAdmins(ap, fmt.Sprintf("审批对账失败已 %d 次，业务状态与审批终态不一致，请人工核查修复", ap.ReconcileRetries))
+				h.repo.UpdateApproval(ap.ID, map[string]interface{}{"timeout_notified": true})
+			}
+			continue
+		}
+		// 重放业务动作
+		if ap.Status == "approved" {
+			h.executeApprovalBusinessAction(ap, systemUser)
+		} else {
+			h.revertBusinessOnReject(ap)
+		}
+		// 再次校验，成功则计数，失败则递增重试
+		if err := h.verifyApprovalBusinessResult(ap, ap.Status); err == nil {
+			h.repo.UpdateApproval(ap.ID, map[string]interface{}{"reconcile_retries": 0, "timeout_notified": false})
+			count++
+			log.Printf("[Approval] reconcile fixed id=%s status=%s resource=%s/%s", ap.ID, ap.Status, ap.ResourceType, ap.ResourceID)
+		} else {
+			retries := ap.ReconcileRetries + 1
+			h.repo.UpdateApproval(ap.ID, map[string]interface{}{"reconcile_retries": retries})
+			log.Printf("[Approval] reconcile retry id=%s status=%s retries=%d err=%v", ap.ID, ap.Status, retries, err)
+		}
+	}
+	return count
+}

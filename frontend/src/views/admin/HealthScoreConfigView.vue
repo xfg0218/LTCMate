@@ -2,62 +2,62 @@
   <div class="page-view">
     <div class="page-header">
       <div>
-        <h1 class="page-title">健康分权重配置</h1>
-        <p class="page-subtitle">调整客户健康度评分的维度权重与阈值（修改后自动重算所有客户健康分）</p>
+        <h1 class="page-title">{{ tr('healthScore.configTitle') }}</h1>
+        <p class="page-subtitle">{{ tr('healthScore.subtitle') }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-outline" @click="$router.back()">返回</button>
+        <button class="btn btn-outline" @click="$router.back()">{{ tr('common.back') }}</button>
       </div>
     </div>
 
-    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">加载中...</div>
+    <div v-if="loading" style="text-align:center;padding:40px;color:var(--text-tertiary)">{{ tr('common.loading') }}</div>
 
     <template v-else>
       <div class="config-card">
-        <h3 style="margin-bottom:16px">维度权重（总和 = 100%）</h3>
+        <h3 style="margin-bottom:16px">{{ tr('healthScore.weights') }}</h3>
         <div class="weight-row">
-          <label>信息完整度</label>
+          <label>{{ tr('healthScore.completeness') }}</label>
           <input type="range" min="0" max="100" v-model.number="cfg.completenessWeight" @input="normalizeWeights('completenessWeight')" />
-          <span class="weight-value">{{ cfg.completenessWeight }}%</span>
+          <span class="weight-value">{{ tr('healthScore.percentage', { value: cfg.completenessWeight }) }}</span>
         </div>
         <div class="weight-row">
-          <label>跟进时效</label>
+          <label>{{ tr('healthScore.followUp') }}</label>
           <input type="range" min="0" max="100" v-model.number="cfg.followUpWeight" @input="normalizeWeights('followUpWeight')" />
-          <span class="weight-value">{{ cfg.followUpWeight }}%</span>
+          <span class="weight-value">{{ tr('healthScore.percentage', { value: cfg.followUpWeight }) }}</span>
         </div>
         <div class="weight-row">
-          <label>活跃度</label>
+          <label>{{ tr('healthScore.activity') }}</label>
           <input type="range" min="0" max="100" v-model.number="cfg.activityWeight" @input="normalizeWeights('activityWeight')" />
-          <span class="weight-value">{{ cfg.activityWeight }}%</span>
+          <span class="weight-value">{{ tr('healthScore.percentage', { value: cfg.activityWeight }) }}</span>
         </div>
         <div class="weight-row">
-          <label>活跃商机</label>
+          <label>{{ tr('healthScore.opportunities') }}</label>
           <input type="range" min="0" max="100" v-model.number="cfg.opportunityWeight" @input="normalizeWeights('opportunityWeight')" />
-          <span class="weight-value">{{ cfg.opportunityWeight }}%</span>
+          <span class="weight-value">{{ tr('healthScore.percentage', { value: cfg.opportunityWeight }) }}</span>
         </div>
         <div class="weight-total" :class="{ ok: totalWeight === 100, warn: totalWeight !== 100 }">
-          权重合计：{{ totalWeight }}%<span v-if="totalWeight !== 100">（建议调整为 100%）</span>
+          {{ tr('healthScore.totalWeight', { value: totalWeight }) }}<span v-if="totalWeight !== 100">{{ tr('healthScore.weightAdvice') }}</span>
         </div>
       </div>
 
       <div class="config-card">
-        <h3 style="margin-bottom:16px">跟进时效阈值（天）</h3>
-        <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:8px">逗号分隔，如 7,14,30,60 表示 ≤7天满分、≤14天75%、≤30天50%、≤60天25%</p>
-        <input class="form-input" v-model="cfg.followUpThresholds" placeholder="7,14,30,60" style="max-width:300px" />
+        <h3 style="margin-bottom:16px">{{ tr('healthScore.followUpThresholds') }}</h3>
+        <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:8px">{{ tr('healthScore.followUpHint') }}</p>
+        <input class="form-input" v-model="cfg.followUpThresholds" :placeholder="tr('healthScore.followUpPlaceholder')" style="max-width:300px" />
       </div>
 
       <div class="config-card">
-        <h3 style="margin-bottom:16px">活跃度阈值（次数/90天）</h3>
-        <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:8px">逗号分隔，如 10,5,2 表示 ≥10次满分、≥5次66%、≥2次33%</p>
-        <input class="form-input" v-model="cfg.activityThresholds" placeholder="10,5,2" style="max-width:300px" />
+        <h3 style="margin-bottom:16px">{{ tr('healthScore.activityThresholds') }}</h3>
+        <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:8px">{{ tr('healthScore.activityHint') }}</p>
+        <input class="form-input" v-model="cfg.activityThresholds" :placeholder="tr('healthScore.activityPlaceholder')" style="max-width:300px" />
       </div>
 
       <div style="margin-top:20px;display:flex;gap:12px">
         <button class="btn btn-primary" :disabled="saving" @click="handleSave">
-          {{ saving ? '保存中...' : '保存配置' }}
+          {{ saving ? tr('common.saving') : tr('healthScore.saveConfig') }}
         </button>
         <button class="btn btn-outline" @click="handleSaveAndRecalc" :disabled="saving">
-          保存并重算健康分
+          {{ tr('healthScore.saveAndRecalculate') }}
         </button>
       </div>
     </template>
@@ -66,8 +66,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api } from '@/stores/app'
 
+const { t: tr } = useI18n()
 const loading = ref(true)
 const saving = ref(false)
 const cfg = ref({
@@ -101,9 +103,9 @@ async function handleSave() {
   saving.value = true
   try {
     await api.put('/admin/health-score-config', cfg.value)
-    alert('配置已保存')
+    alert(tr('healthScore.saved'))
   } catch (e) {
-    alert(e.response?.data?.message || '保存失败')
+    alert(e.response?.data?.message || tr('common.saveFailed'))
   }
   saving.value = false
 }
@@ -113,9 +115,9 @@ async function handleSaveAndRecalc() {
   try {
     await api.put('/admin/health-score-config', cfg.value)
     await api.post('/admin/recalc-all-health')
-    alert('配置已保存，健康分重算完成')
+    alert(tr('healthScore.recalculated'))
   } catch (e) {
-    alert(e.response?.data?.message || '操作失败')
+    alert(e.response?.data?.message || tr('healthScore.operationFailed'))
   }
   saving.value = false
 }

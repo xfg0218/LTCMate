@@ -24,7 +24,7 @@ import (
 // ensureMASetup 幂等初始化营销自动化基础设施：
 // 1) 创建「营销活动」「培育管理」菜单（已存在则跳过）；
 // 2) 将新菜单增量授予 lead:view 矩阵角色（admin/ceo/director/sales/marketing）；
-// 3) 播种 ma_config 单行配置与默认评分规则（与 schema/98_seed.sql 双源，只增不删）。
+// 3) 播种 ma_config 单行配置与默认评分规则（与 schema/01_seed.sql 双源，只增不删）。
 func (r *Repository) ensureMASetup() {
 	// ── 1. 菜单 ──
 	newMenus := []model.Menu{
@@ -84,7 +84,7 @@ func (r *Repository) ensureMASetup() {
 		}
 	}
 
-	// ── 4. 默认评分规则（与 schema/98_seed.sql 同 ID，只增不删） ──
+	// ── 4. 默认评分规则（与 schema/01_seed.sql 同 ID，只增不删） ──
 	rules := []model.LeadScoreRule{
 		{ID: "lsr-attr-industry", Kind: "attribute", Name: "行业信息完整", Field: "industry", Op: "not_empty", Score: 5, IsActive: true, Sort: 1},
 		{ID: "lsr-attr-scale", Kind: "attribute", Name: "规模信息完整", Field: "scale", Op: "not_empty", Score: 5, IsActive: true, Sort: 2},

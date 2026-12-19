@@ -10,12 +10,12 @@
             {{ stageLabel }}
           </span>
           <span v-if="stallAlertLabel" class="stall-badge" :class="'stall-' + opp.stallAlertLevel">
-            ⏳ {{ stallAlertLabel }} · 已停留 {{ opp.stageDays || 0 }} 天
+            ⏳ {{ stallAlertLabel }} · {{ t('opportunity.detail.stayed') }} {{ opp.stageDays || 0 }} {{ t('opportunity.detail.days') }}
           </span>
-          <span v-if="opp.isKeyOpp" class="tag tag-accent">重点项目</span>
-          <span v-if="opp.isSelectOpp" class="tag tag-info">标杆项目</span>
-          <span v-if="opp.closeApprovalStatus === 'pending'" class="tag tag-warning">关闭审批中</span>
-          <span v-if="opp.transferApprovalStatus === 'pending'" class="tag tag-warning">转交审批中</span>
+          <span v-if="opp.isKeyOpp" class="tag tag-accent">{{ t('opportunity.isKey') }}</span>
+          <span v-if="opp.isSelectOpp" class="tag tag-info">{{ t('opportunity.isSelect') }}</span>
+          <span v-if="opp.closeApprovalStatus === 'pending'" class="tag tag-warning">{{ t('opportunity.detail.closeApprovalPending') }}</span>
+          <span v-if="opp.transferApprovalStatus === 'pending'" class="tag tag-warning">{{ t('opportunity.detail.transferApprovalPending') }}</span>
         </div>
         <p class="detail-subtitle">
           {{ getCustomerName(opp.customerId) }} · {{ opp.owner }} · {{ opp.number || '' }}
@@ -31,7 +31,7 @@
     </div>
 
     <!-- 阶段步进条:S1→S6 可视化进度,当前阶段高亮,已过阶段实心 -->
-    <div class="od-stagebar" aria-label="商机阶段进度">
+    <div class="od-stagebar" :aria-label="t('opportunity.detail.stageProgressLabel')">
       <template v-for="(s, i) in stepperStages" :key="s.key">
         <div class="od-stage" :class="{ done: s.done, current: s.key === opp.stage }" :style="s.key === opp.stage ? { borderColor: s.color, background: s.color + '14' } : {}">
           <span class="od-stage-dot" :style="{ background: s.done || s.key === opp.stage ? s.color : 'var(--border)' }">{{ s.stdCode || i + 1 }}</span>
@@ -45,8 +45,8 @@
     <!-- Quick Stats Row -->
     <div class="stats-row">
       <div class="stat-item od-kpi od-kpi-primary"><span class="stat-label">{{ t('opportunity.weightedAmount') }}</span><span class="stat-value">¥{{ weightedAmount.toLocaleString() }}</span></div>
-      <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.winRate') }} <button class="btn-ghost btn-sm" style="padding:0 4px;font-size:11px;" @click="loadWinFactors">因子</button></span><span class="stat-value">{{ opp.winRateManual || opp.winRateSys || opp.probability || 0 }}%</span></div>
-      <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.stageDays') }}</span><span class="stat-value">{{ opp.stageDays || '—' }}天</span></div>
+      <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.winRate') }} <button class="btn-ghost btn-sm" style="padding:0 4px;font-size:11px;" @click="loadWinFactors">{{ t('opportunity.detail.factorBtn') }}</button></span><span class="stat-value">{{ opp.winRateManual || opp.winRateSys || opp.probability || 0 }}%</span></div>
+      <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.stageDays') }}</span><span class="stat-value">{{ opp.stageDays || '—' }}{{ t('opportunity.detail.days') }}</span></div>
       <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.lastActivityAt') }}</span><span class="stat-value">{{ opp.lastActivityAt || '—' }}</span></div>
       <div class="stat-item od-kpi"><span class="stat-label">{{ t('opportunity.grade') }}</span><span class="stat-value grade-badge" :class="'grade-' + (opp.oppGrade || 'c')">{{ opp.oppGrade || 'C' }}</span></div>
     </div>
@@ -55,10 +55,10 @@
     <Teleport to="body">
       <div v-if="showWinFactors" class="modal-overlay" @click.self="showWinFactors = false">
         <div class="modal" style="width:500px;">
-          <div class="modal-header"><h3>赢率因子明细</h3><button class="btn-ghost btn-icon" @click="showWinFactors = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('opportunity.detail.winFactorTitle') }}</h3><button class="btn-ghost btn-icon" @click="showWinFactors = false">✕</button></div>
           <div class="modal-body">
             <table class="table">
-              <thead><tr><th>因子</th><th>加减分</th><th>说明</th></tr></thead>
+              <thead><tr><th>{{ t('opportunity.detail.factor') }}</th><th>{{ t('opportunity.detail.delta') }}</th><th>{{ t('opportunity.detail.note') }}</th></tr></thead>
               <tbody>
                 <tr v-for="(f, i) in winFactors" :key="i">
                   <td>{{ f.name }}</td>
@@ -67,7 +67,7 @@
                 </tr>
               </tbody>
             </table>
-            <p style="margin-top:8px;font-size:12px;color:var(--text-tertiary)">系统赢率 = 阶段基线 + 各因子（限制在 5%–95%）；BANT/竞品/关键人变化时自动重算。</p>
+            <p style="margin-top:8px;font-size:12px;color:var(--text-tertiary)">{{ t('opportunity.detail.systemWinRateNote') }}</p>
           </div>
         </div>
       </div>
@@ -101,11 +101,11 @@
               <div class="info-item"><span class="info-label">{{ t('opportunity.estimatedCloseDate') }}</span><span class="info-value">{{ opp.estimatedCloseDate || '—' }}</span></div>
               <div class="info-item"><span class="info-label">{{ t('opportunity.feasibility') }}</span><span class="info-value">{{ opp.feasibilityConclusion || '—' }}</span></div>
               <div class="info-item">
-                <span class="info-label">客户预算（#180）</span>
+                <span class="info-label">{{ t('opportunity.detail.customerBudget') }}</span>
                 <span class="info-value">
                   {{ opp.customerBudget != null ? '¥' + Number(opp.customerBudget).toLocaleString() : '—' }}
-                  <span v-if="opp.budgetSource" class="text-dim" style="font-size:11px;margin-left:4px;">{{ ({direct:'客户直说',bid_file:'招标文件',history:'历史参考',industry:'行业基准',indirect:'间接了解'})[opp.budgetSource] || opp.budgetSource }}</span>
-                  <span v-if="opp.priceSensitivity" class="text-dim" style="font-size:11px;margin-left:4px;">敏感度:{{ ({high:'高',mid:'中',low:'低'})[opp.priceSensitivity] }}</span>
+                  <span v-if="opp.budgetSource" class="text-dim" style="font-size:11px;margin-left:4px;">{{ ({direct:t('opportunity.detail.budgetDirect'),bid_file:t('opportunity.detail.budgetBidFile'),history:t('opportunity.detail.budgetHistory'),industry:t('opportunity.detail.budgetIndustry'),indirect:t('opportunity.detail.budgetIndirect')})[opp.budgetSource] || opp.budgetSource }}</span>
+                  <span v-if="opp.priceSensitivity" class="text-dim" style="font-size:11px;margin-left:4px;">{{ t('opportunity.detail.priceSensitivity') }}:{{ ({high:t('opportunity.detail.sensitivityHigh'),mid:t('opportunity.detail.sensitivityMid'),low:t('opportunity.detail.sensitivityLow')})[opp.priceSensitivity] }}</span>
                 </span>
               </div>
               <div class="info-item span-2"><span class="info-label">{{ t('opportunity.needOverview') }}</span><span class="info-value">{{ opp.needOverview || '—' }}</span></div>
@@ -120,7 +120,7 @@
             <div class="stage-pipeline">
               <div v-for="(s, idx) in activeStages" :key="s.key" class="stage-step" :class="{ active: stageIdx >= idx, current: stageIdx === idx }" :style="{ '--stage-color': s.color }">
                 <div class="stage-dot">{{ idx + 1 }}</div>
-                <div class="stage-label">{{ t('opportunity.stage_' + s.key) }}</div>
+                <div class="stage-label">{{ getStageLabel(s.key) }}</div>
               </div>
             </div>
           </div>
@@ -129,7 +129,7 @@
 
       <!-- Related Contracts -->
       <div class="card" style="margin-top:var(--sp-4)">
-        <div class="card-header"><h3>关联合同</h3></div>
+        <div class="card-header"><h3>{{ t('opportunity.detail.relatedContracts') }}</h3></div>
         <div class="card-body">
           <div v-if="relatedContracts.length" style="display:flex;flex-direction:column;gap:8px">
             <div v-for="c in relatedContracts" :key="c.id" class="link-card" @click="$router.push(`/contracts/${c.id}`)">
@@ -137,7 +137,7 @@
               <div style="font-size:12px;color:var(--text-tertiary)">{{ c.code }} · ¥{{ c.amount.toLocaleString() }}</div>
             </div>
           </div>
-          <EmptyState v-else icon="▤" :title="'暂无关联合同'" />
+          <EmptyState v-else icon="▤" :title="t('opportunity.detail.noRelatedContracts')" />
         </div>
       </div>
 
@@ -236,38 +236,38 @@
     <!-- Tab: Value Assessment (#103) -->
     <div v-show="activeTab === 'value'" class="tab-panel">
       <div class="card">
-        <div class="card-header"><h3>综合评级</h3></div>
+        <div class="card-header"><h3>{{ t('opportunity.detail.overallRating') }}</h3></div>
         <div class="card-body">
           <div class="val-rating-row">
-            <span class="val-rating-label">综合价值评级</span>
+            <span class="val-rating-label">{{ t('opportunity.detail.overallValueRating') }}</span>
             <span class="val-rating-badge" :class="'val-rating-' + (opp.valueRating || 'none')">{{ valRatingLabel(opp.valueRating) }}</span>
-            <span class="val-rating-label val-rating-gap">商机等级</span>
+            <span class="val-rating-label val-rating-gap">{{ t('opportunity.detail.oppGrade') }}</span>
             <span class="grade-badge" :class="'grade-' + (opp.oppGrade || 'C').toLowerCase()">{{ opp.oppGrade || 'C' }}</span>
           </div>
         </div>
       </div>
       <div class="card" style="margin-top:var(--sp-4)">
-        <div class="card-header"><h3>价值评估</h3></div>
+        <div class="card-header"><h3>{{ t('opportunity.detail.valueAssessment') }}</h3></div>
         <div class="card-body">
           <div class="val-form">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">预估毛利率 (%)</label>
-                <input class="form-input" type="number" min="0" max="100" v-model.number="valForm.estGrossMargin" placeholder="如 25" />
+                <label class="form-label">{{ t('opportunity.detail.estGrossMargin') }}</label>
+                <input class="form-input" type="number" min="0" max="100" v-model.number="valForm.estGrossMargin" :placeholder="t('opportunity.detail.grossMarginPlaceholder')" />
               </div>
               <div class="form-group">
-                <label class="form-label">战略价值</label>
+                <label class="form-label">{{ t('opportunity.detail.strategicValue') }}</label>
                 <select class="form-input" v-model="valForm.strategicValue">
-                  <option value="">请选择</option>
-                  <option value="high">高</option>
-                  <option value="mid">中</option>
-                  <option value="low">低</option>
+                  <option value="">{{ t('opportunity.detail.selectOption') }}</option>
+                  <option value="high">{{ t('opportunity.detail.valHigh') }}</option>
+                  <option value="mid">{{ t('opportunity.detail.valMid') }}</option>
+                  <option value="low">{{ t('opportunity.detail.valLow') }}</option>
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">衍生价值</label>
-              <textarea class="form-input" rows="3" v-model="valForm.derivativeValue" placeholder="后续扩展、生态合作、标杆复制等衍生价值说明"></textarea>
+              <label class="form-label">{{ t('opportunity.detail.derivativeValue') }}</label>
+              <textarea class="form-input" rows="3" v-model="valForm.derivativeValue" :placeholder="t('opportunity.detail.derivativePlaceholder')"></textarea>
             </div>
             <button class="btn btn-primary btn-sm" @click="saveValueAssessment" :disabled="valSaving">{{ valSaving ? t('common.saving') : t('common.save') }}</button>
           </div>
@@ -309,12 +309,12 @@
       <template v-else-if="battleData">
         <!-- 盲区预警 -->
         <div v-if="(battleData.blindSpots || []).length" class="battle-blind">
-          ⚠️ 决策链盲区：未覆盖 {{ battleData.blindSpots.map(blindRoleLabel).join('、') }}
+          ⚠️ {{ t('opportunity.detail.blindSpotWarning') }} {{ battleData.blindSpots.map(blindRoleLabel).join('、') }}
         </div>
 
         <!-- 联系人作战网格 -->
         <div class="card" style="margin-bottom:var(--sp-4)">
-          <div class="card-header"><h3>联系人作战网格</h3></div>
+          <div class="card-header"><h3>{{ t('opportunity.detail.contactBattleGrid') }}</h3></div>
           <div class="card-body">
             <div v-if="battleContacts.length" class="battle-grid">
               <div v-for="ct in battleContacts" :key="ct.id" class="battle-contact">
@@ -325,28 +325,28 @@
                 <div class="battle-contact-title">{{ ct.title || '—' }}</div>
                 <div class="battle-roles">
                   <span v-for="r in contactRoles(ct)" :key="r" class="battle-role-chip">{{ battleRoleLabel(r) }}</span>
-                  <span v-if="!contactRoles(ct).length" class="battle-role-empty">未标记角色</span>
+                  <span v-if="!contactRoles(ct).length" class="battle-role-empty">{{ t('opportunity.detail.noRoleMarked') }}</span>
                 </div>
-                <div v-if="ct.reportsTo" class="battle-reports">汇报对象：{{ ct.reportsTo }}</div>
+                <div v-if="ct.reportsTo" class="battle-reports">{{ t('opportunity.detail.reportsTo') }}：{{ ct.reportsTo }}</div>
                 <div class="battle-depth">
-                  <label class="battle-depth-label">关系深度</label>
+                  <label class="battle-depth-label">{{ t('opportunity.detail.relationDepth') }}</label>
                   <select class="form-input battle-depth-select" :value="ct.relationDepth || 'none'" @change="changeRelationDepth(ct, $event.target.value)">
-                    <option value="strong">强</option>
-                    <option value="medium">中</option>
-                    <option value="weak">弱</option>
-                    <option value="none">无</option>
-                    <option value="opposed">对立</option>
+                    <option value="strong">{{ t('opportunity.detail.depthStrong') }}</option>
+                    <option value="medium">{{ t('opportunity.detail.depthMedium') }}</option>
+                    <option value="weak">{{ t('opportunity.detail.depthWeak') }}</option>
+                    <option value="none">{{ t('opportunity.detail.depthNone') }}</option>
+                    <option value="opposed">{{ t('opportunity.detail.depthOpposed') }}</option>
                   </select>
                 </div>
               </div>
             </div>
-            <EmptyState v-else icon="👥" title="该客户暂无联系人，请先在客户详情维护联系人" />
+            <EmptyState v-else icon="👥" :title="t('opportunity.detail.noContactsMsg')" />
           </div>
         </div>
 
         <!-- 关系边列表 -->
         <div class="card" style="margin-bottom:var(--sp-4)">
-          <div class="card-header"><h3>内部关系网络</h3></div>
+          <div class="card-header"><h3>{{ t('opportunity.detail.internalRelNet') }}</h3></div>
           <div class="card-body">
             <div v-if="(battleData.relations || []).length" class="battle-relations">
               <div v-for="(rel, i) in battleData.relations" :key="i" class="battle-relation">
@@ -356,17 +356,17 @@
                 <span v-if="rel.note" class="battle-relation-note">{{ rel.note }}</span>
               </div>
             </div>
-            <EmptyState v-else icon="🔗" title="暂无关系数据" />
+            <EmptyState v-else icon="🔗" :title="t('opportunity.detail.noRelationData')" />
           </div>
         </div>
 
         <!-- 竞品覆盖表 -->
         <div class="card" style="margin-bottom:var(--sp-4)">
-          <div class="card-header"><h3>竞品覆盖</h3></div>
+          <div class="card-header"><h3>{{ t('opportunity.detail.competitorCoverage') }}</h3></div>
           <div class="card-body">
             <div v-if="(battleData.competitors || []).length" class="table-wrap">
               <table class="table">
-                <thead><tr><th>竞品</th><th>态势</th><th>覆盖联系人</th><th></th></tr></thead>
+                <thead><tr><th>{{ t('opportunity.detail.thCompetitor') }}</th><th>{{ t('opportunity.detail.thStanding') }}</th><th>{{ t('opportunity.detail.thCoveredContacts') }}</th><th></th></tr></thead>
                 <tbody>
                   <tr v-for="comp in battleData.competitors" :key="comp.id">
                     <td>
@@ -378,23 +378,23 @@
                       <div v-if="(comp.coveredContacts || []).length" class="battle-covered">
                         <span v-for="cn in comp.coveredContacts" :key="cn" class="battle-covered-chip">{{ cn }}</span>
                       </div>
-                      <span v-else style="color:var(--text-tertiary)">未覆盖</span>
+                      <span v-else style="color:var(--text-tertiary)">{{ t('opportunity.detail.notCovered') }}</span>
                     </td>
-                    <td><button class="btn btn-outline btn-sm" @click="editCoveredContacts(comp)">编辑</button></td>
+                    <td><button class="btn btn-outline btn-sm" @click="editCoveredContacts(comp)">{{ t('opportunity.detail.editBtn') }}</button></td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <EmptyState v-else icon="⚔" title="暂无竞品数据" />
+            <EmptyState v-else icon="⚔" :title="t('opportunity.detail.noCompetitorData')" />
           </div>
         </div>
 
         <!-- 赢单策略 -->
         <div class="card">
-          <div class="card-header"><h3>赢单策略</h3></div>
+          <div class="card-header"><h3>{{ t('opportunity.detail.winStrategy') }}</h3></div>
           <div class="card-body">
             <div class="form-group">
-              <textarea class="form-input" rows="4" v-model="battleStrategyForm" placeholder="请输入本商机的整体赢单策略"></textarea>
+              <textarea class="form-input" rows="4" v-model="battleStrategyForm" :placeholder="t('opportunity.detail.winStrategyPlaceholder')"></textarea>
             </div>
             <button class="btn btn-primary btn-sm" @click="saveBattleStrategy" :disabled="battleStrategySaving">{{ battleStrategySaving ? t('common.saving') : t('common.save') }}</button>
           </div>
@@ -429,11 +429,11 @@
           <div class="timeline-dot"></div>
           <div class="timeline-content">
             <div class="timeline-header">
-              <span class="stage-badge-sm" :style="{ background: getStageColor(h.from), color:'#fff' }">{{ t('opportunity.stage_'+h.from) }}</span>
+              <span class="stage-badge-sm" :style="{ background: getStageColor(h.from), color:'#fff' }">{{ getStageLabel(h.from) }}</span>
               <span>→</span>
-              <span class="stage-badge-sm" :style="{ background: getStageColor(h.to), color:'#fff' }">{{ t('opportunity.stage_'+h.to) }}</span>
+              <span class="stage-badge-sm" :style="{ background: getStageColor(h.to), color:'#fff' }">{{ getStageLabel(h.to) }}</span>
             </div>
-            <div class="timeline-meta">{{ h.operatorName || h.operatorId }} · {{ h.createdAt }} · {{ h.durationDays || 0 }}天</div>
+            <div class="timeline-meta">{{ h.operatorName || h.operatorId }} · {{ h.createdAt }} · {{ h.durationDays || 0 }}{{ t('opportunity.detail.days') }}</div>
             <div v-if="h.comment" class="timeline-comment">{{ h.comment }}</div>
           </div>
         </div>
@@ -449,7 +449,7 @@
         <div class="fu-list" v-if="followUps.length">
           <div v-for="fu in followUps" :key="fu.id" class="fu-card">
             <div class="fu-header">
-              <span class="fu-type">{{ fu.followType }}</span>
+              <span class="fu-type">{{ followTypeLabel(fu.followType) }}</span>
               <span class="fu-sentiment" :class="'sent-'+fu.sentiment">{{ t('oppFollowUp.sentiment_'+fu.sentiment) }}</span>
               <span class="fu-date">{{ fu.createdAt }}</span>
             </div>
@@ -469,7 +469,7 @@
     <div v-show="activeTab === 'tasks'" class="tab-panel">
       <LoadingSpinner v-if="ptaskLoading" :text="t('common.loading')" />
       <template v-else>
-        <div style="margin-bottom:16px"><button class="btn btn-outline btn-sm" @click="openTaskModal()">+ 新建任务</button></div>
+        <div style="margin-bottom:16px"><button class="btn btn-outline btn-sm" @click="openTaskModal()">+ {{ t('opportunity.detail.newTask') }}</button></div>
         <div class="ptask-list" v-if="actionTasks.length">
           <div v-for="task in actionTasks" :key="task.id" class="ptask-card">
             <div class="ptask-header">
@@ -478,18 +478,18 @@
             </div>
             <div v-if="task.description" class="ptask-desc">{{ task.description }}</div>
             <div class="ptask-meta">
-              <span>负责人：{{ task.assigneeName || '未分配' }}</span>
-              <span>截止：{{ task.dueDate || '—' }}</span>
-              <span v-if="task.createdByName">创建人：{{ task.createdByName }}</span>
+              <span>{{ t('opportunity.detail.assignee') }}：{{ task.assigneeName || t('opportunity.detail.assigneeLabel') }}</span>
+              <span>{{ t('opportunity.detail.deadline') }}：{{ task.dueDate || '—' }}</span>
+              <span v-if="task.createdByName">{{ t('opportunity.detail.createdBy') }}：{{ task.createdByName }}</span>
             </div>
-            <div v-if="task.status === 'done' && task.result" class="ptask-result">结果：{{ task.result }}</div>
+            <div v-if="task.status === 'done' && task.result" class="ptask-result">{{ t('opportunity.detail.resultLabel') }}：{{ task.result }}</div>
             <div class="ptask-actions">
-              <button v-if="task.status !== 'done' && task.status !== 'cancelled'" class="btn btn-outline btn-sm" @click="openCompleteTask(task)">完成</button>
+              <button v-if="task.status !== 'done' && task.status !== 'cancelled'" class="btn btn-outline btn-sm" @click="openCompleteTask(task)">{{ t('opportunity.detail.complete') }}</button>
               <button class="btn-ghost btn-sm" style="color:var(--danger)" @click="deleteTask(task)">✕</button>
             </div>
           </div>
         </div>
-        <EmptyState v-else icon="✅" title="暂无行动任务" />
+        <EmptyState v-else icon="✅" :title="t('opportunity.detail.noActionTasks')" />
       </template>
     </div>
 
@@ -507,19 +507,19 @@
                 <td>{{ r.hours || '—' }}</td>
                 <td>
                   {{ r.resourceDesc || '—' }}
-                  <div v-if="r.assigneeName" class="res-assignee">处理人：{{ r.assigneeName }}</div>
+                  <div v-if="r.assigneeName" class="res-assignee">{{ t('opportunity.detail.handler') }}：{{ r.assigneeName }}</div>
                   <div v-if="r.briefing || r.outcome" class="res-extra">
-                    <button class="btn-ghost btn-sm res-toggle" @click="toggleResDetail(r.id)">{{ resExpanded[r.id] ? '收起 ▴' : '简报/成果 ▾' }}</button>
+                    <button class="btn-ghost btn-sm res-toggle" @click="toggleResDetail(r.id)">{{ resExpanded[r.id] ? t('opportunity.detail.collapseDetail') : t('opportunity.detail.showBriefOutcome') }}</button>
                     <div v-if="resExpanded[r.id]" class="res-detail">
-                      <div v-if="r.briefing" class="res-detail-item"><span class="res-detail-label">简报</span>{{ r.briefing }}</div>
-                      <div v-if="r.outcome" class="res-detail-item"><span class="res-detail-label">成果</span>{{ r.outcome }}</div>
+                      <div v-if="r.briefing" class="res-detail-item"><span class="res-detail-label">{{ t('opportunity.detail.briefing') }}</span>{{ r.briefing }}</div>
+                      <div v-if="r.outcome" class="res-detail-item"><span class="res-detail-label">{{ t('opportunity.detail.outcome') }}</span>{{ r.outcome }}</div>
                     </div>
                   </div>
                 </td>
                 <td><span class="status-pill" :class="'pill-'+r.status">{{ resStatusLabel(r.status) }}</span></td>
                 <td>
-                  <button v-if="r.status === 'requested'" class="btn btn-outline btn-sm" style="margin-right:4px" @click="openAssignRes(r)">分配</button>
-                  <button v-if="r.status === 'assigned'" class="btn btn-outline btn-sm" style="margin-right:4px" @click="openReleaseRes(r)">释放</button>
+                  <button v-if="r.status === 'requested'" class="btn btn-outline btn-sm" style="margin-right:4px" @click="openAssignRes(r)">{{ t('opportunity.detail.assignResource') }}</button>
+                  <button v-if="r.status === 'assigned'" class="btn btn-outline btn-sm" style="margin-right:4px" @click="openReleaseRes(r)">{{ t('opportunity.detail.releaseResource') }}</button>
                   <button class="btn-ghost btn-sm" @click="openResource(r)">✎</button> <button class="btn-ghost btn-sm" style="color:var(--danger)" @click="deleteResource(r.id)">✕</button>
                 </td>
               </tr>
@@ -536,29 +536,29 @@
       <template v-else>
         <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;">
           <button class="btn btn-outline btn-sm" @click="openRequirement()">+ {{ t('oppRequirement.add') }}</button>
-          <button v-if="requirements.length && requirements.some(r => r.status !== 'confirmed')" class="btn btn-primary btn-sm" @click="confirmBaseline">✓ 确认需求基线</button>
-          <button v-if="requirements.length && requirements.some(r => r.status !== 'confirmed')" class="btn btn-outline btn-sm" @click="requestBaselineSign">电子签确认（#129）</button>
-          <button v-if="requirements.length" class="btn btn-ghost btn-sm" @click="openSignRecords">签署记录</button>
-          <span v-if="requirements.length && requirements.every(r => r.status === 'confirmed')" class="status-pill" style="background:color-mix(in srgb, var(--success,#2e7d32) 14%, transparent);color:var(--success,#2e7d32);">已锁定基线</span>
+          <button v-if="requirements.length && requirements.some(r => r.status !== 'confirmed')" class="btn btn-primary btn-sm" @click="confirmBaseline">✓ {{ t('opportunity.detail.confirmBaselineBtn') }}</button>
+          <button v-if="requirements.length && requirements.some(r => r.status !== 'confirmed')" class="btn btn-outline btn-sm" @click="requestBaselineSign">{{ t('opportunity.detail.eSignConfirm') }}</button>
+          <button v-if="requirements.length" class="btn btn-ghost btn-sm" @click="openSignRecords">{{ t('opportunity.detail.signRecords') }}</button>
+          <span v-if="requirements.length && requirements.every(r => r.status === 'confirmed')" class="status-pill" style="background:color-mix(in srgb, var(--success,#2e7d32) 14%, transparent);color:var(--success,#2e7d32);">{{ t('opportunity.detail.lockedBaseline') }}</span>
         </div>
 
         <!-- 电子签署记录弹窗（#129） -->
         <Teleport to="body">
           <div v-if="showSignModal" class="modal-overlay" @click.self="showSignModal = false">
             <div class="modal" style="max-width:560px;">
-              <div class="modal-header"><h3>需求基线电子签记录</h3><button class="btn-ghost btn-icon" @click="showSignModal = false">✕</button></div>
+              <div class="modal-header"><h3>{{ t('opportunity.detail.eSignRecordTitle') }}</h3><button class="btn-ghost btn-icon" @click="showSignModal = false">✕</button></div>
               <div class="modal-body">
-                <p class="text-dim" style="font-size:12px;">签署渠道为模拟（真实电子签厂商接入属 INTEG 集成项）。</p>
-                <p v-if="signRecords.length === 0" class="empty-cell">暂无签署记录</p>
+                <p class="text-dim" style="font-size:12px;">{{ t('opportunity.detail.eSignNote') }}</p>
+                <p v-if="signRecords.length === 0" class="empty-cell">{{ t('opportunity.detail.noSignRecords') }}</p>
                 <div v-for="sr in signRecords" :key="sr.id" style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;">
                   <div style="font-size:13px;font-weight:600;">{{ sr.docTitle }}</div>
                   <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">
-                    发起人 {{ sr.requestedBy || '—' }} · {{ sr.createdAt }}
-                    <template v-if="sr.status === 'signed'"> · 签署人 {{ sr.signerName }} · {{ sr.signedAt }} · 指纹 {{ sr.signHash }}</template>
+                    {{ t('opportunity.detail.initiator') }} {{ sr.requestedBy || '—' }} · {{ sr.createdAt }}
+                    <template v-if="sr.status === 'signed'"> · {{ t('opportunity.detail.signer') }} {{ sr.signerName }} · {{ sr.signedAt }} · {{ t('opportunity.detail.fingerprint') }} {{ sr.signHash }}</template>
                   </div>
                   <div style="margin-top:6px;">
-                    <span v-if="sr.status === 'signed'" class="status-pill" style="background:color-mix(in srgb, var(--success,#2e7d32) 14%, transparent);color:var(--success,#2e7d32);">已签署</span>
-                    <button v-else class="btn btn-primary btn-sm" @click="completeSign(sr)">模拟客户签署</button>
+                    <span v-if="sr.status === 'signed'" class="status-pill" style="background:color-mix(in srgb, var(--success,#2e7d32) 14%, transparent);color:var(--success,#2e7d32);">{{ t('opportunity.detail.signed') }}</span>
+                    <button v-else class="btn btn-primary btn-sm" @click="completeSign(sr)">{{ t('opportunity.detail.simulateSign') }}</button>
                   </div>
                 </div>
               </div>
@@ -593,7 +593,7 @@
         <div style="margin-bottom:16px"><button class="btn btn-primary btn-sm" @click="createQuotation">+ {{ t('quotation.create') }}</button></div>
         <div class="table-wrap" v-if="quotations.length">
           <table class="table">
-            <thead><tr><th>{{ t('opportunity.number') }}</th><th>{{ t('opportunity.name') }}</th><th>版本</th><th>{{ t('opportunity.amount') }}</th><th>{{ t('opportunity.stage') }}</th><th>有效期至</th><th>谈判记录</th></tr></thead>
+            <thead><tr><th>{{ t('opportunity.number') }}</th><th>{{ t('opportunity.name') }}</th><th>{{ t('opportunity.detail.version') }}</th><th>{{ t('opportunity.amount') }}</th><th>{{ t('opportunity.stage') }}</th><th>{{ t('opportunity.detail.validUntil') }}</th><th>{{ t('opportunity.detail.negotiationRecords') }}</th></tr></thead>
             <tbody>
               <tr v-for="q in quotations" :key="q.id" class="cursor-pointer" @click="$router.push(`/quotations/${q.id}`)">
                 <td>{{ q.quotNumber || 'QTN-' + q.id }}</td>
@@ -602,7 +602,7 @@
                 <td>¥{{ (q.finalAmount || q.totalAmount || 0).toLocaleString() }}</td>
                 <td><StatusBadge :status="q.status || 'draft'" :labels="quotationStatusLabels" /></td>
                 <td>{{ q.validUntil || '—' }}</td>
-                <td @click.stop="toggleNegotiations(q.id)"><button class="btn btn-outline btn-sm">{{ negotiations[q.id] ? '隐藏' : '查看' }}</button></td>
+                <td @click.stop="toggleNegotiations(q.id)"><button class="btn btn-outline btn-sm">{{ negotiations[q.id] ? t('opportunity.detail.hide') : t('opportunity.detail.view') }}</button></td>
               </tr>
             </tbody>
           </table>
@@ -610,7 +610,7 @@
         <!-- Negotiations sub-section -->
         <template v-for="q in quotations" :key="'neg-' + q.id">
           <div v-if="negotiations[q.id]" class="card" style="margin-top:12px">
-            <div class="card-header"><h3>谈判记录 — {{ q.name || q.number }}</h3></div>
+            <div class="card-header"><h3>{{ t('opportunity.detail.negotiationRecords') }} — {{ q.name || q.number }}</h3></div>
             <div class="card-body">
               <LoadingSpinner v-if="negLoading[q.id]" :inline="true" />
               <div v-else-if="negotiations[q.id] && negotiations[q.id].length" style="display:flex;flex-direction:column;gap:12px">
@@ -618,14 +618,14 @@
                   <div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">{{ neg.round || 1 }}</div>
                   <div style="flex:1">
                     <div style="display:flex;gap:12px;font-size:12px;color:var(--text-tertiary);margin-bottom:4px">
-                      <span>第{{ neg.round || 1 }}轮</span><span>{{ neg.createdAt || neg.date }}</span><span v-if="neg.amount">¥{{ (neg.amount || 0).toLocaleString() }}</span>
+                      <span>{{ t('opportunity.detail.roundLabel', { n: neg.round || 1 }) }}</span><span>{{ neg.createdAt || neg.date }}</span><span v-if="neg.amount">¥{{ (neg.amount || 0).toLocaleString() }}</span>
                     </div>
                     <div v-if="neg.content" style="font-size:14px">{{ neg.content }}</div>
-                    <div v-if="neg.result" style="margin-top:4px;font-size:13px;color:var(--primary);font-weight:500">结果: {{ neg.result }}</div>
+                    <div v-if="neg.result" style="margin-top:4px;font-size:13px;color:var(--primary);font-weight:500">{{ t('opportunity.detail.negotiationResult') }}: {{ neg.result }}</div>
                   </div>
                 </div>
               </div>
-              <EmptyState v-else icon="💬" title="暂无谈判记录" />
+              <EmptyState v-else icon="💬" :title="t('opportunity.detail.noNegotiationRecords')" />
             </div>
           </div>
         </template>
@@ -698,7 +698,7 @@
             </div>
             <div class="form-group">
               <label class="form-label">{{ t('oppClose.competitor') }}</label>
-              <input class="form-input" v-model="closeForm.wonCompetitorName" placeholder="中标竞品名称" />
+              <input class="form-input" v-model="closeForm.wonCompetitorName" :placeholder="t('opportunity.detail.winnerProductName')" />
             </div>
             <div class="form-group">
               <label class="form-label">{{ closeForm.closeType === 'won' ? t('oppClose.wonAnalysis') : t('oppClose.lostAnalysis') }}</label>
@@ -731,7 +731,7 @@
             <thead><tr><th>{{ t('oppPresales.taskType') }}</th><th>{{ t('oppPresales.taskTitle') }}</th><th>{{ t('oppPresales.assignee') }}</th><th>{{ t('common.status') }}</th><th>{{ t('oppPresales.dueDate') }}</th><th></th></tr></thead>
             <tbody>
               <tr v-for="task in psTasks" :key="task.id">
-                <td><span class="tag tag-info">{{ task.taskType }}</span></td>
+                <td><span class="tag tag-info">{{ taskTypeLabel(task.taskType) }}</span></td>
                 <td><strong>{{ task.title }}</strong><div v-if="task.description" style="font-size:12px;color:var(--text-tertiary)">{{ task.description }}</div></td>
                 <td>{{ task.assigneeName || '—' }}</td>
                 <td><span class="status-pill" :class="'pill-'+task.status">{{ t('oppPresales.status_'+task.status) }}</span></td>
@@ -751,7 +751,7 @@
             <tbody>
               <tr v-for="wh in psHours" :key="wh.id">
                 <td>{{ wh.userName || '—' }}</td>
-                <td>{{ wh.workType }}</td>
+                <td>{{ workTypeLabel(wh.workType) }}</td>
                 <td>{{ wh.hours }}h</td>
                 <td>{{ wh.workDate || '—' }}</td>
                 <td><span class="status-pill" :class="'pill-'+wh.status">{{ t('oppPresales.whStatus_'+wh.status) }}</span></td>
@@ -812,14 +812,14 @@
               <div style="display:flex;gap:8px;align-items:center">
                 <span class="status-pill" :class="'pill-'+(neg.status||'ongoing')">{{ t('oppNegotiation.status_'+(neg.status||'ongoing')) }}</span>
                 <button class="btn btn-outline btn-sm" @click="openNegotiation(neg)">{{ t('common.edit') }}</button>
-                <button class="btn btn-outline btn-sm" style="color:var(--danger,#e5484d)" @click="removeNegotiation(neg)">删除</button>
+                <button class="btn btn-outline btn-sm" style="color:var(--danger,#e5484d)" @click="removeNegotiation(neg)">{{ t('common.delete') }}</button>
               </div>
             </div>
             <div v-if="neg.content" style="font-size:14px;margin-bottom:8px">{{ neg.content }}</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
               <div v-if="neg.consensus"><span style="color:var(--text-tertiary)">{{ t('oppNegotiation.consensus') }}:</span> {{ neg.consensus }}</div>
               <div v-if="neg.disagreement"><span style="color:var(--text-tertiary)">{{ t('oppNegotiation.disagreement') }}:</span> {{ neg.disagreement }}</div>
-              <div v-if="neg.concession"><span style="color:var(--text-tertiary)">{{ t('oppNegotiation.concession') }}:</span> ¥{{ (neg.concession||0).toLocaleString() }} <span v-if="neg.concessionType">({{ neg.concessionType }})</span></div>
+              <div v-if="neg.concession"><span style="color:var(--text-tertiary)">{{ t('oppNegotiation.concession') }}:</span> ¥{{ (neg.concession||0).toLocaleString() }} <span v-if="neg.concessionType">({{ negTypeLabel(neg.concessionType) }})</span></div>
               <div v-if="neg.nextRoundTime"><span style="color:var(--text-tertiary)">{{ t('oppNegotiation.nextRound') }}:</span> {{ neg.nextRoundTime }}</div>
             </div>
             <div v-if="neg.participants" style="margin-top:8px;font-size:12px;color:var(--text-tertiary)">{{ t('oppNegotiation.participants') }}: {{ neg.participants }}</div>
@@ -850,23 +850,23 @@
               <div class="form-group"><label class="form-label">{{ t('opportunity.estimatedCloseDate') }}</label><input class="form-input" type="date" v-model="form.estimatedCloseDate" /></div>
             </div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">客户预算（#180）</label><input class="form-input" type="number" min="0" v-model.number="form.customerBudget" /></div>
-              <div class="form-group"><label class="form-label">预算来源</label>
+              <div class="form-group"><label class="form-label">{{ t('opportunity.detail.customerBudget') }}</label><input class="form-input" type="number" min="0" v-model.number="form.customerBudget" /></div>
+              <div class="form-group"><label class="form-label">{{ t('opportunity.detail.budgetSource') }}</label>
                 <select class="form-input" v-model="form.budgetSource">
-                  <option value="">—</option><option value="direct">客户直说</option><option value="bid_file">招标文件</option>
-                  <option value="history">历史参考</option><option value="industry">行业基准</option><option value="indirect">间接了解</option>
+                  <option value="">—</option><option value="direct">{{ t('opportunity.detail.budgetDirect') }}</option><option value="bid_file">{{ t('opportunity.detail.budgetBidFile') }}</option>
+                  <option value="history">{{ t('opportunity.detail.budgetHistory') }}</option><option value="industry">{{ t('opportunity.detail.budgetIndustry') }}</option><option value="indirect">{{ t('opportunity.detail.budgetIndirect') }}</option>
                 </select>
               </div>
             </div>
-            <div class="form-group"><label class="form-label">价格敏感度</label>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.priceSensitivity') }}</label>
               <select class="form-input" v-model="form.priceSensitivity">
-                <option value="">—</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option>
+                <option value="">—</option><option value="high">{{ t('opportunity.detail.sensitivityHigh') }}</option><option value="mid">{{ t('opportunity.detail.sensitivityMid') }}</option><option value="low">{{ t('opportunity.detail.sensitivityLow') }}</option>
               </select>
             </div>
             <div class="form-group"><label class="form-label">{{ t('opportunity.type') }}</label><input class="form-input" v-model="form.oppType" /></div>
             <div class="form-group"><label class="form-label">{{ t('opportunity.source') }}</label><input class="form-input" v-model="form.sourceChannel" /></div>
             <div class="form-group"><label class="form-label">{{ t('opportunity.needOverview') }}</label><textarea class="form-input" v-model="form.needOverview" rows="2"></textarea></div>
-            <div class="form-group"><label class="form-label">{{ t('opportunity.productLines') }}</label><input class="form-input" v-model="productLinesStr" placeholder="逗号分隔" /></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.productLines') }}</label><input class="form-input" v-model="productLinesStr" :placeholder="t('opportunity.detail.commaSeparated')" /></div>
             <div style="display:flex;gap:16px;margin-top:8px">
               <label style="display:flex;align-items:center;gap:4px;font-size:13px"><input type="checkbox" v-model="form.isKeyOpp" /> {{ t('opportunity.isKey') }}</label>
               <label style="display:flex;align-items:center;gap:4px;font-size:13px"><input type="checkbox" v-model="form.isSelectOpp" /> {{ t('opportunity.isSelect') }}</label>
@@ -918,7 +918,7 @@
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group"><label class="form-label">{{ t('oppFollowUp.type') }}</label>
-                <select class="form-input" v-model="fuForm.followType"><option value="电话">电话</option><option value="邮件">邮件</option><option value="微信">微信</option><option value="拜访">拜访</option></select>
+                <select class="form-input" v-model="fuForm.followType"><option value="电话">{{ t('opportunity.detail.followTypePhone') }}</option><option value="邮件">{{ t('opportunity.detail.followTypeEmail') }}</option><option value="微信">{{ t('opportunity.detail.followTypeWechat') }}</option><option value="拜访">{{ t('opportunity.detail.followTypeVisit') }}</option></select>
               </div>
               <div class="form-group"><label class="form-label">{{ t('oppFollowUp.sentiment') }}</label>
                 <select class="form-input" v-model="fuForm.sentiment"><option value="positive">{{ t('oppFollowUp.sentiment_positive') }}</option><option value="neutral">{{ t('oppFollowUp.sentiment_neutral') }}</option><option value="negative">{{ t('oppFollowUp.sentiment_negative') }}</option></select>
@@ -941,7 +941,7 @@
           <div class="modal-body">
             <div class="form-group"><label class="form-label">{{ t('oppResource.type') }} *</label>
               <select class="form-input" v-model="resForm.resourceType">
-                <option value="" disabled>请选择资源类型</option>
+                <option value="" disabled>{{ t('opportunity.detail.selectResType') }}</option>
                 <option v-if="resForm.resourceType && !resourceTypeOptions.some(o => o.value === resForm.resourceType)" :value="resForm.resourceType">{{ resForm.resourceType }}</option>
                 <option v-for="rt in resourceTypeOptions" :key="rt.value" :value="rt.value">{{ rt.label }}</option>
               </select>
@@ -950,9 +950,9 @@
             <div class="form-group"><label class="form-label">{{ t('oppResource.resourceDesc') }}</label><textarea class="form-input" v-model="resForm.resourceDesc" rows="2"></textarea></div>
             <div class="form-group" v-if="resEditing"><label class="form-label">{{ t('oppResource.status') }}</label>
               <select class="form-input" v-model="resForm.status">
-                <option value="requested">待分配</option>
-                <option value="assigned">已分配</option>
-                <option value="released">已释放</option>
+                <option value="requested">{{ t('opportunity.detail.resStatusRequested') }}</option>
+                <option value="assigned">{{ t('opportunity.detail.resStatusAssigned') }}</option>
+                <option value="released">{{ t('opportunity.detail.resStatusReleased') }}</option>
                 <option value="pending">{{ t('oppResource.status_pending') }}</option>
                 <option value="approved">{{ t('oppResource.status_approved') }}</option>
                 <option value="rejected">{{ t('oppResource.status_rejected') }}</option>
@@ -997,8 +997,8 @@
         <div class="modal" style="max-width:420px">
           <div class="modal-header"><h3>{{ t('oppCollaboration.add') }}</h3><button class="btn-ghost btn-icon" @click="showAddCollab = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">用户名</label><input class="form-input" v-model="collabForm.userId" placeholder="输入用户名" /></div>
-            <div class="form-group"><label class="form-label">姓名</label><input class="form-input" v-model="collabForm.userName" /></div>
+            <div class="form-group"><label class="form-label">{{ t('oppCollaboration.userId') }}</label><input class="form-input" v-model="collabForm.userId" :placeholder="t('oppCollaboration.userIdPlaceholder')" /></div>
+            <div class="form-group"><label class="form-label">{{ t('oppCollaboration.userName') }}</label><input class="form-input" v-model="collabForm.userName" /></div>
             <div class="form-group"><label class="form-label">{{ t('oppCollaboration.role') }}</label>
               <select class="form-input" v-model="collabForm.role"><option value="sales">{{ t('oppCollaboration.role_sales') }}</option><option value="presales">{{ t('oppCollaboration.role_presales') }}</option><option value="tech">{{ t('oppCollaboration.role_tech') }}</option><option value="delivery">{{ t('oppCollaboration.role_delivery') }}</option><option value="cs">{{ t('oppCollaboration.role_cs') }}</option></select>
             </div>
@@ -1016,7 +1016,7 @@
           <div class="modal-header"><h3>{{ psTaskEditing ? t('common.edit') : t('oppPresales.addTask') }}</h3><button class="btn-ghost btn-icon" @click="showPsTaskModal = false">✕</button></div>
           <div class="modal-body">
             <div class="form-group"><label class="form-label">{{ t('oppPresales.taskType') }} *</label>
-              <select class="form-input" v-model="psTaskForm.taskType"><option value="solution">方案设计</option><option value="demo">产品演示</option><option value="poc">POC验证</option><option value="bid">招投标支持</option><option value="tech">技术答疑</option><option value="other">其他</option></select>
+              <select class="form-input" v-model="psTaskForm.taskType"><option value="solution">{{ t('opportunity.detail.taskTypeSolution') }}</option><option value="demo">{{ t('opportunity.detail.taskTypeDemo') }}</option><option value="poc">{{ t('opportunity.detail.taskTypePoc') }}</option><option value="bid">{{ t('opportunity.detail.taskTypeBid') }}</option><option value="tech">{{ t('opportunity.detail.taskTypeTech') }}</option><option value="other">{{ t('opportunity.detail.taskTypeOther') }}</option></select>
             </div>
             <div class="form-group"><label class="form-label">{{ t('oppPresales.taskTitle') }} *</label><input class="form-input" v-model="psTaskForm.title" /></div>
             <div class="form-group"><label class="form-label">{{ t('oppPresales.description') }}</label><textarea class="form-input" v-model="psTaskForm.description" rows="2"></textarea></div>
@@ -1047,7 +1047,7 @@
           <div class="modal-body">
             <div class="form-group"><label class="form-label">{{ t('oppPresales.userName') }} *</label><input class="form-input" v-model="whForm.userName" /></div>
             <div class="form-group"><label class="form-label">{{ t('oppPresales.workType') }} *</label>
-              <select class="form-input" v-model="whForm.workType"><option value="solution">方案设计</option><option value="demo">产品演示</option><option value="poc">POC验证</option><option value="bid">招投标</option><option value="meeting">会议</option><option value="other">其他</option></select>
+              <select class="form-input" v-model="whForm.workType"><option value="solution">{{ t('opportunity.detail.workTypeSolution') }}</option><option value="demo">{{ t('opportunity.detail.workTypeDemo') }}</option><option value="poc">{{ t('opportunity.detail.workTypePoc') }}</option><option value="bid">{{ t('opportunity.detail.workTypeBid') }}</option><option value="meeting">{{ t('opportunity.detail.workTypeMeeting') }}</option><option value="other">{{ t('opportunity.detail.workTypeOther') }}</option></select>
             </div>
             <div class="form-row">
               <div class="form-group"><label class="form-label">{{ t('oppPresales.hours') }}</label><input class="form-input" type="number" min="0" step="0.5" v-model.number="whForm.hours" /></div>
@@ -1108,7 +1108,7 @@
             <div class="form-row-3">
               <div class="form-group"><label class="form-label">{{ t('oppNegotiation.concession') }}</label><input class="form-input" type="number" v-model.number="negForm.concession" /></div>
               <div class="form-group"><label class="form-label">{{ t('oppNegotiation.concessionType') }}</label>
-                <select class="form-input" v-model="negForm.concessionType"><option value="price">价格</option><option value="term">条款</option><option value="service">服务</option><option value="other">其他</option></select>
+                <select class="form-input" v-model="negForm.concessionType"><option value="price">{{ t('opportunity.detail.negTypePrice') }}</option><option value="term">{{ t('opportunity.detail.negTypeTerm') }}</option><option value="service">{{ t('opportunity.detail.negTypeService') }}</option><option value="other">{{ t('opportunity.detail.negTypeOther') }}</option></select>
               </div>
               <div class="form-group"><label class="form-label">{{ t('oppNegotiation.status') }}</label>
                 <select class="form-input" v-model="negForm.status"><option value="ongoing">{{ t('oppNegotiation.status_ongoing') }}</option><option value="reached">{{ t('oppNegotiation.status_reached') }}</option><option value="broken">{{ t('oppNegotiation.status_broken') }}</option></select>
@@ -1129,18 +1129,18 @@
       <!-- Action Task Modal (#111) -->
       <div v-if="showTaskModal" class="modal-overlay" @click.self="showTaskModal = false">
         <div class="modal" style="max-width:480px">
-          <div class="modal-header"><h3>新建任务</h3><button class="btn-ghost btn-icon" @click="showTaskModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('opportunity.detail.newTask') }}</h3><button class="btn-ghost btn-icon" @click="showTaskModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">标题 *</label><input class="form-input" v-model="taskForm.title" placeholder="任务标题" /></div>
-            <div class="form-group"><label class="form-label">描述</label><textarea class="form-input" v-model="taskForm.description" rows="2" placeholder="任务描述"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.taskTitleLabel') }}</label><input class="form-input" v-model="taskForm.title" :placeholder="t('opportunity.detail.taskTitlePlaceholder')" /></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.taskDesc') }}</label><textarea class="form-input" v-model="taskForm.description" rows="2" :placeholder="t('opportunity.detail.taskDescPlaceholder')"></textarea></div>
             <div class="form-row">
-              <div class="form-group"><label class="form-label">负责人</label>
+              <div class="form-group"><label class="form-label">{{ t('opportunity.detail.assignee') }}</label>
                 <select class="form-input" v-model="taskForm.assigneeId">
-                  <option value="">请选择</option>
+                  <option value="">{{ t('opportunity.detail.selectAssignee') }}</option>
                   <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }}</option>
                 </select>
               </div>
-              <div class="form-group"><label class="form-label">截止日期</label><input class="form-input" type="date" v-model="taskForm.dueDate" /></div>
+              <div class="form-group"><label class="form-label">{{ t('opportunity.detail.dueDate') }}</label><input class="form-input" type="date" v-model="taskForm.dueDate" /></div>
             </div>
           </div>
           <div class="modal-footer">
@@ -1153,14 +1153,14 @@
       <!-- Complete Task Modal (#111) -->
       <div v-if="showCompleteTaskModal" class="modal-overlay" @click.self="showCompleteTaskModal = false">
         <div class="modal" style="max-width:440px">
-          <div class="modal-header"><h3>完成任务</h3><button class="btn-ghost btn-icon" @click="showCompleteTaskModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('opportunity.detail.completeTask') }}</h3><button class="btn-ghost btn-icon" @click="showCompleteTaskModal = false">✕</button></div>
           <div class="modal-body">
             <p class="ptask-complete-name">{{ completingTask?.title }}</p>
-            <div class="form-group"><label class="form-label">完成结果</label><textarea class="form-input" v-model="completeResult" rows="3" placeholder="请填写任务执行结果"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.completeResult') }}</label><textarea class="form-input" v-model="completeResult" rows="3" :placeholder="t('opportunity.detail.completeResultPlaceholder')"></textarea></div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showCompleteTaskModal = false">{{ t('common.cancel') }}</button>
-            <button class="btn btn-primary" @click="submitCompleteTask" :disabled="completeSaving">{{ completeSaving ? '...' : '确认完成' }}</button>
+            <button class="btn btn-primary" @click="submitCompleteTask" :disabled="completeSaving">{{ completeSaving ? '...' : t('opportunity.detail.confirmComplete') }}</button>
           </div>
         </div>
       </div>
@@ -1168,19 +1168,19 @@
       <!-- Assign Resource Modal (#117/#118) -->
       <div v-if="showAssignResModal" class="modal-overlay" @click.self="showAssignResModal = false">
         <div class="modal" style="max-width:440px">
-          <div class="modal-header"><h3>分配资源</h3><button class="btn-ghost btn-icon" @click="showAssignResModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('opportunity.detail.assignResource') }}</h3><button class="btn-ghost btn-icon" @click="showAssignResModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">被分配人 *</label>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.assigneeRequired') }}</label>
               <select class="form-input" v-model="assignResForm.assigneeId">
-                <option value="">请选择被分配人</option>
+                <option value="">{{ t('opportunity.detail.selectAssignee') }}</option>
                 <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }}</option>
               </select>
             </div>
-            <div class="form-group"><label class="form-label">简报</label><textarea class="form-input" v-model="assignResForm.briefing" rows="3" placeholder="背景材料 / 简报说明"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.briefing') }}</label><textarea class="form-input" v-model="assignResForm.briefing" rows="3" :placeholder="t('opportunity.detail.briefingPlaceholder')"></textarea></div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showAssignResModal = false">{{ t('common.cancel') }}</button>
-            <button class="btn btn-primary" @click="submitAssignRes" :disabled="!assignResForm.assigneeId || assignResSaving">{{ assignResSaving ? '...' : '确认分配' }}</button>
+            <button class="btn btn-primary" @click="submitAssignRes" :disabled="!assignResForm.assigneeId || assignResSaving">{{ assignResSaving ? t('common.saving') : t('opportunity.detail.confirmAssign') }}</button>
           </div>
         </div>
       </div>
@@ -1188,13 +1188,13 @@
       <!-- Release Resource Modal (#117/#118) -->
       <div v-if="showReleaseResModal" class="modal-overlay" @click.self="showReleaseResModal = false">
         <div class="modal" style="max-width:440px">
-          <div class="modal-header"><h3>释放资源</h3><button class="btn-ghost btn-icon" @click="showReleaseResModal = false">✕</button></div>
+          <div class="modal-header"><h3>{{ t('opportunity.detail.releaseResource') }}</h3><button class="btn-ghost btn-icon" @click="showReleaseResModal = false">✕</button></div>
           <div class="modal-body">
-            <div class="form-group"><label class="form-label">成果</label><textarea class="form-input" v-model="releaseOutcome" rows="3" placeholder="参与结果 / 输出记录"></textarea></div>
+            <div class="form-group"><label class="form-label">{{ t('opportunity.detail.outcome') }}</label><textarea class="form-input" v-model="releaseOutcome" rows="3" :placeholder="t('opportunity.detail.outcomePlaceholder')"></textarea></div>
           </div>
           <div class="modal-footer">
             <button class="btn btn-outline" @click="showReleaseResModal = false">{{ t('common.cancel') }}</button>
-            <button class="btn btn-primary" @click="submitReleaseRes" :disabled="releaseResSaving">{{ releaseResSaving ? '...' : '确认释放' }}</button>
+            <button class="btn btn-primary" @click="submitReleaseRes" :disabled="releaseResSaving">{{ releaseResSaving ? t('common.saving') : t('opportunity.detail.confirmRelease') }}</button>
           </div>
         </div>
       </div>
@@ -1216,9 +1216,9 @@
   <!-- P2：未找到态（原永久 LoadingSpinner） -->
   <div v-else class="page-view od-notfound" style="text-align:center;padding:80px">
     <template v-if="notFound">
-      <h2 style="margin:0 0 8px;font-size:18px;color:var(--ink,#1c1f27)">商机不存在</h2>
-      <p style="margin:0 0 20px;font-size:13px;color:var(--text-2,#5c6270)">该商机可能已被删除或链接有误</p>
-      <button class="btn btn-primary" @click="router.push('/opportunities')">返回商机列表</button>
+      <h2 style="margin:0 0 8px;font-size:18px;color:var(--ink,#1c1f27)">{{ t('opportunity.detail.customerNotFound') }}</h2>
+      <p style="margin:0 0 20px;font-size:13px;color:var(--text-2,#5c6270)">{{ t('opportunity.detail.customerDeletedMsg') }}</p>
+      <button class="btn btn-primary" @click="router.push('/opportunities')">{{ t('opportunity.detail.backToOppList') }}</button>
     </template>
     <LoadingSpinner v-else :text="t('common.loading')" />
   </div>
@@ -1261,17 +1261,17 @@ const stepperStages = computed(() => {
 })
 
 // ── Tabs ──
-const tabs = [
+const tabs = computed(() => [
   { key: 'overview', label: t('opportunity.tabs.overview') },
   { key: 'bant', label: t('opportunity.tabs.bant') },
   { key: 'score', label: t('opportunity.tabs.score') },
-  { key: 'value', label: '价值评估' },
+  { key: 'value', label: t('opportunity.tabs.value') },
   { key: 'competitors', label: t('opportunity.tabs.competitors') },
-  { key: 'battle', label: '作战地图' },
+  { key: 'battle', label: t('opportunity.tabs.battle') },
   { key: 'team', label: t('opportunity.tabs.team') },
   { key: 'history', label: t('opportunity.tabs.history') },
   { key: 'followups', label: t('opportunity.tabs.followups') },
-  { key: 'tasks', label: '行动任务' },
+  { key: 'tasks', label: t('opportunity.tabs.tasks') },
   { key: 'resources', label: t('opportunity.tabs.resources') },
   { key: 'requirements', label: t('opportunity.tabs.requirements') },
   { key: 'quotations', label: t('opportunity.tabs.quotations') },
@@ -1280,15 +1280,15 @@ const tabs = [
   { key: 'negotiation', label: t('opportunity.tabs.negotiation') },
   { key: 'prediction', label: t('opportunity.tabs.prediction') },
   { key: 'close', label: t('opportunity.tabs.close') },
-]
+])
 
 // 18 个 Tab 按业务语义分组,降低导航认知负担
 const tabGroups = computed(() => [
-  { title: '评估与作战', items: tabs.filter(x => ['overview', 'bant', 'score', 'value', 'competitors', 'battle'].includes(x.key)) },
-  { title: '协同与执行', items: tabs.filter(x => ['team', 'tasks', 'resources', 'requirements'].includes(x.key)) },
-  { title: '过程记录', items: tabs.filter(x => ['history', 'followups'].includes(x.key)) },
-  { title: '报价与成本', items: tabs.filter(x => ['quotations', 'presales', 'cost', 'negotiation'].includes(x.key)) },
-  { title: '预测与关单', items: tabs.filter(x => ['prediction', 'close'].includes(x.key)) },
+  { title: t('opportunity.detail.tabGroupEval'), items: tabs.value.filter(x => ['overview', 'bant', 'score', 'value', 'competitors', 'battle'].includes(x.key)) },
+  { title: t('opportunity.detail.tabGroupCollab'), items: tabs.value.filter(x => ['team', 'tasks', 'resources', 'requirements'].includes(x.key)) },
+  { title: t('opportunity.detail.tabGroupProcess'), items: tabs.value.filter(x => ['history', 'followups'].includes(x.key)) },
+  { title: t('opportunity.detail.tabGroupQuote'), items: tabs.value.filter(x => ['quotations', 'presales', 'cost', 'negotiation'].includes(x.key)) },
+  { title: t('opportunity.detail.tabGroupForecast'), items: tabs.value.filter(x => ['prediction', 'close'].includes(x.key)) },
 ])
 
 const activeTab = ref('overview')
@@ -1305,7 +1305,7 @@ const stageColor = computed(() => getStageColor(opp.value?.stage) || '#6b7280')
 
 // ── 阶段停留预警（#108） ──
 const stallAlertLabel = computed(() => {
-  const map = { yellow: '停滞提醒', orange: '停滞升级', red: '严重停滞' }
+  const map = { yellow: t('opportunity.detail.stallYellow'), orange: t('opportunity.detail.stallOrange'), red: t('opportunity.detail.stallRed') }
   const level = opp.value?.stallAlertLevel
   return (level && level !== 'none' && map[level]) ? map[level] : ''
 })
@@ -1321,7 +1321,7 @@ async function loadWinFactors() {
   try {
     const res = await api.get(`/opportunities/${oppId.value}/win-rate`)
     winFactors.value = res.data?.data?.factors || []
-  } catch (e) { toast.error('加载赢率因子失败') }
+  } catch (e) { toast.error(t('opportunity.detail.loadWinFactorFailed')) }
 }
 
 const canAdvance = computed(() => {
@@ -1365,12 +1365,12 @@ async function switchTab(key) {
     }
   } catch (e) {
     console.error(`Failed to load tab ${key}:`, e)
-    toast.error(`「${key}」页签数据加载失败`)
+    toast.error(t('opportunity.detail.tabLoadFailed', { key }))
     return
   }
   // P2：加载器内部失败（已标记）统一提示，替代原静默吞错
   if (tabLoadFailed.value) {
-    toast.error('页签数据加载失败，请稍后重试')
+    toast.error(t('opportunity.detail.tabLoadFailedGeneric'))
   }
 }
 
@@ -1379,7 +1379,7 @@ const bantLoading = ref(false), bantData = ref(null), bantForm = reactive({ budg
 const bantTotal = computed(() => bantData.value ? bantData.value.budgetScore + bantData.value.authorityScore + bantData.value.needScore + bantData.value.timelineScore : 0)
 
 async function loadBANT() { bantLoading.value = true; try { bantData.value = await dataStore.fetchBANT(oppId.value); if (bantData.value) Object.assign(bantForm, { budgetScore: bantData.value.budgetScore, authorityScore: bantData.value.authorityScore, needScore: bantData.value.needScore, timelineScore: bantData.value.timelineScore }) } catch(e){ tabLoadFailed.value = true } finally { bantLoading.value = false } }
-async function saveBANT() { bantSaving.value = true; try { bantData.value = await dataStore.createBANT(oppId.value, { ...bantForm }); toast.success(t('message.updateSuccess')) } catch(e){ toast.error('保存失败') } finally { bantSaving.value = false } }
+async function saveBANT() { bantSaving.value = true; try { bantData.value = await dataStore.createBANT(oppId.value, { ...bantForm }); toast.success(t('message.updateSuccess')) } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { bantSaving.value = false } }
 
 const scoreLoading = ref(false), scoreData = ref(null), scoreSaving = ref(false)
 const scoreDims = [{ key: 'customerValue', weight: 20 }, { key: 'amountScore', weight: 20 }, { key: 'competition', weight: 15 }, { key: 'solutionMatch', weight: 15 }, { key: 'feasibility', weight: 15 }, { key: 'paymentRisk', weight: 15 }]
@@ -1394,7 +1394,7 @@ const scoreGrade = computed(() => {
 })
 
 async function loadScores() { scoreLoading.value = true; try { scoreData.value = await dataStore.fetchScores(oppId.value); if (scoreData.value) Object.keys(scoreForm).forEach(k => scoreForm[k] = scoreData.value[k] || 5) } catch(e){ tabLoadFailed.value = true } finally { scoreLoading.value = false } }
-async function saveScore() { scoreSaving.value = true; try { scoreData.value = await dataStore.createScore(oppId.value, { ...scoreForm }); toast.success(t('message.updateSuccess')) } catch(e){ toast.error('保存失败') } finally { scoreSaving.value = false } }
+async function saveScore() { scoreSaving.value = true; try { scoreData.value = await dataStore.createScore(oppId.value, { ...scoreForm }); toast.success(t('message.updateSuccess')) } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { scoreSaving.value = false } }
 
 // ── 价值评估（#103） ──
 const valSaving = ref(false)
@@ -1406,7 +1406,7 @@ function prepareValueForm() {
   valForm.strategicValue = o?.strategicValue || ''
   valForm.derivativeValue = o?.derivativeValue || ''
 }
-function valRatingLabel(r) { return { high: '高', mid: '中', low: '低' }[r] || '未评级' }
+function valRatingLabel(r) { return { high: t('opportunity.detail.valHigh'), mid: t('opportunity.detail.valMid'), low: t('opportunity.detail.valLow') }[r] || t('opportunity.detail.valUnrated') }
 async function saveValueAssessment() {
   valSaving.value = true
   try {
@@ -1417,7 +1417,7 @@ async function saveValueAssessment() {
       derivativeValue: valForm.derivativeValue
     })
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('保存失败') } finally { valSaving.value = false }
+  } catch(e) { toast.error(t('opportunity.detail.saveFailed')) } finally { valSaving.value = false }
 }
 
 const compLoading = ref(false), competitors = ref([]), showCompModal = ref(false), compEditing = ref(null), compSaving = ref(false)
@@ -1435,11 +1435,11 @@ async function saveCompetitor() {
     if (compEditing.value) { await dataStore.updateCompetitor(oppId.value, compEditing.value, { ...compForm }) }
     else { await dataStore.createCompetitor(oppId.value, { ...compForm }) }
     showCompModal.value = false; await loadCompetitors(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { compSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { compSaving.value = false }
 }
 async function deleteCompetitor(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteCompetitor(oppId.value, id); await loadCompetitors(); toast.success(t('message.deleteSuccess')) } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteCompetitor(oppId.value, id); await loadCompetitors(); toast.success(t('message.deleteSuccess')) } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── 作战地图（#121） ──
@@ -1455,35 +1455,35 @@ async function loadBattleMap() {
   } catch(e) { console.error('Failed to load battle map:', e) }
   finally { battleLoading.value = false }
 }
-function blindRoleLabel(r) { return { EB: '决策者', TB: '技术决策者', UB: '使用决策者' }[r] || r }
+function blindRoleLabel(r) { return { EB: t('opportunity.detail.roleEB'), TB: t('opportunity.detail.roleTB'), UB: t('opportunity.detail.roleUB') }[r] || r }
 function contactRoles(ct) { return (ct.roles && ct.roles.length) ? ct.roles : (ct.role ? [ct.role] : []) }
-function battleRoleLabel(r) { return { EB: '决策者', TB: '技术决策者', UB: '使用决策者', influencer: '影响者', gatekeeper: '把关者', coach: '内线教练' }[r] || r }
-function stanceLabel(s) { return { support: '支持', neutral: '中立', oppose: '反对', unknown: '未知' }[s] || '未知' }
-function relationTypeLabel(t) { return { superior: '上下级', subordinate: '汇报', colleague: '同事', opposed: '对立', relative: '亲属' }[t] || t }
-function standingLabel(s) { return { strong: '优势', medium: '持平', weak: '劣势', unknown: '未知' }[s] || s || '未知' }
+function battleRoleLabel(r) { return { EB: t('opportunity.detail.roleEB'), TB: t('opportunity.detail.roleTB'), UB: t('opportunity.detail.roleUB'), influencer: t('opportunity.detail.roleInfluencer'), gatekeeper: t('opportunity.detail.roleGatekeeper'), coach: t('opportunity.detail.roleCoach') }[r] || r }
+function stanceLabel(s) { return { support: t('opportunity.detail.stanceSupport'), neutral: t('opportunity.detail.stanceNeutral'), oppose: t('opportunity.detail.stanceOppose'), unknown: t('opportunity.detail.stanceUnknown') }[s] || t('opportunity.detail.stanceUnknown') }
+function relationTypeLabel(rt) { return { superior: t('opportunity.detail.relSuperior'), subordinate: t('opportunity.detail.relSubordinate'), colleague: t('opportunity.detail.relColleague'), opposed: t('opportunity.detail.relOpposed'), relative: t('opportunity.detail.relRelative') }[rt] || rt }
+function standingLabel(s) { return { strong: t('opportunity.detail.standingStrong'), medium: t('opportunity.detail.standingMedium'), weak: t('opportunity.detail.standingWeak'), unknown: t('opportunity.detail.standingUnknown') }[s] || s || t('opportunity.detail.standingUnknown') }
 
 // 关系深度修改 → 同步写回客户联系人（沿用 store 的 updateCustomer）
 async function changeRelationDepth(contact, depth) {
   const cust = dataStore.customers.find(c => c.id === opp.value?.customerId)
-  if (!cust) { toast.error('未找到商机对应客户'); return }
+  if (!cust) { toast.error(t('opportunity.detail.customerNotFoundForOpp')); return }
   try {
     const newContacts = (cust.contacts || []).map(c => c.id === contact.id ? { ...c, relationDepth: depth } : c)
     await dataStore.updateCustomer(cust.id, { contacts: newContacts })
     await loadBattleMap()
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('更新失败') }
+  } catch(e) { toast.error(t('opportunity.detail.updateFailed')) }
 }
 
 // 竞品覆盖联系人编辑（prompt 输入逗号分隔名单）
 async function editCoveredContacts(comp) {
-  const input = prompt('请输入覆盖联系人名单（逗号分隔）', (comp.coveredContacts || []).join('，'))
+  const input = prompt(t('opportunity.detail.coveredContactsPrompt'), (comp.coveredContacts || []).join('，'))
   if (input === null) return
   const names = input.split(/[,，、]/).map(s => s.trim()).filter(Boolean)
   try {
     await dataStore.updateCompetitor(oppId.value, comp.id, { coveredContacts: names })
     await loadBattleMap()
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('保存失败') }
+  } catch(e) { toast.error(t('opportunity.detail.saveFailed')) }
 }
 
 async function saveBattleStrategy() {
@@ -1491,7 +1491,7 @@ async function saveBattleStrategy() {
   try {
     await dataStore.updateBattleMap(oppId.value, { battleStrategy: battleStrategyForm.value })
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('保存失败') }
+  } catch(e) { toast.error(t('opportunity.detail.saveFailed')) }
   finally { battleStrategySaving.value = false }
 }
 
@@ -1502,11 +1502,11 @@ async function loadCollaborators() { collabLoading.value = true; try { collabora
 async function addCollaborator() {
   collabSaving.value = true
   try { await dataStore.addCollaborator(oppId.value, { ...collabForm }); showAddCollab.value = false; collabForm.userId = ''; collabForm.userName = ''; await loadCollaborators(); toast.success(t('message.createSuccess')) }
-  catch(e){ toast.error('添加失败') } finally { collabSaving.value = false }
+  catch(e){ toast.error(t('opportunity.detail.addFailed')) } finally { collabSaving.value = false }
 }
 async function removeCollaborator(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.removeCollaborator(oppId.value, id); await loadCollaborators() } catch(e){ toast.error('移除失败') }
+  try { await dataStore.removeCollaborator(oppId.value, id); await loadCollaborators() } catch(e){ toast.error(t('opportunity.detail.removeFailed')) }
 }
 
 const histLoading = ref(false), history = ref([])
@@ -1514,6 +1514,16 @@ async function loadHistory() { histLoading.value = true; try { history.value = a
 
 const fuLoading = ref(false), followUps = ref([]), showFuModal = ref(false), fuEditing = ref(null), fuSaving = ref(false)
 const fuForm = reactive({ followType: '电话', content: '', nextAction: '', sentiment: 'neutral' })
+
+// Keep persisted follow-up types unchanged; translate only their display labels.
+function followTypeLabel(value) {
+  return {
+    '电话': t('opportunity.detail.followTypePhone'),
+    '邮件': t('opportunity.detail.followTypeEmail'),
+    '微信': t('opportunity.detail.followTypeWechat'),
+    '拜访': t('opportunity.detail.followTypeVisit'),
+  }[value] || value
+}
 
 async function loadFollowUps() { fuLoading.value = true; try { followUps.value = await dataStore.fetchOppFollowUps(oppId.value) || [] } catch(e){ tabLoadFailed.value = true } finally { fuLoading.value = false } }
 function openFollowUp(fu) {
@@ -1527,11 +1537,11 @@ async function saveFollowUp() {
     if (fuEditing.value) { await dataStore.updateOppFollowUp(oppId.value, fuEditing.value, { ...fuForm }) }
     else { await dataStore.createOppFollowUp(oppId.value, { ...fuForm }) }
     showFuModal.value = false; await loadFollowUps(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { fuSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { fuSaving.value = false }
 }
 async function deleteOppFollowUp(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteOppFollowUp(oppId.value, id); await loadFollowUps(); toast.success(t('message.deleteSuccess')) } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteOppFollowUp(oppId.value, id); await loadFollowUps(); toast.success(t('message.deleteSuccess')) } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── 行动任务（#111） ──
@@ -1545,7 +1555,7 @@ async function ensureUsers() {
     try {
       usersList.value = await dataStore.fetchUsers() || []
     } catch (e) {
-      console.warn('用户列表加载失败（协作者选择受限）:', e)
+      console.warn(t('opportunity.detail.userNameLoadFailed'), e)
     }
   }
 }
@@ -1557,7 +1567,7 @@ async function loadActionTasks() {
   } catch(e) { console.error('Failed to load action tasks:', e) }
   finally { ptaskLoading.value = false }
 }
-function ptaskStatusLabel(s) { return { open: '待处理', in_progress: '进行中', done: '已完成', cancelled: '已取消' }[s] || s }
+function ptaskStatusLabel(s) { return { open: t('opportunity.detail.taskStatusOpen'), in_progress: t('opportunity.detail.taskStatusInProgress'), done: t('opportunity.detail.taskStatusDone'), cancelled: t('opportunity.detail.taskStatusCancelled') }[s] || s }
 function openTaskModal() {
   Object.assign(taskForm, { title: '', description: '', assigneeId: '', dueDate: '' })
   showTaskModal.value = true
@@ -1580,7 +1590,7 @@ async function saveTask() {
     showTaskModal.value = false
     await loadActionTasks()
     toast.success(t('message.createSuccess'))
-  } catch(e) { toast.error('保存失败') } finally { taskSaving.value = false }
+  } catch(e) { toast.error(t('opportunity.detail.saveFailed')) } finally { taskSaving.value = false }
 }
 function openCompleteTask(task) {
   completingTask.value = task
@@ -1595,11 +1605,11 @@ async function submitCompleteTask() {
     showCompleteTaskModal.value = false
     await loadActionTasks()
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('操作失败') } finally { completeSaving.value = false }
+  } catch(e) { toast.error(t('opportunity.detail.operationFailed')) } finally { completeSaving.value = false }
 }
 async function deleteTask(task) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteActionTask(task.id); await loadActionTasks(); toast.success(t('message.deleteSuccess')) } catch(e) { toast.error('删除失败') }
+  try { await dataStore.deleteActionTask(task.id); await loadActionTasks(); toast.success(t('message.deleteSuccess')) } catch(e) { toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 const resLoading = ref(false), resources = ref([]), showResModal = ref(false), resEditing = ref(null), resSaving = ref(false)
@@ -1618,29 +1628,29 @@ async function saveResource() {
     else { await dataStore.createResource(oppId.value, { ...resForm }) }
     showResModal.value = false; await loadResources(); toast.success(t('message.updateSuccess'))
   }
-  catch(e){ toast.error('保存失败') } finally { resSaving.value = false }
+  catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { resSaving.value = false }
 }
 async function deleteResource(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteResource(oppId.value, id); await loadResources() } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteResource(oppId.value, id); await loadResources() } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── 资源类型 / 状态流（#117/#118） ──
-const resourceTypeOptions = [
-  { value: 'presales', label: '售前支持' },
-  { value: 'delivery', label: '交付支持' },
-  { value: 'poc', label: 'POC验证' },
-  { value: 'expert', label: '技术专家' },
-  { value: 'architect', label: '架构师' },
-  { value: 'dba', label: 'DBA' },
-  { value: 'security', label: '安全专家' },
-  { value: 'performance', label: '性能专家' },
-  { value: 'exec_support', label: '管理层支持' },
-  { value: 'other', label: '其他' }
-]
-function resTypeLabel(v) { return resourceTypeOptions.find(o => o.value === v)?.label || v || '—' }
+const resourceTypeOptions = computed(() => [
+  { value: 'presales', label: t('opportunity.detail.resTypePresales') },
+  { value: 'delivery', label: t('opportunity.detail.resTypeDelivery') },
+  { value: 'poc', label: t('opportunity.detail.resTypePoc') },
+  { value: 'expert', label: t('opportunity.detail.resTypeExpert') },
+  { value: 'architect', label: t('opportunity.detail.resTypeArchitect') },
+  { value: 'dba', label: t('opportunity.detail.resTypeDba') },
+  { value: 'security', label: t('opportunity.detail.resTypeSecurity') },
+  { value: 'performance', label: t('opportunity.detail.resTypePerformance') },
+  { value: 'exec_support', label: t('opportunity.detail.resTypeExecSupport') },
+  { value: 'other', label: t('opportunity.detail.resTypeOther') }
+])
+function resTypeLabel(v) { return resourceTypeOptions.value.find(o => o.value === v)?.label || v || '—' }
 function resStatusLabel(s) {
-  return { requested: '待分配', assigned: '已分配', released: '已释放', pending: '待审批', approved: '已批准', rejected: '已拒绝' }[s] || s
+  return { requested: t('opportunity.detail.resStatusRequested'), assigned: t('opportunity.detail.resStatusAssigned'), released: t('opportunity.detail.resStatusReleased'), pending: t('opportunity.detail.resStatusPending'), approved: t('opportunity.detail.resStatusAssignedOpt'), rejected: t('opportunity.detail.resStatusReleasedOpt') }[s] || s
 }
 
 const resExpanded = reactive({})
@@ -1671,7 +1681,7 @@ async function submitAssignRes() {
     showAssignResModal.value = false
     await loadResources()
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error(e.response?.data?.message || '分配失败') }
+  } catch(e) { toast.error(e.response?.data?.message || t('opportunity.detail.assignFailed')) }
   finally { assignResSaving.value = false }
 }
 function openReleaseRes(r) {
@@ -1687,7 +1697,7 @@ async function submitReleaseRes() {
     showReleaseResModal.value = false
     await loadResources()
     toast.success(t('message.updateSuccess'))
-  } catch(e) { toast.error('释放失败') }
+  } catch(e) { toast.error(t('opportunity.detail.releaseFailed')) }
   finally { releaseResSaving.value = false }
 }
 
@@ -1706,19 +1716,19 @@ async function saveRequirement() {
     if (reqEditing.value) { await dataStore.updateRequirement(oppId.value, reqEditing.value, { ...reqForm }) }
     else { await dataStore.createRequirement(oppId.value, { ...reqForm }) }
     showReqModal.value = false; await loadRequirements(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { reqSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { reqSaving.value = false }
 }
 async function deleteRequirement(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteRequirement(oppId.value, id); await loadRequirements() } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteRequirement(oppId.value, id); await loadRequirements() } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 async function confirmBaseline() {
-  if (!confirm('确认全部需求并锁定基线？锁定后变更需走变更流程（事项#129）')) return
+  if (!confirm(t('opportunity.detail.confirmBaselineMsg'))) return
   try {
     const res = await dataStore.confirmRequirementsBaseline(oppId.value)
-    toast.success(`已确认 ${res?.confirmed ?? 0} 条需求，基线已锁定`)
+    toast.success(t('opportunity.detail.baselineConfirmed', { count: res?.confirmed ?? 0 }))
     await loadRequirements()
-  } catch(e) { toast.error('基线确认失败') }
+  } catch(e) { toast.error(t('opportunity.detail.baselineConfirmFailed')) }
 }
 
 // ── #129 需求基线电子签确认（模拟渠道） ──
@@ -1740,18 +1750,18 @@ async function openSignRecords() {
 async function requestBaselineSign() {
   try {
     await api.post(`/opportunities/${oppId.value}/baseline-sign`)
-    toast.success('已发起电子签请求，等待客户方签署（模拟）')
+    toast.success(t('opportunity.detail.signRequestSent'))
     await openSignRecords()
-  } catch(e) { toast.error(e.response?.data?.message || '发起签署失败') }
+  } catch(e) { toast.error(e.response?.data?.message || t('opportunity.detail.signFailed')) }
 }
 
 async function completeSign(sr) {
   try {
     const res = await api.post(`/sign-records/${sr.id}/complete`, { signerName: '客户方代表' })
-    toast.success(`客户已签署，${res.data?.data?.baselineConfirmed ?? 0} 条需求基线已锁定`)
+    toast.success(t('opportunity.detail.signComplete', { count: res.data?.data?.baselineConfirmed ?? 0 }))
     await loadSignRecords()
     await loadRequirements()
-  } catch(e) { toast.error(e.response?.data?.message || '签署失败') }
+  } catch(e) { toast.error(e.response?.data?.message || t('opportunity.detail.signCompleteFailed')) }
 }
 
 const predLoading = ref(false), prediction = ref(null), predSaving = ref(false)
@@ -1761,7 +1771,7 @@ const predForm = reactive({ period: '', targetAmount: 0, achievedRate: 50 })
 const qtnLoading = ref(false), quotations = ref([])
 const negotiations = reactive({}), negLoading = reactive({})
 const quotationStatusLabels = computed(() => ({
-  draft: '草稿', submitted: '已提交', approved: '已批准', rejected: '已驳回', expired: '已过期'
+  draft: t('opportunity.detail.quotaStatusDraft'), submitted: t('opportunity.detail.quotaStatusSubmitted'), approved: t('opportunity.detail.quotaStatusApproved'), rejected: t('opportunity.detail.quotaStatusRejected'), expired: t('opportunity.detail.quotaStatusExpired')
 }))
 
 async function loadQuotations() {
@@ -1785,7 +1795,7 @@ async function loadPrediction() { predLoading.value = true; try { prediction.val
 async function savePrediction() {
   predSaving.value = true
   try { prediction.value = await dataStore.createPrediction(oppId.value, { ...predForm, weightedAmount: predForm.targetAmount * predForm.achievedRate / 100 }); toast.success(t('message.updateSuccess')) }
-  catch(e){ toast.error('保存失败') } finally { predSaving.value = false }
+  catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { predSaving.value = false }
 }
 
 const closeLoading = ref(false), closeRecord = ref(null), closeSaving = ref(false)
@@ -1795,7 +1805,7 @@ async function loadClose() { closeLoading.value = true; try { closeRecord.value 
 async function saveCloseRecord() {
   closeSaving.value = true
   try { closeRecord.value = await dataStore.createCloseRecord(oppId.value, { ...closeForm }); toast.success(t('message.updateSuccess')) }
-  catch(e){ toast.error('保存失败') } finally { closeSaving.value = false }
+  catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { closeSaving.value = false }
 }
 
 // ── Edit Modal ──
@@ -1807,6 +1817,27 @@ const showPsTaskModal = ref(false), psTaskEditing = ref(null), psTaskSaving = re
 const psTaskForm = reactive({ taskType: 'solution', title: '', description: '', assigneeName: '', dueDate: '', status: 'pending', priority: 'normal' })
 const showWhModal = ref(false), whEditing = ref(null), whSaving = ref(false)
 const whForm = reactive({ userName: '', workType: 'solution', hours: 0, workDate: '', description: '' })
+
+function taskTypeLabel(value) {
+  return {
+    solution: t('opportunity.detail.taskTypeSolution'),
+    demo: t('opportunity.detail.taskTypeDemo'),
+    poc: t('opportunity.detail.taskTypePoc'),
+    bid: t('opportunity.detail.taskTypeBid'),
+    tech: t('opportunity.detail.taskTypeTech'),
+    other: t('opportunity.detail.taskTypeOther'),
+  }[value] || value
+}
+function workTypeLabel(value) {
+  return {
+    solution: t('opportunity.detail.workTypeSolution'),
+    demo: t('opportunity.detail.workTypeDemo'),
+    poc: t('opportunity.detail.workTypePoc'),
+    bid: t('opportunity.detail.workTypeBid'),
+    meeting: t('opportunity.detail.workTypeMeeting'),
+    other: t('opportunity.detail.workTypeOther'),
+  }[value] || value
+}
 
 async function loadPresales() {
   psLoading.value = true
@@ -1831,11 +1862,11 @@ async function savePresalesTask() {
     if (psTaskEditing.value) { await dataStore.updatePresalesTask(oppId.value, psTaskEditing.value, { ...psTaskForm }) }
     else { await dataStore.createPresalesTask(oppId.value, { ...psTaskForm }) }
     showPsTaskModal.value = false; await loadPresales(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { psTaskSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { psTaskSaving.value = false }
 }
 async function deletePresalesTask(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deletePresalesTask(oppId.value, id); await loadPresales() } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deletePresalesTask(oppId.value, id); await loadPresales() } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 function openWorkHour(wh) {
   if (wh) { whEditing.value = wh.id; Object.assign(whForm, { userName: wh.userName||'', workType: wh.workType||'solution', hours: wh.hours||0, workDate: wh.workDate||'', description: wh.description||'' }) }
@@ -1848,11 +1879,11 @@ async function saveWorkHour() {
     if (whEditing.value) { await dataStore.updateWorkHour(oppId.value, whEditing.value, { ...whForm }) }
     else { await dataStore.createWorkHour(oppId.value, { ...whForm }) }
     showWhModal.value = false; await loadPresales(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { whSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { whSaving.value = false }
 }
 async function deleteWorkHour(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteWorkHour(oppId.value, id); await loadPresales() } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteWorkHour(oppId.value, id); await loadPresales() } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── Cost Estimations ──
@@ -1881,17 +1912,26 @@ async function saveCost() {
     if (costEditing.value) { await dataStore.updateCostEstimation(oppId.value, costEditing.value, payload) }
     else { await dataStore.createCostEstimation(oppId.value, payload) }
     showCostModal.value = false; await loadCosts(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { costSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { costSaving.value = false }
 }
 async function deleteCost(id) {
   if (!confirm(t('message.deleteConfirm'))) return
-  try { await dataStore.deleteCostEstimation(oppId.value, id); await loadCosts() } catch(e){ toast.error('删除失败') }
+  try { await dataStore.deleteCostEstimation(oppId.value, id); await loadCosts() } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── Negotiation Records (dedicated tab) ──
 const negAllLoading = ref(false), negAll = ref([])
 const showNegModal = ref(false), negEditing = ref(null), negSaving = ref(false)
 const negForm = reactive({ round: 1, topic: '', content: '', consensus: '', disagreement: '', concession: 0, concessionType: 'price', participants: '', nextRoundTime: '', status: 'ongoing' })
+
+function negTypeLabel(value) {
+  return {
+    price: t('opportunity.detail.negTypePrice'),
+    term: t('opportunity.detail.negTypeTerm'),
+    service: t('opportunity.detail.negTypeService'),
+    other: t('opportunity.detail.negTypeOther'),
+  }[value] || value
+}
 
 async function loadNegotiations() {
   negAllLoading.value = true
@@ -1910,14 +1950,14 @@ async function saveNegotiation() {
     if (negEditing.value) { await dataStore.updateNegotiation(oppId.value, negEditing.value, { ...negForm }) }
     else { await dataStore.createNegotiation(oppId.value, { ...negForm }) }
     showNegModal.value = false; await loadNegotiations(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('保存失败') } finally { negSaving.value = false }
+  } catch(e){ toast.error(t('opportunity.detail.saveFailed')) } finally { negSaving.value = false }
 }
 async function removeNegotiation(neg) {
-  if (!confirm('确认删除该谈判记录？')) return
+  if (!confirm(t('opportunity.detail.confirmDeleteNeg'))) return
   try {
     await dataStore.deleteNegotiation(oppId.value, neg.id)
     await loadNegotiations(); toast.success(t('message.updateSuccess'))
-  } catch(e){ toast.error('删除失败') }
+  } catch(e){ toast.error(t('opportunity.detail.deleteFailed')) }
 }
 
 // ── Edit Modal (original) ──
@@ -1964,7 +2004,7 @@ async function doAdvanceStage() {
   try {
     await dataStore.moveOpportunityStage(oppId.value, next.key)
     await dataStore.fetchOpportunities()
-    toast.success(`阶段已推进至「${t('opportunity.stage_'+next.key)}」`)
+    toast.success(t('opportunity.detail.stageAdvanced', { stage: getStageLabel(next.key) }))
   } catch(e) { toast.error(t('message.serverError')) }
 }
 
@@ -1983,7 +2023,7 @@ function createQuotation() { router.push(`/quotations?oppId=${oppId.value}`) }
 // ── Mount ──
 onMounted(async () => {
   if (!dataStore.loaded) {
-    try { await dataStore.fetchAll() } catch(e) { toast.error(t('message.networkError')) }
+    try { await dataStore.ensure(['opportunities', 'customers', 'contracts']) } catch(e) { toast.error(t('message.networkError')) }
   }
   // P2：数据加载完成后仍找不到商机 → 未找到态（不再永久 loading）
   if (!opp.value) {
@@ -1993,7 +2033,7 @@ onMounted(async () => {
   try {
     await dataStore.fetchQuotations({ oppId: oppId.value })
   } catch (e) {
-    console.warn('预加载报价失败:', e)
+    console.warn(t('opportunity.detail.preloadQuotationFailed'), e)
   }
 })
 </script>
