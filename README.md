@@ -22,6 +22,7 @@
 
 ![images](images/LTCMate.png)
 
+[更多的介绍请查看](https://github.com/xfg0218/LTCMate/blob/main/images)
 
 --- 
 
